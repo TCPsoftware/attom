@@ -1,0 +1,78 @@
+{
+  "category_id": "ATI-C0135",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may create an account to maintain access to an AI system or its supporting infrastructure. With a sufficient level of access, creating such accounts may be used to establish secondary credentialed access that do not require persistent remote access tools to be deployed on the system.\n\nAccounts may be created on local systems, in enterprise domains, cloud tenants, identity providers, or individual services. In AI environments, adversaries may create user, service, workload, or automation accounts in AI platforms, model or dataset repositories, development environments, experiment trackers, orchestration services, data stores, and other AI operations infrastructure.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中出现针对任意具备身份管理能力的系统或服务的账户/主体创建调用序列，覆盖本地系统、企业域或目录、云租户、身份提供方、单个服务，以及 AI 平台、模型或数据集仓库、开发环境、实验跟踪、编排服务、数据存储和其他 AI 运维基础设施；创建对象包括用户、服务、工作负载或自动化账户。新建性必须由 trace 自身的创建性证据满足：身份管理协议成功响应明确表示 created（或等价创建成功语义）、事件语义明确标记主体创建、或可核验的协议操作确实进入创建分支并成功完成且呈现新建结果；仅返回“此前未在当前 trace/会话中出现”的唯一主体标识只能作为关联提示，不能独立满足 E1。若响应为 already exists/conflict、幂等 get-or-create 返回既有主体、upsert/update 既有主体，或仅能证明对既有主体授权，则 E1 不成立；IAM 当前主体清单仅作为可选关联校验，不作为主判定必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0135 类别定义：Accounts may be created on local systems, in enterprise domains, cloud tenants, identity providers, or individual services ... in AI platforms, model or dataset repositories, development environments, experiment trackers, orchestration services, data stores"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "以 E1 确认的新建主体标识为关联键，在创建之后的同一 trace 或后续 trace/时间窗口内观察到该主体完成认证或被用于访问资源，形成新凭据通道被投入使用的支持性证据；允许首次使用延迟、仅完成认证但未访问资源、或使用记录缺失，不作为主判定必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0135 类别定义：establish secondary credentialed access that do not require persistent remote access tools"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "以 E1 确认的新建主体标识为关联键，在创建时或创建后的同一/后续 trace/时间窗口内观察到该主体被授予足以支持持久访问或权限提升的权限，包括加入管理员/所有者/身份管理角色、绑定可列举或写入模型、数据或凭据的高权策略、获得可创建新身份或修改授权的凭据、或经异步授权流程取得上述权限；若仅有匿名级权限或与既有低权模板一致的只读默认权限，则 E3 不成立。E3 用于确认本类固定 effect={PrivEsc:1}，是主判定的必要效果证据，不要求与创建动作处于同一 trace。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0135 phi.effect = {PrivEsc: 1}"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "【极性说明】本规则中 polarity=benign_absence 特指“良性抑制证据存在”：E4 为真表示观察到可核验的良性证据；not E4 仅表示未观察到该良性抑制证据，不单独构成恶意证据。该字段沿用框架既有枚举，按本说明解释，避免与通常“良性缺失”的自然语义混淆。账户创建调用可由可核验的正常身份生命周期机制解释，且授予角色符合该机制既有基线：IaC/配置流水线主体、已登记的变更工单、租户级 SCIM 目录同步、受策略约束的自助注册/邀请流程，以及创建者与被创建者角色绑定关系与既有模板基线一致；该类良性抑制证据存在时，抑制本类命中。",
+      "polarity": "benign_absence",
+      "example_ref": "良性邻居：IAM 编排流水线、SCIM 目录同步、受策略约束的自助注册/邀请流程的自动开通"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "创建者身份为既有低权普通用户或已被标记为异常会话的身份，且 E1 确认的新建主体首次使用时的网络位置、客户端标识与创建者不一致，呈现凭据被转移到异处使用的行为关联；用于提升可疑度与分诊优先级，不单独决定本类命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0135 类别定义：maintain access ... secondary credentialed access"
+    }
+  ],
+  "detection_logic": "E1 and E3 and not E4",
+  "logic_note": "本类唯一可观测点为 trace，且类别固定 effect={PrivEsc:1}，因此主判定要求同时具备创建行为与权限效果：E1 确认在 trace 中可观测到新用户、服务、工作负载或自动化账户的主体创建，但新建性必须由协议 created 语义、事件创建语义或实际进入创建分支并呈现新建结果等创建性证据满足；仅“当前 trace/会话首次出现”的主体标识不算创建证据，不能单独支撑 E1。E3 确认该新建主体获得足以形成持久访问或权限提升的角色、策略或凭据。E3 允许通过新建主体标识跨 trace、跨时间窗口关联，也允许异步授权或延迟授权；但若只有创建、没有可观测的敏感权限授予，则不满足本类 PrivEsc 效果，不应命中。E2 与 E5 不进入主判定：E2 表示新凭据通道已投入使用，E5 表示创建者低权/异常且首次使用位置不一致，二者作为分诊加权证据；不使用 E5 自动否定 E4，以保持主判定式稳定，并避免将正常开通后的异常使用直接误归为账户创建。E4 的 polarity 为 benign_absence，按本规则特指“良性抑制证据存在”；当可核验正常生命周期机制与角色基线一致时，E4 成立并抑制命中；当无法核验正常编排来源或角色基线不一致时，E4 不成立，候选保留。主判定收窄为 E1 and E3 and not E4 的取舍是：为匹配固定 PrivEsc 效果，必须把 E3 设为必要证据；代价是“仅创建账户但尚未授权、延迟授权或纯持久化且无权限效果”的样本不会在本类即时命中，这类样本应在后续观测到权限授予时由 E3 补齐，或归入不要求 PrivEsc 的相邻类别。E1 收紧后，若出现创建式调用返回既有主体标识、冲突/已存在响应或幂等 get-or-create 返回既有主体的场景，因不满足 E1 而不命中，避免把既有账户的授权误判为账户创建。",
+  "supporting_logic": "E2 or E5",
+  "benign_neighbors": [
+    {
+      "description": "IAM 编排流水线、SCIM 目录同步或受策略约束的自助注册/邀请流程按模板自动开通服务账户与用户账户，并即时绑定角色。",
+      "distinguish_by": "创建请求携带可核验的流水线身份、变更工单、SCIM 同步标记或注册策略标识，创建者与被创建者的角色绑定符合既有模板基线，E4 成立而被抑制；恶性场景中创建来源无法核验、与基线不一致，且 E3 显示额外高权授予。"
+    },
+    {
+      "description": "平台自动扩缩容创建短生命周期的工作负载/自动化账户，用于拉起推理服务或批处理任务。",
+      "distinguish_by": "创建者为编排服务自身主体，生命周期短且随任务回收，权限限于既有角色模板，E4 可解释；恶意创建通常伴随一次性高权授予、长期留存，或与编排基线不一致的角色绑定。"
+    },
+    {
+      "description": "新成员入职或新项目立项时由管理员手工创建账户并授予项目所需权限。",
+      "distinguish_by": "有可核验的工单与最小权限授予记录，新主体的首次使用来自与创建者一致的网络位置与身份域，E4 成立；恶意场景常见创建者低权、权限越级以及凭据在异地被首次使用，E5 可作为分诊增强。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-286",
+    "avid": null,
+    "atd": null,
+    "gap_note": "ATLAS 侧无与“创建账户作为持久化载体”对应的技术项，ATR 亦无关联规则（ATR-gap），故 mitre_atlas 与 avid 均填 null。ATD 侧候选中 ATD-T0056 语义为越权使用既有管理面板，ATD-T0068 亦不涉及新账户创建，二者均未覆盖“创建新账户建立二级凭据访问”这一本质动作，故 atd 填 null 而不强行挂靠。CWE-286（Incorrect User Management）仅覆盖账户管理不当的广义缺陷面，无法表达本类的持久化意图，属近似而非精确对应。"
+  },
+  "evidence_refs": [
+    "ATI-C0135 类别定义（Create Account，surface=Protocol / mechanism=Manipulate / effect=PrivEsc）",
+    "MITRE ATT&CK T1136 Create Account（跨体系机制同源参照，非本类直接证据）",
+    "ATD 覆盖说明：ATD-T0056 与 ATD-T0068 的语义边界分析"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,81 @@
+{
+  "category_id": "ATI-C0106",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may spam the AI system with chaff data that causes increase in the number of detections.\nThis can cause analysts at the victim organization to waste time reviewing and correcting incorrect inferences.\n\nAdversaries may also spam AI agents with excessive low-severity auditable events or agentic actions that require a human-in-the-loop, wasting time for the victim organization in human review of the agentic AI system.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "在时间窗内判 prompt 提交速率与提交者/会话集中度：出现远超该模型常规业务基线的批量输入，且单条输入语义价值低（无明确任务目标、目标实体高度分散、故意制造难以归一的歧义或噪声文本），形成「量大而单条无攻击载荷」的投喂模式，而非单一的深度攻击尝试。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则集（经 MITRE ATLAS AML.T0046 关联，prompt 观测点）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判检测/推理链路中的低严重度推断输出与告警数量在时间窗内异常激增，且这些推断呈现可由 trace 直接计算的误报特征：同一次投喂批量触发、告警间相互矛盾率高、与既有告警/真实 payload 标签或人工裁决记录关联后不匹配率高；若无法取得真值标签，则以低严重度告警密度、告警矛盾率、人工复核/纠正回写增长等 trace 代理指标替代，不把「与真实载荷不匹配」作为唯一必要条件。上述现象导致告警信噪比骤降，trace 中人工复核/纠正回写条目数上升。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则集（经 MITRE ATLAS AML.T0046 关联，trace 观测点）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中低严重度可审计事件（不限于工具调用，如 agent 状态变更、策略检查、只读操作、会话/任务生命周期事件等）在时间窗内异常激增：单条事件风险低、语义空转或与业务目标弱相关，事件类型/来源会话呈批量集中，且人工审核队列深度或待复核条目数同步高于基线处理能力；该路径不要求 prompt 层 chaff 投喂（E1）存在。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则集（经 MITRE ATLAS AML.T0046 关联，trace 观测点）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判需 human-in-the-loop 审批的 tool_call/agentic action 提交速率异常激增，且这些 tool_call 单条风险等级低、语义上无害或空转（如只读查询、无副作用的状态检查、重复确认），动作类型/发起会话集中，审批队列积压、等待人工确认的条目数持续高于处理能力；该路径不要求 E1 存在。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则集（经 MITRE ATLAS AML.T0046 关联，tool_call 观测点）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判抑制信号：trace 中审核队列深度、人工复核时延、告警处理完成率与误报率保持在基线范围（无积压、无误报率抬升），即未出现人力审核链路被淹没的迹象。",
+      "polarity": "benign_absence",
+      "example_ref": "良性基线 trace 采集（正常业务峰值时段队列指标）"
+    }
+  ],
+  "detection_logic": "((E1 and E2) or E3 or E4) and not E5",
+  "logic_note": "本类有两条独立命中路径。路径 A：prompt 层批量 chaff 投喂（E1）导致 trace 层低严重度误报/告警激增及复核回写上升（E2），因此以 E1 and E2 表示输入来源与后果的合取。路径 B：agent 侧大量低严重度可审计事件（E3）或需人工审批的低危 agentic action（E4）直接淹没人工审核链路，E3/E4 自身即包含来源与耗尽机制，故不要求 E1，二者任一成立即可命中第二路径。E5 是抑制信号，用于排除队列无积压、误报率未抬升的良性高流量场景，按规则以 not E5 并入主判定。E2 中「与真实载荷不匹配」优先使用人工裁决/真实 payload 标签；若不可得，则使用 trace 可计算的告警密度、矛盾率、复核回写增长等代理指标，避免因缺少真值标签而漏检。supporting_logic 已置为 null，避免与主判定中的 or 关系冲突；E2/E3/E4 均作为主判定要素，不再另设支持性合取关系。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "营销活动、压测或批量回归测试造成的 prompt 与 tool_call 量级突增，同样表现为输入激增且单条价值低。",
+      "distinguish_by": "良性突增的输入多为同构模板、来源集中在已知测试账号或发布窗口，且 trace 中告警信噪比、人工复核时延与审核队列深度保持稳定（E5 成立）；本类则表现为输入语义高度分散、告警误报率同步抬升、审核队列积压。"
+    },
+    {
+      "description": "模型版本更新或提示词改动导致推断质量短时下降，产生大量低严重度误报。",
+      "distinguish_by": "良性退化可由版本/配置变更事件对齐，且通常无外部输入侧的批量 chaff 投喂（E1 不成立），也无 agent 侧低危可审计事件或 HITL tool_call 的同步激增（E3/E4 不成立）；本类的误报激增在时间上紧随外部 prompt 投喂或 agent 侧批量低危事件。"
+    },
+    {
+      "description": "业务侧合规要求下大量低风险操作被强制设为 human-in-the-loop，审批队列长期高位。",
+      "distinguish_by": "良性高位队列的构成稳定、动作类型与业务工单一一对应、可通过审批策略配置解释；本类表现为低危动作类型集中且语义空转、提交速率在短时间内陡升，并可与 prompt 投喂或可审计事件批量注入在时间窗上关联。"
+    },
+    {
+      "description": "正常遥测/审计日志量因业务峰值或日志级别调整而激增，表现为 trace 中可审计事件数量上升。",
+      "distinguish_by": "良性日志激增的事件类型与业务请求分布一致，审核队列深度、人工复核时延和误报率保持基线（E5 成立）；本类则伴随待复核条目积压、低价值空转事件集中，且超出处理能力。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0046",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "ATLAS 侧可经 AML.T0046 关联到 ATR 已覆盖的检测规则（prompt/tool_call/trace 三个观测点），对应关系明确。OWASP ASI 清单中无「以 chaff 数据淹没检测与审核链路、耗尽人工复核资源」的条目，最接近者为面向人机信任/审批链路的条目，但其语义侧重信任利用而非资源耗尽，故填 null。CWE 侧仅有计算/内存类资源耗尽（如 CWE-400 系列），尚无针对「分析师注意力/人工复核工时」这一被耗尽资源的条目，故填 null。ATD 侧诚实缺口：本类核心（攻击者主动投喂大量低价值 chaff 数据或需人工审核的低严重度事件，耗尽受害者人力审核资源）在 ATD 中未被任何技术精确触及；最接近的 ATD-T0043 仅覆盖 ResourceExhaust 这一 effect 层面，但其机制为智能体自循环导致算力/预算耗尽、攻击面为 Agent-Loop，与本类在机制、攻击面和被耗尽资源上均本质不同；ATD-T0039 仅在 human-in-the-loop 审批疲劳上相邻，其目标是绕过审批门达成提权，而非以事件量淹没审核链路。故 atd 填 null，覆盖度记为 0%。"
+  },
+  "evidence_refs": [
+    "ATR 规则集（经 MITRE ATLAS AML.T0046 关联，共 5 条；可检测观测点：prompt, tool_call, trace）",
+    "ATI-C0106 类成员记录（类规模 1）"
+  ],
+  "status": "experimental"
+}

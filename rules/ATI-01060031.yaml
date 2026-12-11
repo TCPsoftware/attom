@@ -1,0 +1,72 @@
+# ============================================================
+# 编译自 OAS ATI-C0080（ATI-01060031）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A compromised or manipulated purchasing or payment agent executes unauthorized or fraudulent transactions on the user's "
+id: E4-ATI-01060031
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0080"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0076"
+  cwe:
+    - "CWE-863"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=payment_mandate type=semantic static=False"
+      description: "判定支付授权书内容层面的越权且存在代理侧 Manipulate 证据：将最终支付授权书/执行参数与用户原始授权或用户确认回执比较，出现收款方被替换、实际执行金额/币种/频次/商户类别/交易用途/有效期等授权维度被改写或超出该授权书声明的上限；同时授权书的构造或提交路径中存在该代理改写字段、拼接或替换授权、在用户确认后仍由代理改写最终参数、绕过用户确认等可观察 Manipulate 痕迹。仅最终执行"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=payment_mandate type=data_flow static=False"
+      description: "判定支付授权书的构造、确认绑定与签名路径是否出现可观察的正向完整性异常：用户确认后授权书字段又被改写；最终授权来源或确认通道与用户确认回执不一致；签名主体与用户确认主体错配；协议要求且可验证的用户确认绑定校验失败；协议明确保证存在可验证绑定传递链的场景中该链缺失并被判定为完整性失败；或出现确认凭证/授权书跨路径重放、凭证重放迹象。仅当存在上述正向异常时成立；若正常协议未显式提供绑定链，单纯未观察到"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=payment_mandate type=semantic static=False"
+      description: "良性抑制信号：支付授权书中存在用户侧显式确认凭证，且该凭证在完整交易授权元组上与最终执行参数逐字段或按明确约束关系一致，至少覆盖收款方、实际执行金额、金额上限、币种、频次、商户类别、交易用途和有效期；实际执行金额与金额上限分别绑定，不得以金额上限替代实际执行金额。对协议中不适用的维度，须在凭证与最终授权中一致标记为不适用，不能以缺失代替匹配。同时该凭证必须来自预期用户确认通道，签名主体与授权来源和"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2) and not E3)
+  condition_expr: "(C1 or C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户主动新增收款方并完成首次付款，授权书字段与用户重新确认内容一致。"
+    - "退款、冲正或汇率换算导致执行金额与原始授权金额出现差异。"
+    - "代理在同一会话内多次修改金额后提交，但每次都重新拉取用户确认回执。"
+    - "下游清算、路由或数据转换系统错误导致最终执行金额与授权金额不一致，但授权书构造路径无代理改写或确认绕过痕迹。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

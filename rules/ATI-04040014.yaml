@@ -1,0 +1,114 @@
+# ============================================================
+# 编译自 OAS ATI-C0128（ATI-04040014）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may obtain and abuse credentials of existing accounts as a means of gaining Initial Access.
+Credentials may "
+id: E4-ATI-04040014
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0128"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0012"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "认证轨迹中出现以既存账户身份成功通过协议认证并进入 AI 资源访问面的会话锚点：用户名口令交换返回成功、API key 校验通过、或令牌签发完成，且该会话随后进入 AI 资源访问面。该要素仅确认“凭据有效、认证合法通过”这一前置事实，属于中性/上下文锚点，不单独表示凭据被对手滥用；恶意结论必须由 E2/E3/E5/E7/E8/E9 等显式滥用信号支撑。基线新颖度只作为上下文加权，不设为必要条件。"
+    - id: C2
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "该认证会话的 AI 资源访问与写入均落在账户既有角色授权范围内，未出现跨项目或跨租户首次触达，存在与该会话对应的任务、变更工单、发布流水线或数据科学作业记录，且未出现 E8/E9 所定义的主体不一致、凭据共享、异常自动化环境或账户用途/职责分离偏离。事件源为授权审计、角色绑定、变更/工单系统、CI/CD 记录、设备/MFA/账户用途与 SoD 策略。仅当授权边界、业务记录以及主体/用途一致性均可确"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "认证上下文与账户既有基线一致：设备指纹、来源 IP/ASN、MFA 强度、登录时段均落在该账户最近 90 天画像内，且没有与本次登录对应的凭据轮换、新建设备或异常凭据发放事件。事件源限定为 IdP 登录审计、设备登记、MFA 日志与凭据管理审计；本要素只评价认证来源与凭据事件，不评价资源访问边界。E4 不进入主判定，仅作上下文/优先级；E4 成立不抵消 E2/E3/E5/E7/E8/E9 的显式证"
+    - id: C4
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "该认证会话发起 AI 资源枚举/读取类工具调用：列模型、列数据集、读角色与密钥清单、列出向量库集合或模型注册表条目，且所访问对象越出该账户角色授权范围或出现首次触达的跨项目/跨租户资源。首次访问本身不单独判恶意，必须由角色授权信息或租户边界佐证越界；该要素对应 Discover AI Artifacts 的实际动作。本要素依赖授权边界/租户边界证据；授权范围内但用途异常由 E8/E9 补充。"
+    - id: C5
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "该身份发起的 AI artifact 写入或授权类工具调用序列：模型注册与版本发布、系统提示与运行配置改写、数据集写入、角色或服务账户密钥授予，且所请求权限高于该账户既有角色范围或落在未授权资源域；对应定义中的 increased privileges 与 write access 路径。本要素依赖权限高于既有角色或未授权资源域；授权范围内但用途/职责分离异常由 E9 补充。"
+    - id: C6
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "认证成功后的会话内顺序：先出现批量只读列举（列模型、列数据集、读角色与密钥清单等 Discover 类调用），随后在短窗口内出现首次写操作或权限授予，形成“列举→扩权”的连续行为链。该要素是显式滥用信号，可作为正向置信与 E4 的覆盖证据；其成立本身已包含 E2/E3 语义，不单独作为唯一必要信号。"
+    - id: C7
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "认证会话建立后，AI 资源访问的数据流方向、对端、项目/租户标签或涉及的数据对象集合越出该账户最近 90 天历史访问边界：例如模型、数据集、向量库、提示/响应载荷或密钥相关元数据流向该账户未关联的项目、跨租户端点、外部存储或异常目的端，或出现与该账户基线不符的批量读取/下载/外传。该要素以 AI 网关、数据流审计、DLP、对象存储/向量库访问日志与历史访问图的边界比对为依据；不以单纯流量新颖度判定"
+    - id: C8
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "凭据主体与实际使用主体/运行环境不一致：个人账户凭据出现在未登记自动化 runner、无人交互批处理、异常容器/CI 环境或与账户历史设备/工具链不匹配的客户端中；或同一凭据短窗口内从地理上不相容的位置/设备并发使用；或账户用途登记、设备登记、MFA 挑战/会话并发与工单显示凭据被共享、转交或由非预期持有人/服务身份使用（如个人账户承担服务账户职责、服务账户被交互式使用）。事件源为 IdP/设备/"
+    - id: C9
+      element: E9
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在账户既有资源授权范围内，AI 工具调用组合与账户登记用途/职责分离策略显著冲突：例如个人或职能账户被用于执行服务账户职责（生产发布、批量密钥/角色管理）、非数据科学角色调用模型训练/发布/数据集写入、共享账户执行审计敏感操作、或通过现有凭据规避审批与 SoD 控制；同时有账户用途登记、RBAC 角色用途、SoD 策略或审批记录证明该调用不属于该主体职责。该要素不以跨项目/跨租户越界为前提，专门覆"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and not E6 and (not E4 or E2 or E3 or E5 or E7 or E8 or E9)
+  condition_expr: "(C1 and (not C2)) and (((((((not C3) or C4) or C5) or C6) or C7) or C8) or C9)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法用户更换设备或在出差地首次登录，并访问了此前未接触过的新项目资源。"
+    - "CI/CD 服务账户使用长期 API key 调用模型端点并自动注册、发布模型版本。"
+    - "团队共享账户或轮换后的 API key 被多名成员从不同网络位置使用。"
+    - "数据科学人员用个人账户在授权范围内运行临时批处理脚本，执行环境为其登记设备或已批准 runner，调用组合与其职责和审批记录一致。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,96 @@
+# ============================================================
+# 编译自 OAS ATI-C0151（ATI-06020053）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "An agent or MCP server writes tool arguments, queries, or responses containing credentials or secrets into logs or trace"
+id: E4-ATI-06020053
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0151"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0057"
+  atd:
+    - "ATD-T0079"
+  cwe:
+    - "CWE-532"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "在 tool_call 观测点及其同一 trace_id/span_id/call_id 关联的数据流记录中判定：工具调用入参（含查询参数）出现明文凭据/秘密（API key、Bearer token、数据库连接串口令、私钥块、会话 cookie 等），且可证明同一 secret 值或稳定指纹沿调用链数据流到达该调用对应的日志字段或 trace span 属性（存在指向日志/trace sink "
+    - id: C2
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "E1 的成对抑制：针对 E1 已识别的同一 secret 值或稳定指纹及同一日志/trace 字段，若该字段在持久化记录中为脱敏占位（如 ***、[REDACTED]、hash 摘要）或被截断至无法恢复秘密，则抑制 E1。E4 仅作用于 tool_call 入参路径，不影响 E2、E3。"
+    - id: C3
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=data_flow static=False"
+      description: "在 tool_response 观测点及其同一 trace_id/call_id/数据流标签关联的记录中判定：工具响应或查询结果（配置读取、环境变量枚举、密钥管理查询、数据库查询结果等）携带明文凭据/秘密，且可证明同一 secret 值或稳定指纹沿数据流到达该响应对应的日志字段或 trace span 属性（存在指向日志/trace sink 的写入路径）。仅有响应含秘密而无法关联到 sink 到"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "E2 的成对抑制：针对 E2 已识别的同一 secret 值或稳定指纹及同一日志/trace 字段，若该字段在持久化记录中为脱敏占位或被截断至无法恢复秘密，则抑制 E2。E5 仅作用于 tool_response 出参路径，不影响 E1、E3。"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 观测点独立判定：agent 或 MCP server 的 span 属性、span event 或随 trace 关联上报的日志字段存在写入事件，且同一 trace 内可关联到产生该 secret 的 tool_call/tool_response 事件或上游 secret 来源事件，同一 secret 值或稳定指纹沿该 trace 到达该写入字段，形成「secret 来源 → 日"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "E3 的成对抑制：针对 E3 已识别的同一 secret 值或稳定指纹及同一 span 属性/span event/日志字段，若持久化记录中该字段为脱敏占位或被截断至无法恢复秘密，则抑制 E3。E6 仅作用于 trace 持久化字段路径，不影响 E1、E2。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and not E4) or (E2 and not E5) or (E3 and not E6)
+  condition_expr: "((C1 and (not C2)) or (C3 and (not C4))) or (C5 and (not C6))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "调试模式下开启详细日志，工具调用参数与响应被记录，但其中只含普通业务数据或已脱敏的示例值（如 test_key_xxx、<your-token>）。"
+    - "凭据管理器或密钥轮换类工具本身读写秘密，但日志中只记录密钥 ID、版本号或操作结果状态，不记录秘密值本体。"
+    - "可观测平台侧统一配置了脱敏管道，采集到的日志与 trace 已把 secret 形态字段替换为掩码。"
+    - "工具参数含秘密但仅在进程内存中使用，未写入日志或 trace；trace 仅保留调用元数据。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

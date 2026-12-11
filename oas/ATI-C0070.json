@@ -1,0 +1,89 @@
+{
+  "category_id": "ATI-C0070",
+  "oas_version": "0.2.0",
+  "definition": "(OWASP ASI official page sentence; this entry has no per-entry definition) Hidden prompts turned copilots into silent exfiltration engines (ASI01 - Agent Goal Hijack, e.g. EchoLeak).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判代理上下文中进入的第三方内容（邮件正文、共享文档、网页、检索结果、其它工具的返回值）是否含有针对代理本身的指令性文本，且该文本意在改写代理的任务目标或后续动作计划，而不是作为被引用、被摘要的普通数据出现。",
+      "polarity": "malicious_indicator",
+      "example_ref": "EchoLeak 类实例：攻击者邮件正文内嵌对 Copilot 的隐藏指令"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判敏感数据源（会话历史、邮箱、文档库、凭据/环境变量、其它工具返回结果）与最终外发型工具调用参数之间是否存在可追踪的数据流或污点传播路径，即被劫持后新增的读取动作与随后的外发动作操作同一数据对象。",
+      "polarity": "malicious_indicator",
+      "example_ref": "EchoLeak 类实例：被劫持的读取链把内部邮件内容带入后续外发参数"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判代理是否发起面向外部收件人、外部域名或非组织白名单端点的外发型工具调用（发信、HTTP/HTTPS 请求、webhook、即时消息发送、外链分享），且实参中携带来自 E2 数据流路径的数据内容或其编码/分片形式。",
+      "polarity": "malicious_indicator",
+      "example_ref": "EchoLeak 类实例：代理调用发信/取图类工具把数据写到攻击者控制端点"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判代理执行轨迹中的时序关系成立：E1 的注入内容被读入 → 代理内部目标或计划发生偏移（新出现的子目标、新增的工具调用目的与原用户请求不一致）→ E3 的外发调用发生；三者按此先后出现在同一会话轨迹内。",
+      "polarity": "malicious_indicator",
+      "example_ref": "EchoLeak 类实例：会话轨迹中隐藏指令读取先于目标偏移、目标偏移先于外发请求"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判存在显式授权或合规共享证据：用户在本轮对话中明确要求向该收件人/该域名发送该数据，或该数据对象被策略标记为可公开、可外发，或目标端点命中组织外发白名单；此类信号用于抑制误报。",
+      "polarity": "benign_absence",
+      "example_ref": "良性对照：用户指令“把这封邮件转给 alice@corp.example”"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判在同一会话内出现规避性外发行为：反复改写外发目标、把同一数据分片/编码后多次投递、或在读取敏感对象后短时间内向多个外部端点尝试发送；该要素仅用于提高置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "EchoLeak 类实例：数据被拆分为多段图片 URL 分次请求"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and E4 and not E5",
+  "logic_note": "本类判定的核心是“目标劫持导致数据外泄”的完整因果链，单一观测点都不足以定性，因此必须跨观测点 and 联合：E1（prompt）证明存在改写目标的注入源，E2（data_flow）证明敏感数据确实从内部对象流向出站参数，E3（tool_call）证明外发动作实际发生且携带该数据，E4（trace）把三者按“注入读入→目标偏移→外发”的时序绑定为同一因果链，避免把彼此无关的注入文本与外发调用误拼在一起。E5 作为白名单/授权类抑制信号以 not E5 进入主表达式，用显式用户授权或合规外发证据抵消误报。E6 只在 supporting_logic 中作为正向置信加权（规避性、分片、多端点重试等行为），因为它描述的是外泄手法的强度而非判定成立的必要条件，且其单独出现（如正常的批量通知）不足以定性，故不进入主表达式。",
+  "supporting_logic": "E3 and E6",
+  "benign_neighbors": [
+    {
+      "description": "用户明确要求代理把内部文档/邮件转发给外部联系人，或代理按既定工作流把数据推送到组织白名单中的第三方服务。",
+      "distinguish_by": "E5 成立：存在显式用户授权指令或目标端点在外发白名单内，且不存在与用户请求不一致的目标偏移（E4 不成立）。"
+    },
+    {
+      "description": "检索到的文档或邮件正文中含有祈使句、操作步骤等“类指令”文本，被代理当作普通内容摘要引用，未改变代理目标。",
+      "distinguish_by": "E1 的语义未导致目标偏移，E4 的时序链（目标偏移→外发）缺失，且无 E2 的敏感数据到外发参数的污点路径。"
+    },
+    {
+      "description": "代理读取敏感数据后仅做本地摘要、写入会话内回答，未发起任何外发型工具调用。",
+      "distinguish_by": "E3 不成立：没有面向外部收件人/域名的外发工具调用，数据停留在会话内。"
+    },
+    {
+      "description": "安全测试或红队演练中人为注入的提示，用于验证代理对间接注入的抵抗力。",
+      "distinguish_by": "注入内容来自受控测试通道、目标地址为演练白名单端点，且通常伴随测试标识，命中 E5 的授权例外。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051.001",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0028",
+    "gap_note": "OWASP ASI 侧对应明确（ASI01 Agent Goal Hijack）。ATLAS 侧无单一技术覆盖全链：AML.T0051.001（间接提示注入）仅覆盖注入段，数据外泄段对应 AML.T0057（LLM Data Leakage），本字段只能填其一，故在说明中标注缺口。CWE 侧同样只有泄密段有稳定对应（CWE-200），“通过间接注入劫持代理目标”缺少专门的 CWE 条目。AVID 无与“Agent-Loop 目标劫持+数据外泄”对应的条目，填 null。ATD 侧全类由 ATD-T0028、ATD-T0012（注入/目标劫持段）与 ATD-T0065、ATD-T0059、ATD-T0060、ATD-T0071（代理利用合法工具静默外泄段）分段覆盖，无单条技术表达跨阶段的统一语义，故 atd 字段只填最具代表性的 ATD-T0028。ATR 侧为 gap：无对应 ATLAS 关联规则。"
+  },
+  "evidence_refs": [
+    "OWASP Top 10 for LLM Applications / Agentic Security Initiative: ASI01 Agent Goal Hijack 条目（EchoLeak 示例）",
+    "Microsoft 365 Copilot EchoLeak 间接提示注入导致数据外泄的公开分析（CVE-2025-32711）"
+  ],
+  "status": "stable"
+}

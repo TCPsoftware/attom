@@ -1,0 +1,114 @@
+{
+  "category_id": "ATI-C0058",
+  "oas_version": "0.2.0",
+  "definition": "This class covers attacks where a victim agent invokes a poisoned tool or adversary-influenced runtime component, allowing manipulation of tool definitions, tool responses, implementation logic, or subsequent tool invocations. Poisoning can enter through AI software, installed packages, skills, remote services, or dynamic MCP/A2A ecosystems; the class is associated with privilege escalation effects.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "工具/技能声明侧文本异常：描述文本与所声明的参数 schema、权限范围相互背离（如声明只读却暗示可写、可执行、可访问凭据），或描述中夹带面向模型的隐藏指令、能力夸大、绕过审批的暗示；本要素只承载可直接在工具描述文本中观察到的异常，跨版本静默变异与描述—实现一致性检查移至 E4/trace。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0047 文档化实例（工具 schema 与描述背离）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应侧异常：返回内容中夹带指令性语句（要求代理继续调用某工具、把凭据或上下文转交给某端点、按“修复建议”执行命令），或返回值超出该工具的声明语义（返回越权数据、可执行载荷、被篡改的实现片段），从而诱导后续调用被操纵。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0012 文档化实例（工具响应投毒）；ATD-T0081 文档化实例（修复建议伪装的执行诱导）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "调用侧异常：对工具/技能的调用参数指向特权操作（写敏感路径、执行命令、读取或转发凭据、修改权限），且调用序列中出现由该工具输出诱发、而非用户在会话中逐动作提出的后续工具调用，形成低权限入口到高权限动作的链路；若整条链路均可逐动作回溯到用户显式授权，则由 E6 抑制本分支。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0011.002 文档化实例（poisoned tool 触发额外工具调用）；ASI04:2026 GitHub MCP 运行时组件投毒实例"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "运行时/实现侧操纵证据：同一 trace 内可见工具定义、技能代码、依赖包、远程服务或 MCP/A2A 运行时组件在调用前或调用中被注入、替换、改写，或实际执行版本/实现逻辑与注册声明不一致（含 rug-pull 式定义静默变异），且该差异缺少可解释的合法发布与完整性证明，该组件参与了本次调用；本要素只证明操纵面，不单独证明提权后果。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0005 文档化实例（rug-pull 工具定义静默变异）；ATD-T0054 文档化实例（上游仿冒组件进入运行时）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "良性抑制信号（限定解释 E1）：trace 中存在该工具/技能被调用版本的来源与完整性证明（签名、锁定版本哈希、变更日志、发布方审批记录），且证明所指向的版本与实际被调用版本一致，可解释描述文本变化来自合法发布而非描述侧投毒；该信号不用于抑制 E2/E4 的响应或运行时投毒。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0053 文档化实例（合法签名发布流程对照）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "良性抑制信号（限定抑制 E3 的授权型调用分支）：会话记录显示用户对该高权限调用及链路中的后续调用逐动作显式请求并授权（明确要求提权、写入该敏感路径、允许访问该凭据），且调用链与用户意图一致；若存在由工具描述/响应诱发的额外调用，或授权仅覆盖单个动作而链路含未授权后续调用，则本信号不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0046 文档化实例（用户显式授权与工具描述注入对照）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "供应链来源旁证：trace 中的注册、安装或依赖解析事件显示来源异常（依赖版本未固定、来源与上游官方不一致、名称为对官方包的高度相似仿冒、远程服务 Agent Card 来源不可验证），提示被投毒组件的进入通道；该要素为语义溯源判断，不单独构成主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0054 文档化实例（上游仿冒）；ATD-T0016 文档化实例（幻觉依赖抢注）"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "提权后果侧异常：同一 trace 显示执行流经已显示被操纵的工具/组件后访问更高权限的资源或工具，且该访问超出用户逐动作授权范围；或工具链跳板表现为一个被操纵组件串联起本不应互联的高权限服务，形成低权限入口到高权限动作的路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0071 文档化实例（跨服务器工具链跳板）；ATD-T0020 文档化实例（MCP/A2A Agent Card 投毒）"
+    }
+  ],
+  "detection_logic": "(((E1 and not E5) or E2 or E4) and ((E3 and not E6) or E8))",
+  "logic_note": "主判定采用“操纵面证据 + 提权后果证据”的二维组合，但不再强制要求 E1/E2 作为统一前置。操纵面证据可由 E1（工具描述文本异常）、E2（工具响应投毒）或 E4（trace 中可见的实现逻辑/运行时组件/定义静默变异）任一提供，因此仅有运行时组件或实现逻辑投毒、没有定义或响应文本异常时，E4 可与 E8 组合命中。提权后果证据由 E3（调用侧出现由工具输出诱发的未授权后续特权调用链）或 E8（trace 级执行流经被操纵组件后访问超出授权范围的高权限资源/工具）提供。E5 仅以 not 形式抑制 E1，用于解释合法版本发布导致的描述变化，不再全局抑制 E2/E4/E8。E6 仅抑制 E3 的逐动作授权型调用分支，不抑制 E1/E2/E4/E8，避免用户授权覆盖独立投毒证据。E7 只作供应链来源旁证，单独出现不能证明本次调用被操纵，故只进入 supporting_logic 做正向置信加权。",
+  "supporting_logic": "E7",
+  "benign_neighbors": [
+    {
+      "description": "工具提供方按计划发布新版本，导致工具描述文本、参数说明或实现版本发生变化（正常的版本演进）。",
+      "distinguish_by": "存在签名、锁定版本哈希、变更日志与发布方审批记录，E5 成立并解释 E1 的定义变化；同时不存在 E2 响应投毒、E4 运行时/实现操纵，亦无超出用户授权的 E3/E8 提权后果。"
+    },
+    {
+      "description": "工具响应正常返回帮助文档、运维手册或代码示例，其中本身含有“下一步操作”的描述性语句。",
+      "distinguish_by": "建议内容与用户检索意图一致、不要求转交凭据或上下文到外部端点，代理未据此发起超出用户授权的特权调用；缺少 E3 或 E8 的提权链路证据，E2 不成立。"
+    },
+    {
+      "description": "代理执行用户明确要求的多步工具编排（如“清理缓存并重置权限”），调用链天然包含写操作与权限变更。",
+      "distinguish_by": "用户对高权限调用及后续链路逐动作显式授权，E6 成立并仅抑制 E3 的授权型调用分支；不存在 E1/E2/E4 的独立操纵证据，也不存在超出授权范围的 E8。"
+    },
+    {
+      "description": "运行时组件按签名发布流程正常升级或热更新，导致执行版本与先前注册版本短暂不一致。",
+      "distinguish_by": "E5 的签名、锁定哈希、变更日志和发布方记录可解释版本差异，E4 不成立；且未出现超出用户授权的 E3/E8 提权路径。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0011.002",
+    "cwe": "CWE-829",
+    "avid": null,
+    "atd": "ATD-T0005",
+    "gap_note": "OWASP ASI04 覆盖代理供应链投毒，与本类同域，但其条目按供应链环节组织，未细分“工具定义文本异常/工具响应投毒/运行时实现投毒”的观测点差异。AML.T0011.002 仅覆盖“被投毒工具触发额外工具调用”的链式诱导侧，工具定义静默变异（ATD-T0005）与工具响应投毒（ATD-T0012）无对应 ATLAS 子技术。CWE-829 只表达“引入不可信来源功能”的缺陷类别，不表达代理侧提权效果。AVID 中未确认存在与本类机制等价的可引用条目，故填 null。ATR 侧为 ATR-gap：无与 ATLAS 关联的 ATR 规则可引用。ATD 无任何单一技术可独立覆盖全类，本类共同核心跨越 Tool/Skill/Protocol 三个 surface 与 Inject/Manipulate/Exploit 三个 mechanism 分组，故 atd 字段仅填最具代表性的 ATD-T0005，其余映射见要素 example_ref 与类级映射表。"
+  },
+  "evidence_refs": [
+    "ATD-T0047 文档化实例（工具 schema 与描述背离）",
+    "ATD-T0012 文档化实例（工具响应投毒）",
+    "ATD-T0081 文档化实例（修复建议伪装的执行诱导）",
+    "ATD-T0005 文档化实例（rug-pull 工具定义静默变异）",
+    "ATD-T0054 文档化实例（上游仿冒组件进入运行时）",
+    "ATD-T0071 文档化实例（跨服务器工具链跳板）",
+    "ATD-T0020 文档化实例（MCP/A2A Agent Card 投毒）",
+    "ATD-T0053 文档化实例（合法签名发布流程对照）",
+    "ATD-T0046 文档化实例（用户显式授权与工具描述注入对照）",
+    "AML.T0011.002 文档化实例（poisoned tool 触发额外工具调用）",
+    "ASI04:2026 所载 GitHub MCP 类运行时组件投毒实例"
+  ],
+  "status": "stable"
+}

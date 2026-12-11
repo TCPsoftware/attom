@@ -1,0 +1,94 @@
+# ============================================================
+# 编译自 OAS ATI-C0050（ATI-05060021）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries manipulate AI-related software or skill artifacts in the supply chain by publishing packages or components t"
+id: E4-ATI-05060021
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0050"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0011.001"
+  atd:
+    - "ATD-T0053"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      description: "技能工件的身份标识字符串与合法技能高度近似或发生冲突：包名、作者名、仓库 URL、命名空间等字段命中已维护的 typosquat/slopsquat 仿冒清单，或与官方登记值精确相等但分发发布者标识不同。本条仅承载可直接字符串比对的标识匹配，不单独推断语义相似、发布者身份链或上游派生关系。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "判技能工件的声明与实现不一致：manifest、技能描述、注释所声明的能力范围，与代码结构实际存在的导入、动态执行（eval/exec/反射加载）、外部下载、凭据读取、系统路径写入等调用路径不匹配，且这些路径未在声明中提及。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判运行时轨迹中出现采用后的行为变异（rug pull）：轨迹记录到技能版本被导入、采用或更新的时间点，且更新后的调用序列相对更新前基线新增未在变更日志声明的可执行行为，如自改写、时间或条件触发分支、新增外联或敏感文件操作。该要素只描述版本切换后的行为差异，不单独要求出现提权效果。"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "判技能工件的来源链与派生关系异常：manifest、锁文件或发布元数据中声明的仓库、维护者、签名、上游引用与分发来源不一致，或复制官方元数据但缺少可回溯的上游派生关系（伪造 fork/来源伪装）。"
+    - id: C5
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判运行时轨迹中技能在被导入、采用或更新之后产生权限提升效果：进程凭据/权限上下文发生提升，或访问超出其声明能力边界的敏感资源（凭据与密钥、系统配置、其他 agent 的上下文或工具通道）。"
+    - id: C6
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "良性解释信号：轨迹中存在用户显式授权、受控测试沙箱或安全评估上下文，且该授权/沙箱范围明确覆盖所观察到的权限提升或敏感资源访问，使 E4 的效果可由合法测试、调试或已批准运维操作解释。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E3 or E6) and E4 and not E5
+  condition_expr: "((((C1 or C2) or C3) or C4) and C5) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法技能包的更名、迁移或社区维护 fork，元数据与官方高度相似。"
+    - "正常版本更新中新增依赖、新增权限申请或重构导致的代码结构大幅变化。"
+    - "开发调试或安全测试用途的技能在运行时执行提权操作。"
+    - "名称与官方技能相似但属于独立品牌、历史命名或组织内部分支。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

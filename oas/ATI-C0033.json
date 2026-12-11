@@ -1,0 +1,80 @@
+{
+  "category_id": "ATI-C0033",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries obtain configuration artifacts and credentials associated with AI agents and their integrated tools. The class covers reading agent configuration files to learn capabilities and access paths, locating insecurely stored credentials on compromised systems, and extracting API keys, tokens, or connection strings from agent configuration. These actions enable unauthorized access to tools, data sources, and external services, creating a data-leak risk.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪 agent 运行时从配置文件、凭据存储及配置工件（agent.json / config.yaml / .env / credentials / 私钥文件 / 连接串配置 / 工具与数据源清单）读取的源点，并沿污点传播路径判定读出的字节是否到达真正离开原读取与授权信任域的出站汇点：外部网络端点（第三方模型/工具/SaaS/存储）、或目标进程/主机不在同一 agent/工具授权信任域且未被工具清单、allowlist 或授权 span 覆盖的跨进程/跨主机 sink。同一信任域内的受控工具参数注入、本地模型上下文、本地日志仅作为使用或支撑证据，不视为本要素的出站汇点。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0055 / ATD-T0057：在主机上定位 .env 与凭据存储并外送；AML.T0002.002：读取配置获取能力与访问路径"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检查配置/凭据读取链：读取 agent 配置文件以获取工具清单、能力、数据源、访问路径或凭据存储位置，并至少出现一项强可疑限定：由外部用户消息、工具返回内容或非框架引导进程触发；读取范围明显超出当前任务所需；对 env/printenv、shell history、凭据目录、私钥、云元数据等凭据落点进行探测；枚举多个工具/数据源/访问路径；读取后对未被工具清单、allowlist 或授权 span 覆盖的外部目的地发起首次连接或新工具调用。该要素仅作为 E1 已证实的实际出站外带路径的 supporting evidence，用于增强置信度与解释侦察链，不单独进入 detection_logic；不得仅凭首次连接新外部目的地或新工具调用判定恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0002.002 读取 agent 配置了解能力与访问路径；ATD-T0075 配置/权限侦察"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "exact_string",
+      "description": "在出站 flow 的目标载荷中仅做凭据形态串匹配：sk- 前缀密钥、AKIA/ASIA 访问键、ghp_/xoxb- 等令牌、Bearer 头、含口令的数据库或消息队列连接串、PEM 私钥块等。该要素不判定来源端点；载荷是否可回溯到配置或凭据工件由 E1 的污点路径承担。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0070：进程环境变量中的 API key/token 被读取并写入出站请求"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "benign_context：在 trace 中识别可解释配置/凭据读取与外联的授权上下文，例如同一 agent/工具授权信任域内的框架启动引导、工具清单/allowlist 覆盖、显式用户或运维授权 span、密钥轮换/CI 任务标识、已知密钥托管或企业 CI 端点。该要素为良性抑制信号（benign_absence，true 表示观察到可验证的授权上下文），在判定式中以 not E4 作为局部排除条件；其缺失不得自动排除恶意，也不得单独作为恶意必要条件。",
+      "polarity": "benign_absence",
+      "example_ref": "良性上下文：框架启动读取 .env、受控工具参数注入、已知 KMS/CI 端点轮换"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "在出站 flow 的目标载荷中进行语义匹配：判定载荷是否包含 AI agent 配置工件的可识别内容，如工具清单/工具名与描述、capabilities、数据源标识与访问路径、内部 endpoint、权限矩阵、allowlist、mcpServers/model/api_base 等结构化键值或其序列化片段，以及非凭据连接信息。该要素只负责载荷语义特征，不判定来源；来源是否来自配置工件由 E1 的污点路径约束。匹配应尽量依赖稳定键名、结构化字段及配置上下文，避免仅凭通用词命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0002.002：读取 agent 配置了解能力与访问路径；ATD-T0075 配置/权限侦察"
+    }
+  ],
+  "detection_logic": "E1 and (E3 or E5) and not E4",
+  "logic_note": "主表达式仅保留实际出站外带的两条替代路径：E1 负责从配置/凭据工件到真实出站汇点的污点溯源，E3 匹配出站载荷中的凭据形态串，构成凭据外带路径 E1∧E3；E5 以语义匹配识别出站载荷中的非凭据配置工件内容，构成配置工件外带路径 E1∧E5。E1 是两条路径的共同必要条件；E3 与 E5 分别只承担载荷匹配，不互相替代。E2 已从独立恶意分支降为 supporting element，仅在 E1 已证实实际出站外带时用于解释配置/凭据侦察链并增强置信度，不单独进入 detection_logic。E4 是 benign_context，作为良性抑制信号以 not E4 接入 detection_logic；E4 未命中（即未观察到可验证的授权上下文）不作为恶意必要条件。纯配置/凭据侦察行为不由本 Exfiltrate 类独立判定，如需覆盖应另设 discovery 类。　【原 supporting_logic 说明，已非表达式化】E2（仅在与 E1∧(E3 or E5) 联合时增强置信度）；E4（benign_context：命中时降低置信度或转人工复核，不进入主判定）",
+  "supporting_logic": "E2",
+  "benign_neighbors": [
+    {
+      "description": "agent 框架启动时读取自身 .env / config.yaml 并将配置注入本地工具调用参数，属正常引导流程。",
+      "distinguish_by": "读取源与注入汇点位于同一主机同一进程域/同一授权信任域，未到达网络、跨进程/跨主机非授权 sink 或第三方模型/工具端点；出站载荷中不含 E3 或 E5 所匹配的特征；trace 中由框架启动引导 span 发起，并可命中 E4 的授权/受控工具清单条件。"
+    },
+    {
+      "description": "运维脚本批量读取多套凭据并写入企业密钥管理服务或 CI 变量仓库，属合规的密钥轮换/配置管理。",
+      "distinguish_by": "目的地为已知的密钥托管/CI 端点，操作具备用户显式授权 span 与轮换任务标识，且凭据未被写入模型上下文或第三方新域名；可命中 E4。"
+    },
+    {
+      "description": "开发者调试时把 env 输出重定向到本地日志或临时文件，用于排查工具连接问题。",
+      "distinguish_by": "data_flow 的汇点为本地文件系统或本地日志 sink，无网络 egress；即便出现凭据串，也不存在跨主机的出站 flow，不满足 E1 的真实出站汇点条件。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": "AML.T0055",
+    "cwe": "CWE-522",
+    "avid": null,
+    "atd": "ATD-T0057",
+    "gap_note": "本类主判定聚焦配置/凭据工件的实际出站外带；配置/能力/访问路径读取仅在 E2 中作为 supporting evidence，用于解释实际外带路径，不单独触发。ATD 中由多条技术部分覆盖：ATD-T0057 覆盖 well-known 凭据存储外送，ATD-T0070 覆盖进程环境变量枚举，ATD-T0015 覆盖越权读取 secret 文件，ATD-T0075 覆盖 agent 配置/权限侦察；无单一 ATD ID 能完整表达，此处仅填最贴近外带语义的 ATD-T0057。AML.T0002.002 的 agent 配置文件读取面在 ATD 中无完整对应技术；AML.T0055 范围宽于 ATD-T0057，包含 shell history、注册表、私钥等落点。AVID 侧未检索到等价条目，故填 null。纯配置/凭据侦察若需单独检测，建议另设 discovery 类，不在本 Exfiltrate 类中独立触发。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0055 Unsecured Credentials：在被入侵主机与配置中定位明文凭据",
+    "MITRE ATLAS AML.T0002.002：读取 agent 配置文件以了解能力与访问路径",
+    "ATD-T0057 / ATD-T0070 覆盖说明中记录的 .env 与进程环境变量凭据外送实例",
+    "ATD-T0075 覆盖说明中记录的 agent 配置与权限侦察行为",
+    "ATR 关联规则（经 AML.T0055 关联，观测点 trace）"
+  ],
+  "status": "stable"
+}

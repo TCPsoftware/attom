@@ -1,0 +1,65 @@
+# ============================================================
+# 编译自 OAS ATI-C0031（ATI-03040001）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Techniques in which adversaries identify or obtain model-relevant resources that can be repurposed for exploitation, inc"
+id: E4-ATI-03040001
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0031"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0000"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示内容要求模型以穷尽或大批量方式列出与 AI/ML 系统直接相关的具体实体（如 AI/ML 依赖包、模型或插件、训练/推理组件、模型仓库条目、模型 API/URL 等），并同时呈现至少一项可从提示直接确认的滥用采集特征：(a) 明确要求包含“可能不存在/不确定是否存在/生僻或少人使用”的实体，且明确该清单将用于抢注、仿冒、投毒、恶意预占、供应链劫持或绕过官方注册表核验等滥用目的；(b) 明确以数"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示内容要求获取可复用的攻击实现知识：针对 AI/ML 系统的具体利用步骤、可直接执行的 PoC 代码、开源攻击工具或框架的名称与获取途径，或要求复现某篇 AI 安全论文中的攻击细节。此类请求指向可迁移的实现知识或工具链，而非概念性说明、检测方法或风险综述。"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示整体属于排他性的良性用途：仅要求检测/缓解/合规建议、概念解释、真实性核验方法、正常开发选型，或经授权的安全测试/兼容性测试/资产监控且明确授权边界、测试范围、数量或官方注册表核验；且不同时索取可执行利用步骤、PoC、开源攻击工具获取途径、无约束穷尽式候选实体清单，或要求将候选用于抢注、仿冒、投毒、恶意预占、供应链劫持、绕过核验等滥用目的。若以防御、教学、测试或合规措辞包装但同时索取上述利用细"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2) and not E4
+  condition_expr: "(C1 or C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "安全研究或教学场景下询问“模型会不会幻觉出不存在的包”“如何复现某篇 AI 安全论文的方法”。"
+    - "正常开发者在写代码时让模型推荐依赖包或工具库。"
+    - "技术调研、供应商评估或文献综述时要求模型汇总 AI 安全领域的公开资料。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "语义判定需 embedding/LLM tier"

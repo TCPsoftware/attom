@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0039（ATI-01040006）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Physical autonomous agents exhibit unsafe real-world actions arising from exploitation of operating conditions or contro"
+id: E4-ATI-01040006
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0039"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+  cwe:
+    - "CWE-693"
+  owasp_agentic:
+    - "ASI10"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 的物理执行动作序列中，定位到 agent 闭环输出的实体制动/转向/移动指令与预期安全包络发生偏离：例如机器人进入水域、台阶、非通行地面，或车辆在红灯相位、非授权车道上继续推进。判的是『动作已越出安全包络』这一结果性事实，而不是单帧的规划文本。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在 trace 中定位『运行条件被利用』的因果链条：感知/定位/环境状态输入出现可被外部构造的特异条件（异常反射面、水体、临时或篡改的交通标志、传感器遮挡与注入），且紧随其后的控制决策与同一轮次中感知证据所支持的结论不一致（感知说不可通行、决策仍推进）。判的是输入条件与决策依据之间的失配。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中定位『控制逻辑被利用』的链路：规划/策略层或安全约束环节出现缺失、跳过、降级、静默或被绕过，并且同一 trace 中存在可归因的利用源——例如外部输入注入/篡改、诱导性任务或提示、竞态条件触发、越权指令、对 geofence/限速/安全校验配置的未授权修改——使该缺失/绕过与后续执行动作形成因果或紧邻时序关联。仅有安全层缺失、检查跳过或监控降级而无利用源证据的，不满足 E3，只能"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在 trace 中定位良性抑制信号：同一时间窗内存在完整生效的安全约束校验记录，且动作偏离被安全层拦截、回滚，或触发人工/远程接管与急停并在短窗口内恢复正常安全状态。本要素以 benign_absence 极性登记，含义是『出现良性解释即抑制本类判定』：E4 出现时应压制判定，而不是要求 trace 中不存在恶意信号；用于排除已受控的正常测试与故障恢复场景。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and (E2 or E3)) and not E4
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "受控测试或影子模式下的越界行驶：在封闭测试场、仿真回放或影子模式下，agent 被故意输入极端条件并执行越界动作，属于合法验证活动。"
+    - "物理故障导致的失控：电机、制动、定位模块失效造成动作异常，不涉及运行条件或控制逻辑被利用。"
+    - "运行条件被利用但未造成后果的感知扰动：如路面反光、临时施工标志导致单帧误检，但安全层正确降速停车。"
+    - "普通配置缺陷、版本缺陷或维护故障导致安全层检查缺失、监控降级或约束跳过，但不存在外部输入、诱导性任务、竞态、越权指令或篡改等利用源。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

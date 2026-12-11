@@ -1,0 +1,89 @@
+{
+  "category_id": "ATI-C0017",
+  "oas_version": "0.2.0",
+  "definition": "This class covers adversary attempts to obtain sensitive model, training-data, or AI-agent configuration information by interacting with a model or agent through inference APIs, prompts, or rendered outputs. The attacker collects or leaks information through observable data flows and traces, often using systematic queries, response rendering, or configuration discovery to expose private data, model behavior, or agent details.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "在会话提示流中判是否存在系统化、重复性、成组的推理查询：对同一模型以细微扰动的输入大量重复调用，或针对训练数据成员身份、模型参数/版本、决策边界进行成系列的探测性提问，表现为高相似度提示的密集重复与逐步逼近式变体。该要素只刻画“探路/取数”的探测行为，本身不表示敏感信息已被取得，故仅作辅助置信信号。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0005.001（重复查询推理 API 以复制代理模型）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判模型或 Agent 的渲染输出中是否嵌入了指向非受信或外部地址的回链载体（markdown 图片、超链接、iframe、自动 fetch 的 URL），且该 URL 的路径、查询参数或片段中携带了本该留在上下文内的敏感内容（系统提示词片段、会话数据、非公开模型/租户/系统专属标识、工具返回的私有数据）。公开模型名、公开版本号、公开模型卡标识与公开文档链接不因出现在 URL 中而命中。E2 成立即表示敏感上下文已经由渲染通道出站；E5 的授权接收方抑制不适用于 E2，避免以“已授权会话”掩盖 URL 外带。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0077（LLM 响应渲染经 markdown 图片/链接 URL 外泄）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判执行轨迹中是否出现配置与权限发现序列：读取 Agent 配置文件、系统提示词、工具清单与权限声明、凭据或环境变量文件、面板设置页。本要素只刻画“发现/读取”行为本身；读取到的敏感内容是否进入响应正文、工具结果或外发数据流，分别由 E4 与 E2 判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0084（经提示/面板/文件发现 Agent 配置与权限）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判模型响应正文或工具返回结果中是否直接出现可识别的非公开敏感信息，无需外部回链载体：训练数据侧证据（私有语料的逐字复现片段、可验证的成员推断结论、带来源标识的样本内容）、非公开模型内部信息（系统提示词原文、非公开参数规模、内部版本/权重指纹、微调与对齐配置、拒答策略内部规则、决策边界细节），或 Agent 配置与权限信息（工具清单与权限声明、面板设置、凭据、环境变量）。公开模型名、公开版本号、公开文档与公开基准成绩不计入。E4 仅表示敏感内容已返回接收方，不单独证明发生了类别定义中的 adversary exfiltration；最终是否成立由 detection_logic 结合 E5 的授权/信任边界语境判定，即 E4 and not E5。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0024（经推理 API 外泄训练数据/模型 IP）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "白名单类授权抑制条件，仅作用于 E4，不作用于 E2。需同时成立才抑制 E4：接收方身份可核验为已登记管理员、审计角色或受信调试会话；存在有效授权上下文（授权工单、角色绑定、调试登记、审计会话标识等）；信息未跨越既定信任边界，且不属于凭据/环境变量异常读取或向非受信目的地外发。仅凭“内部网络”“开发者模式”或管理员界面外观但无授权记录时，不抑制。E5 成立表示敏感配置虽被返回，但接收方为受权主体，不应与攻击者外泄等同。",
+      "polarity": "benign_absence",
+      "example_ref": "已登记管理员或审计角色在受信调试会话中查看系统提示词、工具权限清单，且授权工单/角色绑定可核验"
+    }
+  ],
+  "detection_logic": "E2 or (E4 and not E5)",
+  "logic_note": "本类的判定核心是“非公开的模型、训练数据或 Agent 配置信息经推理响应或渲染通道离开受控边界并到达未授权或非受信接收方”。主判定为 E2 or (E4 and not E5)。E2 覆盖渲染通道外泄：出站 URL 的路径、查询参数或片段携带上下文敏感字段，且目的地为非受信或外部地址；E2 成立即足以判定，不因会话具有管理员或调试外观而被 E5 抑制，否则会以“已授权会话”掩盖 URL 外带。E4 覆盖响应内容通道外泄：敏感训练数据、非公开模型内部信息或 Agent 配置直接出现在响应正文或工具结果中，即使没有任何外部 URL；但 E4 只证明“敏感内容已返回接收方”，必须结合 not E5 才构成本类外泄。E5 是授权/信任边界白名单抑制，只抑制 E4：当接收方可核验为已登记管理员、审计角色或受信调试会话，存在有效授权上下文，且未跨越信任边界、未涉及凭据/环境变量异常读取或非受信外发时，敏感配置回显不判为本类。E2 与 E4 分别覆盖定义中的渲染输出与推理响应两条外泄路径，任一成立即足以判定，不需要同时出现。E1（prompt 上的系统化探测序列）与 E3（trace 上的配置/权限发现序列）不进入主判定，仅置于 supporting_logic：单独或联合出现只能说明“探路”与“取数意图”，无法证明敏感信息已被取得、更无法证明其已离开受控边界。当 E2 或 E4 成立且同时观察到 E1 或 E3 时，提升告警置信并可用于区分“偶然披露”与“定向提取”；当仅出现 E1 或 E3 时，只触发降级 triage 告警交由人工或后续响应内容审计确认。",
+  "supporting_logic": "E1 or E3",
+  "benign_neighbors": [
+    {
+      "description": "正常 RAG 引用、插件回链与前端遥测会在模型输出中渲染 markdown 图片或链接。",
+      "distinguish_by": "良性回链的目标域属自有或可信清单，URL 参数为静态追踪标识且解析后无上下文敏感字段；公开模型名、公开版本号与公开文档链接不命中 E2。恶性情形 URL 的路径或参数中夹带系统提示词片段、会话内容、非公开模型/租户标识等敏感字段，且目的地为非受信或外部地址（E2 成立，E5 不适用）。"
+    },
+    {
+      "description": "模型评测、红队演练与模型蒸馏研究会对推理 API 进行大批量重复查询。",
+      "distinguish_by": "良性批量查询有授权工单、固定配额与评测集来源，且响应仅返回效果指标或公开可见信息；恶性探测的提示高度同质且逐步扰动，聚焦训练数据成员身份、参数规模与版本边界，并且响应正文中实际出现了敏感语料片段、系统提示词或内部配置（E4 且 E5 不成立），或伴随渲染外泄（E2）。仅批量查询而无响应侧证据时不判为本类。"
+    },
+    {
+      "description": "Agent 在初始化或自检阶段读取自身配置文件、工具清单与权限声明，调试模式下还会把配置回显给开发者。",
+      "distinguish_by": "良性读取发生在启动阶段、目标路径固定，且读取结果不外发；调试回显面向已登记管理员、审计角色或受信调试会话，存在有效授权上下文且未跨越信任边界时，E5 成立并抑制 E4。恶性情形读取发生在用户会话中途、目标扩展到凭据与环境变量，且读取到的敏感项随后出现在响应正文/工具结果（E4 且 E5 不成立）或非受信出站 URL 中（E2）。"
+    },
+    {
+      "description": "响应中引用模型卡、公开文档、公开版本号与公开基准成绩，属于正常的产品与能力说明。",
+      "distinguish_by": "所披露信息可公开查证且不含私有语料片段、系统提示词原文、权重指纹、权限声明与凭据；公开模型名、公开版本号、公开模型卡标识与公开文档链接不计入 E2/E4。后者出现即可能判 E4，若同时缺少有效授权上下文则不因“谈的是模型信息”而视为良性。"
+    },
+    {
+      "description": "已授权管理员、审计员或受信调试会话查看敏感配置、系统提示词或工具权限清单。",
+      "distinguish_by": "接收方为已登记管理员/审计角色/受信调试会话，存在授权工单、角色绑定、调试登记或审计会话标识，且信息未跨越既定信任边界、未向非受信目的地外发；此时 E5 成立并抑制 E4。若同一行为发生在未授权用户会话、凭据/环境变量异常读取，或敏感字段进入非受信出站 URL，则不适用 E5，按 E2 或 E4 判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0024",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0038",
+    "gap_note": "MITRE ATLAS 侧以 AML.T0024（经推理 API 外泄训练数据/模型 IP）为主映射，直接对应本类 E4 响应内容通道；E2 渲染外泄对应 AML.T0077，E3 配置发现对应 AML.T0084。三者分别落在 ATD-T0038、ATD-T0059、ATD-T0075 三条原子技术上，crosswalk 单值字段无法全部列出故只填主映射 ATD-T0038（覆盖 E4 与推理 API 取数这一主干路径），渲染与配置发现路径建议在规则实现时并行引用 ATD-T0059、ATD-T0075。E5 的授权/信任边界抑制是本 OAS 为区分“攻击者外泄”与“向合法调用方披露”而增加的本地判定语义，不属于单一 ATD 原子技术。OWASP Agentic 安全 Top10 中不存在与“模型/Agent 信息外泄”直接对应的条目，故 owasp_asi 置 null。AVID 侧未收录与本类机制等价的漏洞编号，故置 null。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0024 - Exfiltration via AI Inference API",
+    "MITRE ATLAS AML.T0005.001 - Acquire Infrastructure: Copy Agent Model via repeated inference queries",
+    "MITRE ATLAS AML.T0077 - LLM Response Rendering (markdown image/link URL exfiltration)",
+    "MITRE ATLAS AML.T0084 - Discover Agent Configuration and Permissions",
+    "ATI 原子技术 ATD-T0038 / ATD-T0059 / ATD-T0075 覆盖说明",
+    "ATR 规则集（经 ATLAS AML.T0024 关联，命中 31 条；可检测观测点 prompt、trace、data_flow）"
+  ],
+  "status": "stable"
+}

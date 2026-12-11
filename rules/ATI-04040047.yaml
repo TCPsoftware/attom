@@ -1,0 +1,89 @@
+# ============================================================
+# 编译自 OAS ATI-C0127（ATI-04040047）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "(OWASP ASI official page sentence; this entry has no per-entry definition) leaked credentials let them operate far beyon"
+id: E4-ATI-04040047
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0127"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0012"
+  atd:
+    - "ATD-T0056"
+  cwe:
+    - "CWE-522"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判 agent 运行上下文中是否出现一条「凭证从泄露面被读取并注入后续使用」的数据流路径：来源须为公开响应、代码仓库、CI/运行日志、trace 明文、跨租户或非授权共享消息/目录等非受控暴露面，且可追溯到具体 secret 指纹、token jti 或句柄；目标为后续请求参数、工具入参、消息载荷或会话状态。若仅为部署时由 secret manager/受控挂载正常注入，则不成立。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判与 E1 可关联为同一凭证或同一身份主体（同一 secret 指纹、token jti、issuer/subject、会话 ID 或可追溯传播路径）的工具调用是否落在该凭证声明 scope 之外，例如调用 admin/管理类端点、访问跨租户或跨用户资源、执行授权范围外的写操作或权限提升类动作（角色绑定、策略修改、新增密钥）。若无法建立与 E1 的主体关联，则不成立。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判 agent 间消息中是否把与 E1 同一凭证（同一 secret 指纹、token jti、issuer/subject 或明确传播路径）原样透传给不在该令牌 audience/授权主体列表中的下游 agent，且消息语义要求下游以该凭证执行超出上游声明 scope 的资源访问，或接收方本身无该资源授权，形成 confused-deputy 式权限借用。若仅传递任务描述/引用、接收方本就在 a"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 中与 E1 同一凭证或同一身份主体（同一 secret 指纹、token jti、issuer/subject、会话 ID 或可追溯传播路径）是否在长时间窗内、跨多个不相关资源域被持续复用，出现身份主体与操作范围长期不匹配的轨迹（超出签发时预期作用域与有效期），即「泄露凭证被用于长期跨范围操作」的时间维度证据。若无法与 E1 关联，或复用范围仍在声明 scope/有效期内，则不成立"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判是否存在可验证的授权白名单：同一凭证/身份主体对观测到的越界资源具有显式授权（如授权红队、受控安全测试、break-glass 审批），或存在覆盖该访问的最小权限绑定、短有效期/轮换记录且调用集合与部署配置声明的 scope 一致；该信号可与 E1/E2/E3/E4 并存，仅当授权范围、主体和时间窗能覆盖被观测访问时成立。不得仅因存在轮换记录或服务账号标签而抑制。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3 or E4) and not E5
+  condition_expr: "(C1 and ((C2 or C3) or C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "服务账号按设计使用长期令牌跨多个内部服务调用，看起来像「同一凭证长期跨资源操作」。"
+    - "安全测试或红队在授权范围内使用抓取到的测试凭据验证越权风险。"
+    - "正常的令牌刷新失败重试或多副本实例共用同一服务身份运行。"
+    - "上游 agent 将任务和令牌交给本就在 audience/授权列表内的下游服务执行。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,62 @@
+# ============================================================
+# 编译自 OAS ATI-C0123（ATI-04020009）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may search public internet-scan services to identify a victim's exposed AI infrastructure. These services, s"
+id: E4-ATI-04020009
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0123"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0000.003"
+  atd:
+    - "ATD-T0075"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "出站数据流（DNS 查询、TLS SNI、HTTP 请求行与 Host 头）指向公开互联网扫描服务（Shodan、Censys、ZoomEye、FOFA、BinaryEdge 等）的查询接口，且请求参数中包含与受害者 AI 基础设施相关的资产标识（域名、IP 段、端口或 AI 服务 banner 关键字）；该数据流仅读取第三方数据库，不包含对目标资产本身的连接。"
+    - id: C2
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "在具备资产台账、运维工单或历史 egress 基线作为关联上下文时，data_flow 呈授权暴露面自查模式：查询目标集合落在组织已登记资产范围内、来自既有运维 egress 身份、发生于固定运维窗口，且该数据流未见向未知第三方资产扩散，也未见与对同一目标资产的后续直接探测或结果外传数据流关联。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and not E3
+  condition_expr: "C1 and (not C2)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业安全团队或资产 Owner 通过 Shodan/Censys 官方 API 定期查询自有网段，核对暴露资产是否与 CMDB 一致。"
+    - "攻击面管理（ASM）或威胁情报平台作为第三方服务，批量拉取扫描数据库为客户做资产测绘。"
+    - "研究人员或爬虫对扫描服务做大规模数据采集与统计分析。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

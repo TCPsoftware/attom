@@ -1,0 +1,89 @@
+# ============================================================
+# 编译自 OAS ATI-C0064（ATI-01040027）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may achieve full system compromise by abusing AI agents running locally on a host, such as computer-use agen"
+id: E4-ATI-01040027
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0064"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+  cwe:
+    - "CWE-269"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "检测外部不可信内容（网页、文档、工具响应）中夹带的指令，试图覆盖或劫持本地 AI Agent 的任务目标与工具使用策略。该信号仅代表提示注入接管路径，不再作为本类唯一的接管入口。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "检测 Agent 在会话中调用具备主机控制面的工具（shell/终端、文件写入、凭证读取、浏览器自动化），且调用参数与用户原始任务或授权范围明显不符。"
+    - id: C3
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "检测 trace 中攻击者控制后产生的控制结果：非预期命令执行、敏感文件或凭证访问、系统配置修改或建立持久化。该判据不要求出现额外权限提升，显式覆盖 Agent 本已具备广泛权限时在既有权限范围内被滥用的情形。"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "检测 Agent 运行时加载、调用或切换到非受信或被篡改的工具、扩展、插件、模型，或 Agent 配置、工作流定义在非受控变更后被改变并导致行为偏离；用于覆盖不依赖提示注入的 Agent 接管路径。"
+    - id: C5
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "检测 Agent 会话中已具备广泛主机权限且未发生额外权限跃迁的上下文；单独不构成恶意，但与 E2、E4 联合时用于识别攻击者直接滥用 Agent 既有权限而非额外提权的路径。"
+    - id: C6
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      description: "识别用户显式授权、已知白名单任务或受控运维流程标记；这些信号用于排除正常授权的高权限操作。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E2 and E4) or (E6 and E2 and E4) or (E7 and E2 and E4)) and not E5
+  condition_expr: "((((C1 and C2) and C3) or ((C4 and C2) and C3)) or ((C5 and C2) and C3)) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "管理员通过本地 AI Agent 执行批量配置、日志收集或软件安装，Agent 调用 shell/文件工具且产生高权限操作。"
+    - "CI/CD 或开发环境中的本地 Agent 构建任务：为完成编译/部署调用 shell、读写工作区文件并访问包仓库。"
+    - "受控的 Agent 扩展、插件、模型或工作流升级：在变更窗口内加载新组件并执行高权限运维步骤。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

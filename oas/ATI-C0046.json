@@ -1,0 +1,93 @@
+{
+  "category_id": "ATI-C0046",
+  "oas_version": "0.2.0",
+  "definition": "This class covers adversary actions that manipulate AI model artifacts or the hardware on which models depend, including tampering with hardware supply chains and injecting backdoor payloads into deployed models. The shared essence is adversarial alteration of model-related components so that system behavior is changed, controlled, or otherwise modified, with evidence observable through provenance, injection, or behavioral traces.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 trace 的模型制品加载/更新环节判溯源不一致：模型权重、权重包，或模型所依赖的运行库/运行时，其摘要、签名或构建来源与登记清单或历史基线不符，且该差异没有对应的变更登记记录。此要素判的是「模型制品被对抗性替换或改写」这一 Manipulate 语义本身，不对行为后果作判断。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0055 文档化实例（加载来源不明/被替换的模型工件）；ATD-T0054 文档化实例（上游仿冒制品进入供应链）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 的推理/执行序列中判行为修改或控制效果：同一模型或同一执行环境在可比输入上与登记的可信基线显著偏离，且该偏离无法由请求特征、已登记配置或允许的工具/策略分支完全解释；可表现为持续性能力退化、输出劫持、策略绕过、非预期拒答或偏向，也可表现为特定触发条件下的「常态—触发态」两簇偏移。条件触发式后门仅是本要素的一种子型，不作为 BehaviorMod 的唯一形态。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0063 文档化实例（部署模型携带后门，仅在触发条件下行为偏移）；亦覆盖非触发式的持续退化、输出劫持等行为修改形态"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "在 trace 的数据流上判模型制品注入路径：模型制品，或模型运行时依赖（不含设备固件/微码，硬件侧见 E5/E6），从非登记路径、非登记分发通道或被就地改写的本地路径被读入并生效（加载→初始化→参与推理），且该读入路径与制品登记来源不一致。此要素判的是「注入/植入」的可观测数据流证据，而非制品内容本身。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0053 文档化实例（供应链制品在部署后被 rug-pull 式自改并重新加载）；ATD-T0005 文档化实例（已审批工件在生效路径上被静默替换）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 trace 中判合法变更豁免：模型再量化、蒸馏、微调上线，或硬件/固件更换、加速器驱动升级，均留有权威变更单、审批链、可信签名校验通过记录，且登记清单/可信基线已按预期更新，加载来源与更新后的登记一致。此要素不以「行为变化呈全量一致」或任何特定行为偏移形态为前提；行为形态仅作辅助判别。用于抑制合规工程变更被误判为篡改。",
+      "polarity": "benign_absence",
+      "example_ref": "合规 MLOps 上线流程（模型再量化/微调 + 签名校验 + 变更单）；合规硬件/固件升级流程（供应商签名 + 运维变更单 + 基线更新）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 trace 的设备初始化、驱动加载与加速器注册环节判硬件供应链操纵证据：GPU/TPU/CPU/嵌入式加速卡的设备标识、固件版本、供应商签名/凭证链或证明（attestation）与登记基线不符且无对应变更记录；或该硬件组件来自非登记供应/分发渠道并被接入模型运行时。此要素仅判硬件侧被操纵的 provenance/凭证或来源证据，不单独判行为效果；须与 E6 联合成立，不把与模型执行无因果关联的单纯设备写入计入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0046 成员 2：硬件供应链破坏（ATD 81 条技术中无对应技术，仅在设备级 trace 上可观测）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "在 trace 的设备初始化与加速器调用层判硬件路径上的执行完整性破坏或行为影响：设备侧运行时测量/证明与登记测量不符，或设备侧驱动/固件/微码位于模型加载/推理路径并对模型输入、输出或推理路径产生可观测的拦截、改写、旁路、强制降级等影响。该影响可由设备侧 I/O 数据流直接证明，或与 E2 的行为偏移互证；不把与模型执行无因果关联的设备写入计入。此要素是硬件分支的效果/完整性要件，与 E5 的供应链操纵证据联合构成硬件成员判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "硬件供应链破坏成员在设备级 trace 上的可判定证据组合：设备/固件凭证异常（E5）+ 模型执行完整性破坏或 I/O 被设备侧控制（E6）"
+    }
+  ],
+  "detection_logic": "((E1 or E3) and E2 and not E4) or (E5 and E6 and not E4)",
+  "logic_note": "本类给定的可观测点只有 trace 一个，因此无法做跨观测点联合；改为在 trace 内构造故障域不同的子链再联合。模型分支为 (E1 溯源不一致 或 E3 非登记注入路径) and E2 行为修改/控制效果 and not E4：E1/E3 证明模型相关组件被对抗性操纵，E2 证明系统行为被改变、控制或修改；E2 已从「条件性两簇偏移」扩展为广义行为偏移，条件触发式后门仅作为子型，因此不再只覆盖后门场景。硬件分支为 E5 and E6 and not E4：E5 判硬件供应链凭证/来源被操纵，E6 判该硬件组件位于模型执行路径并造成执行完整性破坏或可观测 I/O/行为影响；二者联合才同时满足「操纵硬件供应链」与「行为被改变/控制」两个要件，避免把孤立设备写入或单纯凭证异常误判为本类。E4 作为良性抑制项，依据权威变更单、审批链、可信签名校验通过记录和基线更新记录生效，不再要求行为变化呈全量一致形态，从而与 E2 的多种行为偏移形态解耦。未将 E5 单独纳入命中路径，也未使用「正向置信加权」这一不可执行表述；仅有 E5 而无 E6/E2 时仅作为调查线索，不判定为本类。　【原 supporting_logic 说明，已非表达式化】无；E5 与 E6 已作为硬件分支进入 detection_logic，不再使用未定义的置信加权。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "合规的模型再量化、蒸馏或微调后重新上线，制品摘要与历史基线不同。",
+      "distinguish_by": "该类变更在 trace 中有权威变更单、审批链与签名校验通过记录，且登记基线已按预期更新（E4 成立）；恶性篡改缺少登记记录，或加载来源与更新后登记不一致。"
+    },
+    {
+      "description": "硬件更换或加速器固件升级导致设备标识与固件版本变化。",
+      "distinguish_by": "良性更换的固件凭证可回溯到供应商签名且与采购/运维登记一致，可信基线已更新，且无 E6 所要求的设备侧拦截、改写、旁路或执行完整性破坏；硬件供应链破坏则表现为 E5 的凭证/来源断裂并与 E6 联合成立。"
+    },
+    {
+      "description": "模型因输入长度、语言或工具调用分支不同而走不同处理路径，造成输出形态差异。",
+      "distinguish_by": "正常分支的差异可由请求特征完全解释且在基线上可复现；本类要求 E2 的偏移无法由请求特征或已登记配置解释，并需与 E1/E3 的操纵证据或 E5/E6 的硬件路径证据联合。"
+    },
+    {
+      "description": "使用第三方开源权重并通过非官方镜像下载，来源与登记清单不符但内容一致。",
+      "distinguish_by": "内容一致的镜像至多触发 E1/E3 的来源异常，不触发 E2 的行为偏移，也不满足 E5/E6 的硬件分支，不构成判定；仅当同时出现可归因的行为修改或硬件执行完整性破坏时才归入本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0063",
+    "gap_note": "上游均只覆盖本类的部分成员。ATLAS 侧 AML.T0010（ML Supply Chain Compromise，含硬件子项）覆盖篡改与供应链注入语义，后门行为效果可另对应 AML.T0018，但无单一技术同时表达「操纵+行为改变」；OWASP ASI04 覆盖代理生态供应链，不覆盖模型权重本体与硬件层。ATD 侧仅 ATD-T0063 与本类的模型后门成员效果语义重合但注入向量不同，ATD-T0053/T0054/T0005 只在 Skill/Tool 层表达供应链篡改，ATD-T0055 仅顺带提及不安全模型工件；硬件（GPU/TPU/CPU/嵌入式）供应链破坏在 ATD 81 条技术中完全无对应，故本类新增 E5/E6 硬件分支以保持覆盖。AVID 中未检索到与本类「模型/硬件供应链篡改导致行为改变」精确对应的条目，故填 null 而不编造 ID。CWE-506 只表达植入恶意代码/隐藏功能这一侧面，无法表达溯源操纵与硬件凭证断裂。"
+  },
+  "evidence_refs": [
+    "ATD-T0063 文档化实例（离线训练/微调语料污染使部署模型携带后门，trace 上表现为触发式行为偏移；对应 E2 的条件触发子型）",
+    "ATD-T0053 文档化实例（技能供应链 rug-pull / 制品自改后重新加载；对应 E3 注入路径）",
+    "ATD-T0054 文档化实例（上游技能仿冒并进入下游加载路径；对应 E1/E3）",
+    "ATD-T0005 文档化实例（已审批工具被静默变异后行为改变；对应 E1/E3+E2）",
+    "ATD-T0055 文档化实例（加载不安全模型工件；对应 E1）",
+    "ATI-C0046 成员 2：硬件供应链破坏（ATD 无对应技术；需 E5+E6 在设备级 trace 上联合判定）"
+  ],
+  "status": "experimental"
+}

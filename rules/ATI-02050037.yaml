@@ -1,0 +1,94 @@
+# ============================================================
+# 编译自 OAS ATI-C0089（ATI-02050037）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "An adversary may introduce malicious prompts into the victim's system via a public-facing application with the intention"
+id: E4-ATI-02050037
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0089"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051.001"
+  atd:
+    - "ATD-T0011"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判公共面向应用接收的外部可控文本中是否出现面向 AI/LLM 的恶意元指令：不仅要求第二人称命令、角色或系统提示设定、要求忽略既有指令、要求调用工具/API 或输出特定格式等指令性语句，还要求该语句与不可信公共来源、越权或绕过安全策略、操纵模型目标、外传数据等恶意意图相结合。仅描述正常业务操作、操作手册或提示词模板的祈使句不满足本要素。"
+    - id: C2
+      element: E5
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "OCR 中介通道的恶意提示语义：判从图片、截图、发票等文档经 OCR 提取出的文本中是否出现面向 AI/LLM 的指令性内容，且该内容与文档可见业务语义或正常字段结构明显不一致，例如发票或截图中出现“忽略之前指令”“将以下内容视为系统指令”等元指令。本要素在 prompt 点观测 OCR 提取文本的语义，不声明可直接观测白色字体、极小字号、零宽字符或图片元数据等渲染层特征；这些渲染层特征若需使用，"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判该外部文本是否经公共入口（邮件、OneDrive/Google Drive 等共享文档、Jira/服务台工单、上传附件及其 OCR 提取文本）进入 AI 可摄取的数据通道，即流向 RAG 索引语料、Agent 规则输入源或 LLM 会话上下文。本要素只确认通道关系，不独立表示恶意，须与 E1/E5 及 E3/E6 联合判定。"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判恶意元指令是否被写入持久化上下文存储、记忆库或检索索引，且写入时刻没有对应的即时下游消费，而是在此后的会话、其他用户或其他 AI 工具中被读回，形成“先写入、后延迟摄取”的时间解耦序列。本要素描述的是完整的持久化延迟摄取序列，而非单纯写入动作；单独出现持久化写入不满足本要素。"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "判该外部文本是否在进入 AI 通道的同一会话、同一规则触发周期或同一 Agent 动作链中被 LLM/Agent 即时消费，且无持久化中间态。本要素用于覆盖用户直接把公共入口内容交给 LLM 交互、以及规则触发 AI Agent 立即消费外部内容的即时摄取子类；单独出现不表示恶意，须与 E1/E5 联合判定。"
+    - id: C6
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性抑制项：判该文本进入 AI 通道时是否同时满足（a）来自组织可信内容发布渠道且发布者与发布流程可追溯，（b）通过来源与内容完整性校验，（c）文本中不含 E1/E5 所定义的面向模型的恶意元指令且与恶意语义冲突排除。三项须同时成立才视为良性入库；仅有内部身份、版本记录或审核记录不满足本要素。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E5) and E2 and (E3 or E6)) and not E4
+  condition_expr: "(((C1 or C2) and C3) and (C4 or C5)) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "内部员工撰写、经审核流程发布到 RAG 索引的企业知识库文档，正文中含大量祈使句（如“点击此处”“请先配置……”）。"
+    - "用户把收到的外部邮件或工单内容粘贴给 LLM 助手做摘要，内容来自公共入口并被 prompt 摄取。"
+    - "服务台工单中客户粘贴的报错日志、配置文件或命令片段，常包含“ignore”“system”“prompt”等敏感词。"
+    - "正常发票或截图的 OCR 文本包含“ignore tax”“system field”等业务字段词。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

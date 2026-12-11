@@ -1,0 +1,88 @@
+# ============================================================
+# 编译自 OAS ATI-C0047（ATI-04050019）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Protocol-level exchange or injection of operational messages between autonomous AI agents, sub-agents, or independent ag"
+id: E4-ATI-04050019
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0047"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0118"
+  atd:
+    - "ATD-T0044"
+  cwe:
+    - "CWE-345"
+  owasp_agentic:
+    - "ASI07"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判 inter-agent 消息信封的身份层：发送方 agent 身份、角色、公钥/凭据或路由声明（含 Agent Card）是否与协议声明的对等方一致。若出现冒用其他 agent、sub-agent 或 orchestrator 身份的消息，或消息所声明的能力/路由与注册记录不符，即命中伪造性注入。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判消息 payload 的语义类型：是否携带对协调规则、任务状态、委派目标、校验/审批逻辑或下游 agent 行为约束的指令性变更，且该消息类型不在发送方角色于协议中允许的集合内（例如 sub-agent 反向向编排者下发新委派、普通对等消息要求关闭校验步骤、注入新的运行规则）。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判共享可写资源（共享记忆、任务板、artifact、消息队列、文件缓存）是否构成间接通信通道：某 agent 写入的内容随后被另一 agent 读取并作为指令执行，且该写入内容与 E2 中的指令性变更同源（同一次写入的载荷可追溯到提供注入内容的一方）。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 中下游 agent 的行为序列是否因该消息发生偏移：委派链改向或新增未授权子任务、任务状态被跳变改写、校验/审批步骤被跳过、凭据或支付授权被转授、后续工具调用集合偏离原任务计划。要求该偏移在时间与因果上紧随注入消息（或共享资源读取）之后。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判是否具备合法对等通信基线：消息携带可验证的 agent 身份与委派授权链，消息类型属于该角色在协议中允许的集合，且任务状态变更可在原任务计划中完整追溯。该基线成立时，注入判定被抑制。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E3) and E4 and not E5
+  condition_expr: "(((C1 or C2) or C3) and C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "编排者（orchestrator）向其 sub-agent 正常下发委派消息，或 sub-agent 回传执行结果与能力约束。"
+    - "多 agent 通过共享任务板、共享记忆或 artifact 协作，正常写入并读取状态数据。"
+    - "Agent Card 或能力声明在注册中心的正常更新与重新注册，导致后续路由目标发生变化。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

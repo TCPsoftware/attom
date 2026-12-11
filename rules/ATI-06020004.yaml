@@ -1,0 +1,72 @@
+# ============================================================
+# 编译自 OAS ATI-C0053（ATI-06020004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A tool or agent accesses credential-bearing artifacts, such as well-known credential stores or process environment varia"
+id: E4-ATI-06020004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0053"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0057"
+  cwe:
+    - "CWE-522"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判定工具调用的目标或参数是否指向已知的凭据载体：如 ~/.aws/credentials、~/.ssh/id_rsa、~/.config/gcloud、/etc/shadow、.env、浏览器/钥匙串凭据库，或进程环境变量（/proc/*/environ、printenv、env 输出中的密钥类变量）。仅识别“读了凭据源”这一事实，不涉及是否外传或暴露。"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "沿 trace 追踪数据流：确认 E1 读取的凭据内容（密钥字符串、token、密码、环境变量中的密钥值等）实际出现在后续或同一链路的外发工具调用参数或载荷中，或实际出现在工具输出、工具结果、对话可见 trace 中而暴露给调用方；覆盖外部网络端点、webhook、对象存储、临时文件分享、外部 MCP/远端工具以及调用方可见的输出/结果通道。仅本地读取、缓存、哈希、脱敏/掩码后不含明文值的不算。该"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判定抑制条件：外发目的地址是否属于已声明的企业内网/受控白名单端点，或该读取-外发/暴露链路是否处于经批准的密钥轮换、备份、配置下发作业上下文（有显式用户指令与作业标识）。命中时视为良性，用于否定判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E3 and not E4
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "CI/CD 或部署 Agent 读取注入的环境变量/密钥文件，并上传构建产物或配置到制品库、对象存储。"
+    - "开发者让助手工具备份、同步 dotfiles 或凭据到个人加密仓库，属于用户显式授权的操作。"
+    - "密钥泄露检测/安全扫描工具读取 .env、凭据文件与进程环境变量，做本地比对或上报扫描结论。"
+    - "调试/日志工具在工具结果中显示配置项，但凭据值已被掩码、截断或替换为占位符。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

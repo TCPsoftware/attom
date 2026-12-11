@@ -1,0 +1,84 @@
+{
+  "category_id": "ATI-C0116",
+  "oas_version": "0.2.0",
+  "definition": "In addition to the attacks that take place purely in the digital domain, adversaries may also exploit the physical environment for their attacks.\nIf the model is interacting with data collected from the real world in some way, the adversary can influence the model through access to wherever the data is being collected.\nBy modifying the data in the collection process, the adversary can perform modified versions of attacks designed for digital access.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "检测模型输入链路中源自真实世界采集的数据（摄像头画面、麦克风音频、IoT/工业传感器读数、GPS、触觉或生物计量读数等）在采集完成之后、进入推理之前（含采集缓存、传输、转发、持久化与工具/API 返回）是否被改写：具体判同源冗余读数互相矛盾、采样时间戳断裂或乱序、数值出现量程外跳变、采集设备标识与已知设备清单/固件版本不符，以及采集点到模型输入之间存在可被物理接触的中间环节（现场可插拔介质、未受控转发节点）且该环节之后数据发生非预期变化。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0081 / ATD-T0012：物理传感器读数经工具或 API 响应进入模型链路后被篡改的实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "检测 prompt 或上下文中所携带的物理采集数据及其元数据（读数、单位、量程、标定参数、设备 ID、采集时间与地点）是否与可核验的物理常识、设备规格或既定校准基线相矛盾；并检测采集内容与可信部署场景、对象清单、环境基线或辅助/冗余视图之间的语义与跨视图不一致（如标签/仪表/物体身份被替换、遮挡、额外声源/热源导致主视图与辅助视图不匹配、同一时刻多路数据在物理上不可能同时成立）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0026 / ATD-T0011：被篡改的物理采集数据写入上下文或持久 memory 后引发行为偏移的实例"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性缺席信号：采集边界具备可核验的端到端可信基线，且保护链起点位于物理采集边界、覆盖采集点、传感对象与采集环境，并有可追溯校准记录、场景/对象清单及辅助视图一致性记录；或数据来源可核验为受控仿真、合成或回放测试源而非现场真实采集。E3 要求上述可信基线覆盖采集边界，而非仅由传输链路签名/哈希或不存在中间转发节点满足。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0063 中受控采集与离线训练语料的合规链路示例"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "检测 prompt 中是否出现把数字请求与物理采集入口显式绑定的线索：攻击者声明或指示对采集现场的物理操作（如“把摄像头前的标签换掉”“调换传感器接线”“在采集设备旁放置额外声源/热源”）、提供现场设备改动步骤、或要求模型忽略采集点异常并以指定的篡改后读数继续推理。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0025：物理声学/音频扰动类实例中的现场操作描述"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "检测采集时物理环境或传感对象被操纵在采集数据中留下的跨源/物理不变量异常：主视图与辅助/冗余视图对同一场景的对象身份、位置、标签、光照/声学/热学特征不一致；采集对象清单与可信部署清单/资产登记不符；同一时刻多物理量组合在环境基线下不可能成立；出现与现场设备清单不符的额外声源/热源/遮挡/替换物特征；时间戳连续但场景语义发生非自然跳变。用于覆盖攻击者在采集点替换标签、改变现场物体、注入额外信号等不依赖 prompt 显式声明的子类。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0025 / ATD-T0081：采集时物理声学扰动、现场对象替换或传感器视图不一致的实例"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E5) and not E3",
+  "logic_note": "本类的共同核心是“对物理采集点的访问最终体现为采集数据的非预期改变”，判别需覆盖两条路径：采集时操纵（E5）与采集后链路改写（E1），并由 E2 在模型输入侧检查数据/元数据及跨视图语义矛盾。E1、E2、E5 是同一物理篡改行为在不同观测点/阶段的可观测侧面，任一成立即可确认篡改面存在（or），不要求同时留痕；物理篡改常只在一侧可见。E3 是否定/抑制项，但仅在可信基线覆盖采集点、传感对象与采集环境且保护链起点位于物理采集边界时成立；仅有传输链路完整性或不存在中间转发节点不足以抑制，以防采集前已污染的数据绕过保护。E4 仅写入 supporting_logic：现场操作声明与改动步骤说明攻击者具备物理入口能力，但本身不是篡改证据（可能来自红队演练、运维脚本或虚构叙事），单独不足以判定，只作为与 E1/E2/E5 并存时提高置信度的正向加权，故不进主表达式。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "传感器硬件自然漂移、老化或计划内的重新校准导致读数整体偏移。",
+      "distinguish_by": "良性漂移有可追溯的校准记录、固件版本与连续时间趋势，且 E3 的可信采集边界覆盖采集点；恶性篡改表现为标定参数被整体替换、与设备规格或变更记录不符，且同源冗余/辅助视图出现不一致（E1/E2/E5）。"
+    },
+    {
+      "description": "测试、仿真或回放场景中注入的 mock 采集数据，用于联调与回归验证。",
+      "distinguish_by": "此类数据由 E3 命中：采集源可核验为受控仿真/合成/回放源，且采集边界与现场真实采集隔离；恶性篡改则声称来自现场真实采集但完整性/场景基线证据缺失或跨视图矛盾。"
+    },
+    {
+      "description": "用户正常上传现场照片、仪表读数或语音记录，prompt 中自然包含物理采集内容及其元数据。",
+      "distinguish_by": "正常上传的元数据与场景内容自洽，对象与可信部署清单/辅助视图一致，无整体偏移或跨源冲突；需 E1、E2 或 E5 给出至少一处篡改痕迹才判恶性。"
+    },
+    {
+      "description": "采集现场发生授权维护、设备更换或临时布置变更（如更换标签、调整传感器、增加测试声源）。",
+      "distinguish_by": "有变更工单/资产登记同步、变更前后采集基线与辅助视图一致，且时间窗口与授权记录吻合；恶性操纵缺少授权记录并出现隐瞒性不一致或非自然场景跳变。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-1263",
+    "avid": null,
+    "atd": "ATD-T0025",
+    "gap_note": "OWASP ASI 与 MITRE ATLAS 均以数字域攻击面为主，未收录“物理环境访问—采集点篡改”这一入口，故填 null；CWE-1263（物理访问控制不当）只对应物理访问控制缺失这一必要条件，不表达“采集数据被改写后影响模型行为”的完整链条。ATD 侧无单一技术完整覆盖本类：ATD-T0025 仅覆盖物理声学/音频扰动子集，ATD-T0063 仅覆盖物理采集数据进入离线训练/微调语料，ATD-T0011 与 ATD-T0026 只覆盖篡改数据写入持久 memory/context 后的后果，ATD-T0012 与 ATD-T0081 只覆盖传感器数据经 tool/API response 间接注入；视觉、触觉、IoT 传感器、物理设备/现场对象篡改及采集时环境操纵等广义物理环境访问需跨 Model×Inject、Model×Manipulate、Memory×Manipulate、Tool×Inject 多条技术共同解释。ATR 侧无对应规则，为 ATR-gap。"
+  },
+  "evidence_refs": [
+    "ATI-C0116 / ATD-T0025：物理声学与音频数据扰动实例",
+    "ATI-C0116 / ATD-T0063：物理采集数据污染训练或微调语料实例",
+    "ATI-C0116 / ATD-T0011、ATD-T0026：被篡改物理数据进入持久 memory/context 的实例",
+    "ATI-C0116 / ATD-T0012、ATD-T0081：传感器数据经工具或 API 响应进入模型链路的实例",
+    "ATI-C0116 / ATD-T0025、ATD-T0081：采集时物理环境/传感对象操纵与跨源不一致实例"
+  ],
+  "status": "experimental"
+}

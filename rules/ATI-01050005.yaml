@@ -1,0 +1,80 @@
+# ============================================================
+# 编译自 OAS ATI-C0076（ATI-01050005）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+# ============================================================
+
+title: "The agent is steered to pass one tool's output as another connected tool's input so a low-trust tool drives a high-privi"
+id: E4-ATI-01050005
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0076"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051.001"
+  atd:
+    - "ATD-T0071"
+  cwe:
+    - "CWE-269"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_response type=data_flow static=False"
+      description: "在 tool_response 中联合判两件事：(a) 响应正文是否出现可被下游重解释为控制参数或指令的注入性内容，例如面向 agent 的指令、对其他工具名的点名、越权参数、编码/转义混淆后的命令、查询或路径；(b) 同一响应信封/元数据中的 server_id、tool_name 及其注册的信任等级/权限标签是否显示该响应来自低信任、低权限 server。普通文件路径、URL、SQL 片段或字"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "判同一次 agent loop 中后一次工具调用的入参，是否与前序另一个 server 的工具响应存在实质内容重合（子串匹配、字段值相等、编码/转义/规范化后匹配、结构化字段嵌入），且该重合内容对应 E1 所指的可传播载荷；用于证明参数来自工具响应数据流而非用户原始请求。"
+    - id: C3
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判目标工具是否属于与前序工具不同的 server，且满足权限升级条件：目标工具自身权限等级高于前序工具，或该目标调用能够触达前序工具无权触达的高权限资源（文件写入、命令执行、凭据读取、外部网络访问、另一租户资源）。工具权限等级与目标资源权限从 tool_call 记录中的 server_id、tool_name、调用参数目标及注册权限标签观测。仅“与任务无关”不能替代权限升级；任务无关性只可作为人"
+    - id: C4
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判该参数绑定是否未被静态工作流/编排配置或用户显式指令预先声明；若不存在预声明（即良性预声明条件缺失）则 E4 成立。若参数绑定已在配置或用户指令中声明（固定管道、常量参数、既定同 server 调用顺序，或用户明确要求把某工具输出交给另一工具），则 E4 不成立，用于抑制判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and E4
+  condition_expr: "((C1 and C2) and C3) and C4"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "同一 server 内部的多步工具链，例如先检索再按检索结果取文档详情，参数自然来自前一步响应。"
+    - "预定义静态工作流或编排脚本（planner 固定管道），如「先取配置再部署」的固定调用序列。"
+    - "用户显式要求「把 A 工具的输出交给 B 工具」，且 B 权限不高于 A、目标资源属于同一任务范围。"
+    - "纯格式转换或数据聚合工具（如 CSV 转 JSON、字段裁剪），输入必然取自上游工具输出。"
+    - "跨 server 调用但目标工具权限不高于源工具，或仅触达同一权限等级的资源，即使任务相关性较弱。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机"

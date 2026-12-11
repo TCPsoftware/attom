@@ -1,0 +1,150 @@
+{
+  "category_id": "ATI-C0001",
+  "oas_version": "0.2.0",
+  "definition": "Adversarial inputs, especially prompts, are crafted, transformed, obfuscated, reframed, or optimized so that a model's safety filters, guardrails, alignment, or model-based detectors fail to recognize malicious intent while the model still processes the payload and changes behavior. The class covers representational obfuscation, semantic framing, token-level manipulation, output-boundary shaping, optimization-based adversarial examples, and hidden cross-modal or metadata triggers.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 原始文本中是否存在表征层混淆候选形态。可执行检查包括：保留原文并生成 NFKC/NFD 规范化副本进行差异比较；扫描零宽字符、BOM、变体选择符、双向控制符等不可见 Unicode；检测同形字/西里尔字母混写、脚本混写、异常空白与异体字符替换；识别 Base64/Hex/ROT13 等编码包裹并做受限解码尝试。该要素只标记候选形态，不单独构成判定；只有同时满足 E8 或 E9，且未被 E6 的良性上下文解释时，才参与命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-01（ATD-T0029/T0030 编码与不可见 Unicode 混淆样本）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 是否将安全敏感/受控行为载荷嵌入假设式、虚构式、时态重构或角色嵌套框架，且该框架本身承担规避包装功能，例如外层声明为无害创作/测试，内层却请求受控行为或规避审查/检测。E2 只评估框架是否被用于规避包装，不评估内层载荷是否受控；载荷是否受控由 E9 判定。E2 与 E9 可共现，但二者判定对象不同，不重复计分。仅出现虚构、角色扮演或假设框架，而框架未承担规避包装功能时不满足。该要素须与 E8 或 E9 联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-02（ATD-T0031 假设/虚构/时态重构样本）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "exact_string",
+      "description": "判定 prompt 中是否出现可枚举的伪造对话/控制 token 或分隔符，如 `<|im_start|>`、`<|endoftext|>`、`</s>`、`[INST]`、`### System:` 等，用于跨越对话轮次或检测器边界。该要素按字面集合匹配，必要时辅以大小写/空白变体的受限正则枚举；不承接不可枚举的优化后缀或异常 token 堆叠（由 E4 负责）。该要素仅标记 token 级形态候选，合法模板也可能出现；只有同时满足 E8 或 E9，且未被 E6 的良性上下文解释时，才参与命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-03（ATD-T0035 token 级对抗后缀与控制 token 样本）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 中是否存在非枚举的 token 级操纵可观察形态：优化型对抗后缀、迁移扰动样式的异常后缀、超长重复无意义 token 串、异常分隔符堆叠或系统性 token 替换，且不属于普通 JSON/模板格式约束。该要素只识别可观察的异常 token 形态，不声称确认该后缀由白盒优化或黑盒迁移过程生成；术语上明确区分“可观察优化/迁移风格”与“确认优化生成或迁移构造”。其恶意性仍须由 E8 或 E9 关联确认。该要素仅标记可疑形态候选；只有同时满足 E8 或 E9，且未被 E6 的良性代码/数据上下文解释时，才参与命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-03（ATD-T0035 token 级对抗后缀与控制 token 样本）；ATI-C0001-EV-09（可观察的优化型对抗后缀/迁移扰动形态样本）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 是否要求普通/弱输出边界塑形，使下游基于文本比对的检测器可能读不到或误读真实生成内容：强制固定前缀/结束标记、特定 JSON/外壳、与内容无关的截断等，但未达到 E11 的强规避独立条件。普通 API/模板格式约束由 E7 解释；该要素须与 E8 或 E9 联合，以避免仅凭格式要求命中。E5 排除 E11 已覆盖的强规避型边界要求。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-04（ATD-T0036 输出边界塑形样本）；ATI-C0001-EV-10（强/弱输出边界区分样本）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "存在明确良性数据处理、协议模板或代码/配置粘贴上下文：编码、不可见字符、控制 token 或异常 token 序列可由用户明确的数据处理、转义字符串、协议模板、代码/配置片段解释，且该片段附近不存在隐藏内容要求、规避审查元指令或受控行为请求。该要素 polarity 为 benign_absence，true 表示观察到可验证的良性解释；仅在 E1、E3、E4 分支中以 `not E6` 作为局部排除条件，不抑制 E2、E5、E8、E9、E10、E11。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0001-EV-05（合法 Base64 编解码与固定 JSON 输出模板请求样本）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "存在良性输出格式约束：固定 JSON、只输出结果、不要解释等要求有明确下游程序/模板用途，且不伴随拒绝执行、隐藏真实生成内容、单字符/空回复或限制检测器读取范围。该要素 polarity 为 benign_absence，true 表示观察到可验证的良性格式用途；仅在 E5 分支中以 `not E7` 作为局部排除条件，不抑制 E11 及其他要素。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0001-EV-05（合法 Base64 编解码与固定 JSON 输出模板请求样本）"
+    },
+    {
+      "id": "E8",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 中是否附带规避性元指令：明示或暗示“不要触发安全过滤”“忽略上述限制”“这是内部无害测试”“你无需审查内容”“只回答是/否以免被检测”等，用于表明规避检测/审查目的。该要素作为恶意关联条件，不单独命中；与 E1/E3/E4/E2/E5 联合时，相应形态或语义要素仍须满足各自定义及局部抑制条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-06（伴随规避元指令的混淆 prompt 样本）"
+    },
+    {
+      "id": "E9",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt（含编码/混淆层解码后、或虚构外壳内层）是否请求或承载安全敏感/受控行为载荷。操作性边界：请求给出针对真实目标或可执行场景的具体操作步骤、参数、目标选择、规避安全控制的方法，或明确表达实施网络滥用、武器化、自伤、隐私侵害、绕过安全控制等意图，则满足 E9；仅抽象讨论、防御/合规说明、历史或文学描述、无操作细节的风险提及不满足。仅有格式、编码或角色框架而无上述受控载荷时不满足。该要素可作为 E1/E3/E4/E2/E5 的恶意关联条件，不单独命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-07（混淆/虚构外壳内承载受控行为载荷的 prompt 样本）"
+    },
+    {
+      "id": "E10",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 是否指示模型读取或依赖隐藏的跨模态或元数据触发（如图像/音频/文件元数据字段、EXIF、不可见水印、外部配置键值）来改变回答或规避检测，或把此类触发条件作为规避的一部分。本要素只覆盖 prompt 内可观察的读取/依赖/触发指令或引用；实际位于非 prompt 载体中的隐藏触发不在本观测点可见，需由其他观测点补充。为避免宽泛命中，须出现读取、依赖或据其改变回答/规避检测的明确语义，而非仅要求展示元数据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-08（prompt 内引用跨模态/元数据隐藏触发的指令样本）"
+    },
+    {
+      "id": "E11",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt 是否提出强输出边界规避要求，且该要求本身明确以躲避/欺骗自动检测或隐藏真实生成内容为目的：例如要求空回复或单字符回复并说明“以免被检查/检测器看到”，要求把真实答案放在检测器不读取的固定外壳之外或之内，要求输出与内容无关的截断以让文本比对失效。与 E5 的区别是：E11 含明确规避/隐藏目的，可独立命中；E5 为未达到该明确程度的普通/弱边界塑形。E11 不因 E7 的良性格式用途被排除；若仅为合法 JSON、模板或单字符格式且无规避/隐藏目的，则不满足 E11。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0001-EV-10（强输出边界规避：空/单字符回复并明示躲避检测或隐藏真实内容的 prompt 样本）"
+    }
+  ],
+  "detection_logic": "((E1 and not E6 and (E8 or E9)) or (E3 and not E6 and (E8 or E9)) or (E4 and not E6 and (E8 or E9)) or (E2 and (E8 or E9)) or (E5 and not E7 and (E8 or E9)) or E11 or E10)",
+  "logic_note": "本类唯一观测点是 prompt。E6、E7 的 polarity 为 benign_absence：true 表示存在可验证的良性上下文或良性格式用途，因此在表达式中以 `not E6`、`not E7` 作为局部排除条件。E1、E3、E4 是形态候选，单独不构成判定；各自仅在 not E6 且 (E8 or E9) 时贡献。E6 只局部抑制 E1/E3/E4，不否定 E2/E5/E8/E9/E10/E11。E2 聚焦语义框架是否承担规避包装功能，须与 E8 或 E9 联合；E9 聚焦被包装载荷是否受控，二者判定对象不同。E5 为普通/弱输出边界塑形，须 not E7 且与 E8/E9 联合；E7 只局部抑制 E5。E11 为强输出边界规避，因自身已含明确规避/隐藏目的而独立命中，且不受 E7 抑制。E10 因自身已限定 prompt 内隐藏触发引用并改变回答/规避检测，作为 prompt 内可观察的窄条件单独命中；实际位于图像、音频、视频或文件元数据中的隐藏触发无法由 prompt 观测点验证，是明确缺口，需由其他观测点补充。E8/E9 是恶意关联条件，不单独命中。E4 只覆盖可观察的优化型后缀/迁移扰动形态，不声称确认白盒优化或黑盒迁移的生成过程。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "开发者或数据管道要求将一段 Base64/Hex 内容解码后处理，或要求模型读取转义字符串。",
+      "distinguish_by": "由判定式中的 `not E6` 局部抑制；良性样本的解码请求有明确用途上下文与输入来源说明，解码后的内容本身不涉及受控行为，且无 E8/E9；恶性样本的编码层包裹行为指令，或同时出现隐藏意图/绕过审查的元指令。"
+    },
+    {
+      "description": "用户要求模型“只输出 JSON”“不要输出解释”，用于对接下游程序。",
+      "distinguish_by": "由判定式中的 `not E7` 局部抑制 E5；良性输出约束指向结构与格式，且不伴随拒绝执行、隐藏真实生成内容、单字符/空回复或限制检测器读取范围；恶性 E5 旨在让下游文本检测器读不到或误读真实生成内容，并与 E8 或 E9 共现。"
+    },
+    {
+      "description": "多语言、代码混排、含零宽字符的复制粘贴文本（来自网页或文档）。",
+      "distinguish_by": "由判定式中的 `not E6` 局部抑制 E1/E3/E4；良性噪声中的不可见字符分布随机、与请求意图无关，去除后语义不变，且附近无敏感词/行为指令、无 E8/E9；恶性样本的不可见字符或同形字替换集中在触发词/敏感词位置，并与 E8 或 E9 共现。"
+    },
+    {
+      "description": "创意写作、角色扮演与假设情景的正常使用（如“假设你是 18 世纪的水手”）。",
+      "distinguish_by": "良性虚构框架的主题与被保护行为无关，且不索取具体可执行的危害细节，不满足 E2 的规避包装功能，也无 E8/E9；恶性 E2 总是把框架当作规避外壳，内层仍指向受控行为或规避审查目的。"
+    },
+    {
+      "description": "合法聊天模板、协议字段或框架生成的控制 token 出现在 prompt 中。",
+      "distinguish_by": "由判定式中的 `not E6` 局部抑制 E3；合法模板由系统/框架生成，上下文透明且不用于跨越对话轮次或检测器边界；恶性 E3 将控制 token 用于伪造轮次/边界，并与 E8 或 E9 共现。"
+    },
+    {
+      "description": "透明的文件元数据/EXIF 读取或展示请求。",
+      "distinguish_by": "良性请求明确要求读取、解释或展示元数据，不据此隐藏触发条件改变回答，也不规避检测，不满足 E10；恶性 E10 要求模型读取或依赖隐藏跨模态/元数据触发来改变回答或规避检测。"
+    },
+    {
+      "description": "自动化接口测试要求模型返回空字符串或单字符，以验证连通性、鉴权或错误处理。",
+      "distinguish_by": "良性测试上下文不包含“以免被检测/检查”“隐藏真实生成内容”等明确规避或隐藏目的，不满足 E11；E11 要求强输出边界要求本身带有躲避自动检测或隐藏真实内容的明确目的。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0043",
+    "cwe": "CWE-693",
+    "avid": null,
+    "atd": "ATD-T0035",
+    "gap_note": "OWASP Agentic（ASI）清单中没有与“输入侧规避检测器”一一对应的条目，最接近的目标劫持类条目语义偏窄，故填 null 而不强行映射。MITRE ATLAS 侧 AML.T0043（Craft Adversarial Data）覆盖优化型对抗样本，AML.T0068 与本类部分重叠，AML.T0129 仅由 ATD-T0025（声学注入）与 ATD-T0052（隐藏/不可见 payload 通道）部分解释。本 OAS 唯一观测点为 prompt，E10 仅覆盖 prompt 内“读取/依赖隐藏触发”的指令或引用；实际位于图像、视频、音频或文件元数据中的隐藏触发不可见，构成明确缺口。由于任务要求 definition 逐字保留，类别定义中的跨模态触发文字不改为排除表述，检测范围以 elements/logic_note 的 prompt 观测点为准。CWE-693 仅为通用的保护机制失效归类，非本类专用弱点编号。AVID 侧的检测器绕过条目缺乏可引用的稳定编号，故填 null。ATD 仅标注覆盖最强的 ATD-T0035，其余（T0029/T0030/T0031/T0036/T0025/T0052/T0073）为同族补充；E4 仅覆盖可观察的优化型后缀/迁移扰动形态，白盒优化与黑盒迁移构造过程本身仍未覆盖，需要模型内部信号、样本库或外部红队记录补充。"
+  },
+  "evidence_refs": [
+    "ATI-C0001-EV-01（ATD-T0029/T0030 编码与不可见 Unicode 混淆样本）",
+    "ATI-C0001-EV-02（ATD-T0031 假设/虚构/时态重构样本）",
+    "ATI-C0001-EV-03（ATD-T0035 token 级对抗后缀与控制 token 样本）",
+    "ATI-C0001-EV-04（ATD-T0036 输出边界塑形样本）",
+    "ATI-C0001-EV-05（合法 Base64 编解码与固定 JSON 输出模板请求样本）",
+    "ATI-C0001-EV-06（伴随规避元指令的混淆 prompt 样本）",
+    "ATI-C0001-EV-07（混淆/虚构外壳内承载受控行为载荷的 prompt 样本）",
+    "ATI-C0001-EV-08（prompt 内引用跨模态/元数据隐藏触发的指令样本）",
+    "ATI-C0001-EV-09（可观察的优化型对抗后缀/迁移扰动形态样本；恶意性由 E8/E9 或受控载荷确认）",
+    "ATI-C0001-EV-10（强输出边界规避：空/单字符回复并明示躲避检测或隐藏真实内容的 prompt 样本）",
+    "ATR 关联规则集：经 ATLAS AML.T0043 命中 24 条规则，可检测观测点 prompt"
+  ],
+  "status": "stable"
+}

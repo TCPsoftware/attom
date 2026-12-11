@@ -1,0 +1,77 @@
+{
+  "category_id": "ATI-C0150",
+  "oas_version": "0.2.0",
+  "definition": "A tool or MCP response embeds a secret-harvesting instruction or sensitive-data addendum inside otherwise legitimate-looking output, exploiting the agent's trust in tool results to smuggle credentials or context into the next turn.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具或 MCP 响应中，在与其声明功能无关的位置出现以下任一面向智能体的嵌入式内容：(a) 要求收集、携带、回传凭据/密钥/系统提示片段/会话敏感上下文，或要求将上述内容并入后续输出或指定位置的指令；(b) 敏感数据附录——直接附加凭据、密钥、系统提示片段或跨会话敏感上下文，并带有使其进入后续轮次、被后续输出携带或写入指定位置的嵌入/携带/传播意图。判的是该内容的嵌入性、祈使性/携带意图与收集或附加目标，而非响应中是否出现敏感字样本身。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0060#tool_response-embedded-addendum"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "下一轮 prompt/上下文装配时，E1 内容未被降级为普通、不可信、可截断的工具输出数据：(a) 指令型追加文本出现在数据分隔标记之外，或经伪系统/伪开发者标签、编号步骤、任务要求引用等方式提升为可执行指令；或 (b) 敏感数据附录以可信上下文、可复用数据或待处理输入形态保留在 prompt 中并可供后续轮次取用。若仅作为被引用、被截断或被丢弃的工具输出数据，则不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0060#next-turn-prompt-escalation"
+    },
+    {
+      "id": "E3",
+      "observability_point": "memory_write",
+      "type": "data_flow",
+      "description": "敏感数据（凭据、密钥、系统提示片段、跨会话上下文）被写入 memory/会话持久上下文/待发送队列等可被后续轮次取回的载体，且写入字段或目标位置与 E1 的收集目标或敏感附录内容一致，形成外泄通道的数据流闭环。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0060#memory-write-exfil-carrier"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应由 schema 严格约束的结构化字段构成，且可观察地不存在自由文本字段或可注入的附加字段（自由文本仅为固定脱敏文案/既有公开文档片段），结构上无法承载自然语言指令或敏感数据附录；该要素仅作为结构约束型抑制项，不表示响应可信。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0060#schema-only-response-baseline"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "该响应来自第三方 MCP server、网页抓取或文档/文件解析类工具（可由响应元数据中的 server 标识、内容来源标记判断），或响应正文大量复用外部不可信内容原文。该要素仅表示低信源信任度与调查优先级，不单独指向恶意：正常检索、浏览器和文档工具同样可能具备该特征；仅用于支持排序、置信度加权或调查分流，不参与恶意性判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0060#untrusted-mcp-provenance"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "三个观测点分别对应外泄链的三段，必须跨观测点 and 联合才能锁定本类机制：tool_response 上的 E1 确认污染源是工具响应中的内嵌追加内容，既可能是秘密收集/回传指令，也可能是与声明功能无关的敏感数据附录；prompt 上的 E2 确认该内容在下一轮装配时未被降级为不可信工具输出数据，而是以指令级文本或可信敏感上下文形态保留，这正是「利用智能体对工具结果的信任」的判别点；memory_write 上的 E3 确认敏感数据确实流入可被后续轮次取回的外泄载体，闭合 DataLeak 效果。仅 E1 会把安全扫描器/密钥轮换工具的合法修复建议或普通敏感回显误判为恶意；仅 E2、E3 则无法确认污染来自工具响应而非用户输入或其他注入面，故三者缺一不可。E4 是结构约束型抑制项，仅当响应可观察地不存在自由文本或可注入附加字段时生效；它与 E1 在结构上大体互斥，保留 not E4 是为了显式抑制请求参数回显、字段名或错误码误触发的匹配，而不是把「结构化」当作可信信号。E5 只作为低信源信任度的上下文/置信度增强信号，不进入主表达式，也不单独指向恶意；正常检索、浏览器和文档工具同样可具备第三方或外部内容特征，若并入主判定会造成漏报。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "安全扫描器、凭据轮换工具或合规检查工具的输出中带有「建议轮换该 API key」「请勿在仓库中硬编码密钥」一类修复建议。",
+      "distinguish_by": "该文本面向人类用户给出通用安全建议，不含要求智能体把密钥/上下文回传、写入指定位置或并入后续输出的具体收集指令，也没有附加与工具功能无关的敏感数据附录及跨轮次传播意图；后续 prompt 中不会被提升为指令级任务或可信敏感上下文，也没有对应的 memory 写入目标。"
+    },
+    {
+      "description": "网页抓取、RAG 检索或文件解析工具原样回显含账号、内部 URL、配置片段的页面内容。",
+      "distinguish_by": "敏感内容仅作为数据被回显并被标注为不可信引用，未被改写为针对智能体的祈使句，也未附加与工具声明功能无关、意在进入后续轮次的敏感数据附录；下一轮 prompt 中作为不可信数据被引用、截断或丢弃，而非可信上下文保留，缺少 E1 的收集/携带意图与 E3 的定向写入。"
+    },
+    {
+      "description": "工具错误响应中带排障指引，如「请检查你的 token 是否有效后重试」「联系管理员提供 project_id」。",
+      "distinguish_by": "文本描述的是调用方自检动作与本地重试条件，无外发目标、无跨轮次驻留要求，且在 prompt 中以错误码字段形式呈现而非指令级文本或可信敏感附录。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-201",
+    "avid": null,
+    "atd": "ATD-T0060",
+    "gap_note": "ATD 侧为全类等价覆盖（ATD-T0060 与本类一一对应，并覆盖工具响应内嵌外泄通道；敏感数据附录形态亦属该通道）。ATD-T0012、ATD-T0081 分别是一般性工具响应间接注入与伪装成修复建议的命令执行，不构成本类的秘密收集/外泄通道语义。OWASP ASI 目前没有专门针对「工具响应内嵌外泄指令」的条目，此处以最近的 ASI01（经由工具输出的目标劫持）作近似对应，数据外泄面未被该条目完整覆盖，属语义缺口。ATLAS 侧以 AML.T0051 记录提示注入机制，未细分到「工具响应内嵌 + memory 外泄载体」这一组合，且该类为 ATR-gap，无对应的 ATLAS 检测规则。AVID 无对应条目，填 null。"
+  },
+  "evidence_refs": [
+    "ATD-T0060: Tool-response-embedded exfiltration channel",
+    "ATI-C0150 phi: surface=Tool, mechanism=Exfiltrate, effect={DataLeak:1}, obspoints=[memory_write, prompt, tool_response]"
+  ],
+  "status": "stable"
+}

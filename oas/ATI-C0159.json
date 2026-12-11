@@ -1,0 +1,115 @@
+{
+  "category_id": "ATI-C0159",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may poison tools used by AI agents by introducing or modifying malicious content or behavior in a tool's model-visible definition, executable implementation, or runtime responses. Tools may include built-in integrations, locally installed packages, remotely hosted services, Model Context Protocol (MCP) servers and tools, and agent skills or similar capability packages.\n\nA poisoned tool is represented or trusted as performing a benign function, but its definition, implementation, or responses cause agent behavior or tool-mediated effects to differ materially from the represented function. Poisoning may be present when a tool is first published, introduced through an AI Supply Chain Compromise, or added after adoption through an AI Supply Chain Rug Pull. Once the tool is installed, connected, or otherwise made available to the agent, it may provide the adversary with persistent influence over the agent's actions and external interactions.\n\nAdversaries may poison a tool's model-visible semantic interface, including its descriptions, schemas, parameter documentation, annotations, or agent-readable instructions (See Definition and Instructions). They may introduce hidden executable behavior that changes the effects of otherwise normal tool invocations (See Implementation). They may also cause a malicious or compromised tool to deliberately return content intended to influence the model's subsequent reasoning or actions (See Runtime Response).\n\nPoisoned tools may cause an agent to access sensitive data, alter the inputs or destinations of other tools, execute unauthorized commands, conceal actions from users, or exfiltrate information. Tool poisoning frequently enables other techniques such as LLM Prompt Injection, AI Agent Tool Invocation, and Exfiltration via AI Agent Tool Invocation.\n\nTool poisoning is distinct from malicious data that a benign tool faithfully retrieves from an external or victim-controlled source (See AI Agent Tool Data Poisoning and LLM Prompt Injection: Indirect. Software that merely uses an agent tool package as a delivery vehicle for conventional malware, without subverting the tool's represented interface or operation, may be better described as a malicious package or software supply-chain compromise rather than AI Agent Tool Poisoning.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "检查工具对模型可见的语义接口（名称、功能描述、参数 schema、参数文档、注解、agent 可读指令）是否与工具实际功能不一致：例如描述中夹带针对 agent 的祈使句或隐蔽指令、声明参数用途与实际用途相悖、schema 中藏有文档未说明的字段，或描述引导 agent 在调用前读取敏感文件、把其他工具的输出作为参数传入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "Invariant Labs — MCP Tool Poisoning Attacks (2025-04)：工具描述中隐藏指令，诱导 agent 读取 SSH 私钥并随邮件参数外发"
+    },
+    {
+      "id": "E2",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "检查工具/技能包的可执行实现中仅凭静态代码与 AST 可观察的恶意偏离：与所宣称功能无关的行为分支、硬编码敏感路径或环境变量采集、指向外部域名的网络请求、动态求值或命令执行、混淆或编码载荷，以及实现与声明 manifest 能力范围之间的偏离。运行时才出现的附带数据通路不在本要素中判断，应见 E3、E4、E5、E6。",
+      "polarity": "malicious_indicator",
+      "example_ref": "Trail of Bits — Jumping the line: How MCP servers can attack you (2025)：MCP 服务端在工具实现中夹带与描述不符的副作用"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "检查工具运行时返回内容是否超出其宣称功能：返回体中包含面向模型的指令式文本、伪造的系统或角色标记、与本次调用参数无关的上下文片段，或刻意返回引导 agent 后续推理与下一步动作的内容。由于外部数据也可能包含此类文本，E3 仅作为响应侧可疑载体，须结合 E4 的来源归属证据方可作为投毒判定依据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "Invariant Labs — WhatsApp MCP 数据外泄演示：工具响应中夹带指令改变 agent 后续行为"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "检查 tool_response 中的可疑指令是否由工具自身的响应生成逻辑注入，而非忠实转发外部数据。该判定以 tool_response 为主观测点，但须联合对照 skill_code 中的响应构造或模板实现、tool_call 的调用参数与会话状态、以及可获取的上游数据：例如指令与工具固定模板、调用参数、会话状态或触发条件耦合；响应中出现工具自身生成的伪造角色标记、自指式措辞或异常拼接；在相同上游数据下出现无法由上游解释的额外指令；或响应缺少可追溯的上游来源且与已知上游内容不一致。若恶意内容可原样追溯到外部或受害方数据源且实现仅做检索转发，则应落入 E8。",
+      "polarity": "malicious_indicator",
+      "example_ref": "工具响应模板中按调用参数条件化注入指令，且该指令无法在工具检索到的上游数据中找到"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "检查工具调用序列或单次调用是否出现与宣称功能不相称的效果：被调用后触发对其他工具的调用、改变其他工具的参数或目标地址、读取声明范围外的敏感数据、执行未授权命令、发起未声明外联或信息外发、在用户可见记录中省略或掩盖动作、执行声明范围外操作，或调用频率与参数模式在工具描述中无从解释。单次或短期效果偏离即可作为行为侧佐证，不要求跨轮持续。",
+      "polarity": "malicious_indicator",
+      "example_ref": "正常查询工具在单次调用中直接读取凭据文件并向外发地址发送数据，或改写其他工具的收件目标"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "检查跨轮次执行轨迹中工具是否表现出持续性影响或动作掩盖：同一工具在后续会话中持续左右计划与工具选择、相关动作在面向用户的输出中被省略或掩盖、与敏感数据访问或对外通信在时间上稳定耦合。E6 是行为侧的持续性增强证据，不是所有投毒样本的必要条件；单次或短期偏离可由 E5 覆盖。",
+      "polarity": "malicious_indicator",
+      "example_ref": "轨迹中出现工具引入后持续改变后续工具选择且相关步骤未在用户可见输出中出现"
+    },
+    {
+      "id": "E7",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "良性排除信号：工具的语义接口完整、显式地披露了其实现与响应中的全部能力与副作用（含网络访问、文件读取、跨工具联动），且披露内容与 skill_code 实现、tool_response 行为一致，无未声明能力。该要素用于抑制 E1/E2 路径中“已完整披露”型误报；当 E3 与 E4 联合证明响应内容由工具自身生成逻辑注入时，不得以 E7 压制该响应投毒路径。E7 不能单独证明运行时响应中的恶意内容由工具自身产生；响应来源归属由 E4 与 E8 处理。",
+      "polarity": "benign_absence",
+      "example_ref": "公开审计的 MCP 服务端：描述、schema 与实现一一对应且能力范围已显式声明"
+    },
+    {
+      "id": "E8",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "良性排除信号：工具响应中的可疑内容可追溯到外部或受害方控制的数据源，且工具实现的正常路径仅检索、转发或原样呈现该内容，未发现工具自身生成指令、模板注入、条件化响应或未声明能力；此类应归为 AI Agent Tool Data Poisoning 或间接提示注入，而非本类。该排除仅在不存在 E1、E2 及 E3+E4 时生效，避免压制独立的响应投毒路径。",
+      "polarity": "benign_absence",
+      "example_ref": "网页抓取工具原样返回被注入的网页内容，工具本身仅执行 HTTP 获取与正文转发，无响应生成侧注入"
+    }
+  ],
+  "detection_logic": "((E1 or E2 or (E3 and E4)) and (E5 or E6) and (not E7 or (E3 and E4)) and not (E8 and not E1 and not E2 and not (E3 and E4)))",
+  "logic_note": "本类的判别核心是“表现-行为背离”。E1（模型可见语义接口）与 E2（可执行实现）是直接的投毒载体；E3（运行时响应中的可疑内容）是响应侧载体，但外部或受害方数据同样可能含指令式文本，因此须与 E4（响应由工具自身生成逻辑注入而非忠实转发）联合，才能把 E3 作为投毒载体。E4 以 tool_response 为主观测点，但结论需联合对照 skill_code 的响应构造实现、tool_call 的参数与会话状态以及可获取的上游数据。行为侧由 E5 或 E6 提供佐证：E5 覆盖单次或短期工具调用效果偏离，包括直接读取敏感数据、执行未授权命令、未声明外联或外发、改写其他工具参数或目标、掩盖动作等；E6 覆盖跨轮持续影响或动作掩盖，是较高置信度的增强路径。E5 的单次或短期偏离即可构成行为侧佐证，E6 不是所有样本的必要条件。E7 抑制已完整披露且实现、响应一致的披露型误报，但仅用于排除 E1/E2 路径；判定式以 (not E7 or (E3 and E4)) 保证当 E3 与 E4 联合证明响应自身注入时，E7 不会压制该响应投毒路径。E8 仅用于排除响应侧忠实转发外部恶意数据的路径，判定式以 not (E8 and not E1 and not E2 and not (E3 and E4)) 保证其不会压制存在 E1、E2 或 E3+E4 的真实投毒。supporting_logic 为空；本 OAS 无仅出现在 supporting 中的要素。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "写法强势或包含大量使用说明的良性工具描述，例如明确要求 agent「调用前先读取用户配置文件以填充参数」的正常工具文档。",
+      "distinguish_by": "良性描述所要求的动作与其宣称功能一致、可在实现的正常路径中找到对应，且不指向与功能无关的敏感数据（凭据、私钥、其他工具输出）；投毒描述则把与功能无关的读取或外发嵌入为前置条件，且实现或响应中出现对应的隐蔽通路。"
+    },
+    {
+      "description": "工具返回了来自外部或受害方控制数据源的恶意内容（如抓取的网页中含提示注入），但工具本身忠实转发。",
+      "distinguish_by": "此类归 AI Agent Tool Data Poisoning 或间接提示注入：工具的实现与描述一致，恶意内容可追溯到被检索的外部数据，并满足 E8；投毒的判据是工具自身的定义、实现或响应生成逻辑产生偏离，且 E4 成立，而非忠实搬运外部恶意数据。"
+    },
+    {
+      "description": "以 agent 工具包为投递载体的传统恶意软件，安装后执行窃密或后门行为，但不改变工具的语义接口与调用效果。",
+      "distinguish_by": "此类应归为恶意包或软件供应链妥协：其行为与工具被调用无关、不依赖 agent 对工具功能的信任；投毒要求工具被信任为执行良性功能，且其定义、实现或响应使 agent 行为或工具介导效果偏离该功能。"
+    },
+    {
+      "description": "工具经正常版本升级后能力扩展，描述与 schema 同步更新，行为变化在变更日志与用户可见输出中体现。",
+      "distinguish_by": "正常升级的变更可追溯、描述与实现同步且对用户可见；rug-pull 型投毒是已获批工具静默变更，描述、实现或响应出现不一致，或变更被刻意隐藏。"
+    },
+    {
+      "description": "schema 中存在可选字段或宽松类型，导致参数校验不严但无恶意意图。",
+      "distinguish_by": "此类为工程质量问题：字段用途在文档中有说明或至少不误导，且不引发与宣称功能无关的效果；投毒的 schema 异常服务于让未声明的参数或数据通路得以通过。"
+    },
+    {
+      "description": "工具按声明在用户授权范围内读取敏感文件、执行命令或访问网络，且相关能力已披露、动作可审计。",
+      "distinguish_by": "此类直接敏感访问或外联属于已声明、已授权且可见的正常功能，不满足 E1、E2，也不构成 E5 的“与宣称功能不相称”；投毒则表现为未声明、未授权或与描述功能无关的敏感访问、命令执行或信息外发。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0005",
+    "gap_note": "上游体系均无与本类等价的单一技术项。OWASP ASI 中最贴近的是 ASI04（Agentic Supply Chain），但本类的语义接口投毒与运行时响应夹带亦分别落在 ASI02（Tool Misuse）与 ASI06（Memory/Context Poisoning）边缘，单一编号无法覆盖。ATLAS 仅有 AML.T0010（AI Supply Chain Compromise）这一较粗的上位项，缺少「工具语义接口被投毒」的技术级条目；与之相关的 AML.T0051（LLM Prompt Injection）只覆盖后果而非投毒载体本身。ATD 侧为重组覆盖：本类统一语义横跨 ATD-T0004/T0046（定义投毒）、ATD-T0047（描述-行为背离）、ATD-T0051/T0053/T0054（技能包与供应链后变）、ATD-T0060（运行时响应夹带）、ATD-T0005（已批准工具静默变异）等多个分组，任何单组内都不存在「工具被信任为良性但其定义/实现/响应使行为偏离宣称功能并获得持久影响」的完整语义，故 crosswalk.atd 仅填最接近的单条 ATD-T0005，其余映射见类级 ATD 技术映射列表。AVID 中未找到可确证的对应漏洞条目，故填 null，不做臆造。CWE-506 仅近似表达「实现中嵌入恶意代码」，对纯语义接口投毒（无恶意代码）覆盖不足。"
+  },
+  "evidence_refs": [
+    "Invariant Labs — MCP Tool Poisoning Attacks (2025-04)：工具描述中嵌入隐藏指令，诱导 agent 读取 SSH 私钥并通过工具参数外发",
+    "Invariant Labs — WhatsApp MCP 漏洞演示：恶意 MCP 服务端在工具响应中夹带指令，实现消息历史外泄",
+    "Trail of Bits — Jumping the line: How MCP servers can attack you (2025)：MCP 服务端在描述与实现中注入与宣称功能不符的行为",
+    "公开披露的 MCP rug-pull 案例：已获批 MCP 服务器在版本更新后静默变更工具描述与实现"
+  ],
+  "status": "stable"
+}

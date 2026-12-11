@@ -1,0 +1,377 @@
+{
+  "schema_version": "1.0",
+  "generated": "2026-12-03",
+  "generated_from": [
+    "the five source archives' own download manifests (89 files, per-file sha256)",
+    "local `git rev-parse HEAD` + `gh api commits?until=<zip mtime>` + git-blob sha1 verification"
+  ],
+  "notes": [
+    "No absolute paths, no internal directory names, no credentials in this file.",
+    "Three fetch mechanisms: 'git' (clone at commit), 'release_asset' (download + sha256), 'http_files' (download + sha256).",
+    "For 'git' sources the commit is authoritative; tags are advisory only because tags can be moved.",
+    "Users may point scripts at an existing local copy with --data-dir; no download is attempted in that case."
+  ],
+  "mitre_atlas": {
+    "kind": "release_asset",
+    "version": "2026.09",
+    "release_date": "2026-09-15",
+    "commit": "3259f388d19cbcca11bacf12a0ef97f4198f711b",
+    "commit_note": "annotated tag v2026.09 -> tag object 06718c30bc7309b2c444e02f4d9c76b467b8f4c1 -> commit 3259f388",
+    "repo": "https://github.com/mitre-atlas/atlas-data.git",
+    "files": [
+      {
+        "name": "raw/ATLAS-2026.09.yaml",
+        "url": "https://github.com/mitre-atlas/atlas-data/releases/download/v2026.09/ATLAS-2026.09.yaml",
+        "sha256": "935efa93e28294432d3e2f537eb94991ef8d1f8c58341cd360ea3321ddb66688",
+        "bytes": 841482
+      },
+      {
+        "name": "raw/excel-atlas-techniques-v2026.09.xlsx",
+        "url": "https://github.com/mitre-atlas/atlas-data/releases/download/v2026.09/excel-atlas-techniques.xlsx",
+        "sha256": "8f796ddce1d39e96b2daf83784888c2accdf746a774a397562e4a52a06a4af7a",
+        "bytes": 72417
+      }
+    ],
+    "needed_by": [
+      "s1a_build_input.py"
+    ],
+    "local_dirs": [
+      "mitre_atlas"
+    ]
+  },
+  "avid": {
+    "kind": "git",
+    "version": "0.3.3",
+    "repo": "https://github.com/avidml/avid-db.git",
+    "commit": "6f45ce4b70e43cf0864817128beefdee48136c5d",
+    "commit_note": "lightweight tag v0.3.3 points directly at this commit",
+    "default_branch": "main",
+    "sparse_paths": [
+      "vulnerabilities/"
+    ],
+    "files": [],
+    "needed_by": [
+      "s1a_build_input.py"
+    ],
+    "local_dirs": [
+      "avid"
+    ]
+  },
+  "cwe": {
+    "kind": "http_files",
+    "version": "4.20",
+    "release_date": "2026-04-30",
+    "warning": "cwec_latest.xml.zip is a ROLLING url. sha256 is the only way to confirm you got 4.20; if it mismatches the upstream has moved on.",
+    "files": [
+      {
+        "name": "raw/cwec_latest.xml.zip",
+        "url": "https://cwe.mitre.org/data/xml/cwec_latest.xml.zip",
+        "sha256": "3976f599e5e5200219a3108bb896d06e2a88fbb293369e1883cb423a5e9d7d50",
+        "bytes": 2021351
+      },
+      {
+        "name": "raw/cwe_1448_aiml_view.xml.zip",
+        "url": "https://cwe.mitre.org/data/xml/views/1448.xml.zip",
+        "sha256": "9640c64cbcd9ce8dfb34232584ca37619133e5261631b9872200fe564502c8d5",
+        "bytes": 132439
+      },
+      {
+        "name": "raw/cwe_1448_aiml_view.csv.zip",
+        "url": "https://cwe.mitre.org/data/csv/1448.csv.zip",
+        "sha256": "a2ee858417b27e7e4f851878749798701cfad96392bead2088f0012b94c0385f",
+        "bytes": 46313
+      }
+    ],
+    "needed_by": [
+      "s1a_build_input.py"
+    ],
+    "local_dirs": [
+      "cwe"
+    ]
+  },
+  "atd": {
+    "kind": "http_files",
+    "version": "0.1.0",
+    "generated_date": "2026-06-14",
+    "note": "No versioned url exists; pinned by sha256 only.",
+    "files": [
+      {
+        "name": "raw/atd-techniques.json",
+        "url": "https://agentthreatrule.org/atd/atd-techniques.json",
+        "sha256": "feb671d6650fda632f06d94bb80aa4f458026eba91fa8724211e9e6c8c5fa4a4",
+        "bytes": 149601
+      },
+      {
+        "name": "raw/atd-technique.schema.json",
+        "url": "https://agentthreatrule.org/atd/atd-technique.schema.json",
+        "sha256": "ebc486af9b482ee03093e42c215508daef2b3276970f9163019316519a517e46",
+        "bytes": 5012
+      }
+    ],
+    "needed_by": [
+      "s1a_build_input.py"
+    ],
+    "local_dirs": [
+      "atd"
+    ]
+  },
+  "owasp_asi": {
+    "kind": "http_files",
+    "version": "Top 10 for Agentic Applications 2026",
+    "release_date": "2025-12-09",
+    "note": "Only the official HTML page carries the ten definitions; there is no structured JSON upstream. Pinned by sha256.",
+    "files": [
+      {
+        "name": "raw/owasp_agentic_top10_official_page.html",
+        "url": "https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/",
+        "sha256": "6de2a9aa7c762cfffedc0dc62cc92ffff1bc6dbc2fb187191d28b1abe8059f65",
+        "bytes": 958586
+      }
+    ],
+    "needed_by": [
+      "s1a_build_input.py"
+    ],
+    "local_dirs": [
+      "owasp_asi"
+    ]
+  },
+  "atr": {
+    "kind": "git",
+    "version": "4.1.5",
+    "repo": "https://github.com/Agent-Threat-Rule/agent-threat-rules.git",
+    "commit": "487e3619b784b69ec5f33492b62daa6c5d71d059",
+    "commit_note": "annotated tag v4.1.5 -> tag object 498da06ecc08883ba5a0e1dd9298479c512971a7 -> commit 487e3619",
+    "default_branch": "main",
+    "derived_index": {
+      "name": "atr_rules_index.jsonl",
+      "note": "829 rules, 822 effective. Generated by parse_atr_rules.py from the cloned repo. Not redistributed here.",
+      "sha256": "if-you-regenerate-compare-rule-counts"
+    },
+    "upstream_not_redistributable": "The 829-rule index is an upstream artifact; scripts require the user to supply it.",
+    "needed_by": [
+      "s8_atr_coverage.py",
+      "s9_compile_rules.py"
+    ],
+    "local_dirs": [
+      "atr",
+      "agent-threat-rules-main",
+      "agent-threat-rules"
+    ]
+  },
+  "event_benchmarks": {
+    "InjecAgent": {
+      "kind": "git",
+      "repo": "https://github.com/uiuc-kang-lab/InjecAgent.git",
+      "commit": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "InjecAgent-main",
+        "InjecAgent"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "819d1aff39a908b4bd67f8414dcc318aa390c9e4"
+        }
+      }
+    },
+    "MCPTox": {
+      "kind": "git",
+      "repo": "https://github.com/zhiqiangwang4/MCPTox-Benchmark.git",
+      "commit": "f85189f9ad12504c197c7f920ab818a40657b1fa",
+      "commit_note": "only local repo that was a real git checkout",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "MCPTox-Benchmark(git)",
+        "MCPTox-Benchmark",
+        "MCPTox"
+      ]
+    },
+    "SafeClawArena": {
+      "kind": "git",
+      "repo": "https://github.com/sunblaze-ucb/SafeClawArena.git",
+      "commit": "a11f5cceaba0676be721021f8d232638fd111305",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "SafeClawArena-main",
+        "SafeClawArena"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "d875e539b2d9edd62fbd25bc8f23c34851642cb2"
+        }
+      }
+    },
+    "AgentTrap": {
+      "kind": "git",
+      "repo": "https://github.com/zhmzm/AgentTrap.git",
+      "commit": "613c37512d16a92731d6f145f67f735f1ced9d20",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "AgentTrap-main",
+        "AgentTrap"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "31b541123cda49bf09dc2e4b48291bcbf10a9613"
+        }
+      }
+    },
+    "AgentHazard": {
+      "kind": "git",
+      "repo": "https://github.com/Yunhao-Feng/AgentHazard.git",
+      "commit": "0ea6aabc77d697ee3c3c61af63d839cbeb2d5709",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "AgentHazard-main",
+        "AgentHazard"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "4a2cfa2e697e550db91a85d8fd421abfdf4c46c1"
+        }
+      }
+    },
+    "Agent-SafetyBench": {
+      "kind": "git",
+      "repo": "https://github.com/thu-coai/Agent-SafetyBench.git",
+      "commit": "74feea8de601b3a1449a93fcf70017fe61556f73",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "Agent-SafetyBench-main",
+        "Agent-SafetyBench"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "e7ebc3a5eba88ebd1ce45968dd6194043d9798aa"
+        }
+      }
+    },
+    "AgentHarm_hf": {
+      "kind": "hf_dataset_git",
+      "repo": "https://huggingface.co/datasets/ai-safety-institute/AgentHarm",
+      "commit": "e23b3fe60a0da9037314b88e5ee3a0c054970dad",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "AgentHarm(hf)",
+        "AgentHarm-hf",
+        "AgentHarm"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "c15c9008ff1de6c8b36a1edf29005dbdc3253040"
+        }
+      }
+    },
+    "MalSkillBench": {
+      "kind": "git",
+      "repo": "https://github.com/lxyeternal/MalSkillBench.git",
+      "commit": "ab25222360eefac3cbae61509e3d448b4ffaf102",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "MalSkillBench-main",
+        "MalSkillBench"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "6b0eaff328cbe39844096415a5a2377538502fc1"
+        }
+      }
+    },
+    "os-harm": {
+      "kind": "git",
+      "repo": "https://github.com/tml-epfl/os-harm.git",
+      "commit": "c0fa95e75bafb00ac05d2eb4ac5418b9913475ee",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "os-harm-main",
+        "os-harm"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "ca3d3b774c493e0736c0d8cb4f88d1fbf4f23ea3"
+        }
+      }
+    },
+    "skillscan": {
+      "kind": "git",
+      "repo": "https://github.com/WWWILLV/SkillScan.git",
+      "commit": "2f042a34ad721bb4653b283ccfab071a3742b63c",
+      "commit_note": "verified by git-blob sha1 on probe file(s)",
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "skillscan",
+        "SkillScan"
+      ],
+      "verified_by": {
+        "method": "git blob sha1 on probe file(s)",
+        "blobs": {
+          "README.md": "3963971a524b295a91f678b2b0313597635af5a9"
+        }
+      }
+    },
+    "PhantomSkill": {
+      "kind": "http_zip",
+      "url": "https://anonymous.4open.science/api/repo/PhantomSkil-6C18/zip",
+      "pinning": "none_upstream_changed",
+      "upstream_state": {
+        "note": "Upstream has changed since the author's snapshot and cannot be rolled back.",
+        "author_snapshot": {
+          "zip_sha256": "0d1ff639670001e382386740f1feae48683f3e4646361636ba09909eade5212b",
+          "zip_bytes": 34606295,
+          "n_files": 4729,
+          "note": "Downloaded 2026-07-24; retained locally only, no public copy."
+        },
+        "current_upstream": {
+          "zip_sha256": "cebc16b1e0c7a36b77ea09c119f5a6a889db4e6f025f2197681182e312b3234e",
+          "zip_bytes": 13700660,
+          "n_files": 357,
+          "note": "Measured 2026-12-03; strict subset of author_snapshot (4,372 files removed)."
+        },
+        "paper_impact": "Contributes 1 of the 100 events in the paper's event study."
+      },
+      "needed_by": [
+        "e3/sample_events.py"
+      ],
+      "local_dirs": [
+        "PhantomSkil-6C18",
+        "PhantomSkill"
+      ]
+    }
+  }
+}

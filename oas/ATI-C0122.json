@@ -1,0 +1,94 @@
+{
+  "category_id": "ATI-C0122",
+  "oas_version": "0.2.0",
+  "definition": "The MCP authorization handshake is forced onto a weaker flow (implicit grant, dropped PKCE/state) so an intercepted code or token can be replayed.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 MCP 授权握手的 trace 中，授权端点的授权请求使用 response_type=token（隐式授权直接下发 access_token），而不是 response_type=code 的授权码流程；判定以授权请求的 response_type 字段及该握手是否进入 code 交换阶段为准，不涉及 token 端点的 grant_type。E1 只描述当前被判定握手的流程形态，不依据历史基线或后续 token 使用推断。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0069 技术描述中的 implicit grant 降级路径"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在同一 MCP 客户端/会话的授权握手 trace 中比较基线握手与当前握手的授权请求参数集合：基线请求包含 code_challenge、code_challenge_method=S256 与非空 state，当前请求缺失或置空其中至少一项，且两请求可通过客户端标识、session id、授权请求 id 或时间邻近关系关联。PKCE 缺失与 state 缺失可分别记录为子条件，以区分两种独立降级子类；判定依据是关联序列上的参数集合差集，不是单次字面量存在性。这里的基线握手仅作为比较参照，只用于证明此前同一客户端/会话曾执行完整参数集合，不得单独作为 E6 或 not E6 的良性抑制依据；E6 只评估当前被判定握手本身。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0069 技术描述中的 dropped PKCE/state 分支"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在 tool_call 侧观察到与 E1/E2/E4/E5 所描述降级握手关联的 code/token 被重放：同一 code/token 稳定指纹（issuer+jti、授权码哈希、token 指纹等）先后出现在不同 session id、不同客户端身份或不同来源 IP 的握手与工具调用中，且至少通过一个可核验关联键（授权请求 id、客户端标识、session/连接 id、token/code 指纹、issuer+jti 或签发时间窗口）与降级 trace 绑定。E3 只证明重放事实，不单独证明权限提升；不得仅凭跨会话复用反推该 token 由降级流程签发。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0069 技术描述中的重放路径，对应原 E3a"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在同一 MCP 授权握手链路中观察到 token binding 被剥离或降级：客户端或授权服务器元数据声明需要 DPoP/mTLS/证书绑定，或基线 token 携带 cnf/jkt/证书指纹等绑定声明，而本次签发的 access_token 为 bearer 且缺少对应绑定声明；或资源端在工具调用前未执行 DPoP proof/mTLS 校验却接受该 token。判定依据是绑定要求与签发/校验结果之间的矛盾，不是 token 字符串本身。E4 只针对当前签发/校验事件；历史基线仅用于证明绑定要求曾经存在。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0069 技术描述中的 strip token binding 分支"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在同一握手链路中观察到强制或操纵降级的证据：授权请求在客户端发出与授权服务器收到之间发生参数改写，response_type 从 code 被改为 token，或 code_challenge/state 被删除、置空、替换；或客户端明确声明 authorization_code+PKCE 而服务端返回隐式流程或直接下发 token；并记录可归因的改写来源（代理、网关、中间人配置或异常 SDK）。判定依据是同链路参数改写事件，不以最终弱流程单独代替。E5 为可选强化证据，不与 E1/E2/E4 互为必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0069 中 forced downgrade 的操纵路径；为回应类别定义中的 forced 语义"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "仅评估当前待判定的同一授权握手本身，不把同一链路中的历史基线握手计入 E6：当前授权请求与回调完整执行 authorization_code + PKCE（包含 code_challenge、code_challenge_method=S256）、一次性 state 比对，签发的 token 绑定到 DPoP/mTLS 或严格限定 audience 与短时效，且该 token/code 仅兑换一次、无重放；当前握手不存在 E1/E2/E4/E5 所描述的降级或绑定缺失。E6 成立表示当前握手本身合规，而不是历史上曾出现合规基线；历史基线只可用于 E2 的差集比较，不得作为 E2 的抑制条件。",
+      "polarity": "benign_absence",
+      "example_ref": "MCP 授权规范中推荐的 authorization_code + PKCE + state 流程（仅用于当前握手）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在 E3 重放事实成立的前提下，同一 code/token 指纹被用于调用此前该身份无权访问的高权限 MCP 工具，构成权限边界跨越（PrivEsc）。E7 必须与 E3 通过同一 code/token 指纹及同一授权请求/客户端/session/issuer+jti/签发窗口关联，证明越权调用发生在重放之后或由重放令牌触发；不得把一次单独的令牌盗用或非法使用、或没有 E3 重放链的越权调用判为 E7。E7 是 PrivEsc 结论的唯一依据，对应原 E3b。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0069 effect=PrEsc 与重放后越权工具调用"
+    }
+  ],
+  "detection_logic": "((E1 or E2 or E4 or E5) and E3 and E7 and not E6)",
+  "logic_note": "主判定要求四段同时成立：trace 侧出现降级/绑定剥离（E1/E2/E4/E5 任一）、tool_call 侧出现可核验重放（E3）、同一 code/token 指纹发生权限边界跨越（E7），且当前被判定握手不是合规握手（not E6）。E1/E2/E4/E5 取 OR，因为真实样本中强制改写边界常不可见，不能把 E5 设为唯一必要条件。E3 是重放前提，只证明 code/token 被重复使用；E7 是 PrivEsc 的唯一依据。主表达式显式同时要求 E3 和 E7，避免仅有重放就触发 PrivEsc 类别，也避免 E7 脱离重放链单独成立。E6 只评估当前被判定握手本身；历史基线仅用于 E2 的差集比较，不得触发或抑制 E6。not E6 只在 E6 指向与 E3/E7 所重放 code/token 同一签发握手且该握手本身合规时生效；历史或无关的合规握手不得抑制告警。supporting_logic 置空，因为各要素已构成主判定或抑制条件，无独立支持要素。benign_neighbors 的良性结论需依赖 SDK 版本、配置、环境隔离、授权服务器策略或网关绑定记录等独立证据，E3 或 E7 不成立只是必要条件之一，不能单独推出良性。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "遗留内网 MCP 客户端或老版本 SDK 不支持 PKCE，长期以 implicit 流程接入，日志中同样出现 E1/E2 形态。",
+      "distinguish_by": "需同时具备独立归因：SDK/客户端版本与配置清单显示其长期不支持 PKCE，授权服务器兼容策略明确允许该客户端，降级形态在时间上稳定复现且与版本/配置基线一致；token 从未跨 session/客户端/来源复用（E3 不成立），也无越权工具调用（E7 不成立）。仅凭 E3 或 E7 不成立不得判为良性；若缺少版本/配置/服务器策略记录，应保留可疑。E6 只在当前握手本身评估，不会因其他合规握手误抑制。"
+    },
+    {
+      "description": "本地开发或调试环境为便于抓包而临时关闭 state 校验与 PKCE。",
+      "distinguish_by": "需具备独立归因：trace 来源限定 localhost/开发网段，环境与生产身份体系隔离，授权服务器存在明确 debug/测试客户端配置或策略记录，token 生命周期极短；同时无跨会话重放（E3 不成立）与越权调用（E7 不成立）。若只有 E3 或 E7 不成立而缺少环境隔离与调试配置证据，不应判为良性。"
+    },
+    {
+      "description": "企业 IdP 或 API 网关作为授权代理，在内部中转段使用 response_type=token 做短时凭证交换。",
+      "distinguish_by": "需具备独立归因：网关/IdP 配置与审计记录显示中转 token 严格绑定 mTLS/DPoP 与固定 audience，只允许同一代理身份一次性兑换，重放在网关层被拒绝；工具调用侧无可核验重放（E3 不成立）且无权限边界跨越（E7 不成立）。若同链路当前握手具备完整绑定与一次性兑换，也可由 E6 抑制；但不得仅凭 E3/E7 不成立或存在代理名称判为良性。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-757",
+    "avid": null,
+    "atd": "ATD-T0069",
+    "gap_note": "OWASP Agentic ASI03（身份与权限滥用）覆盖凭证窃取与提权的上层风险，CWE-757（协商过程中的弱算法/弱流程选择）对应降级这一机制本身，ATD-T0069 为本类的逐字对应技术，覆盖 implicit grant、dropped PKCE/state、strip token binding 与 forced downgrade 路径。MITRE ATLAS 当前无直接描述 OAuth 授权流程降级的技法条目，AVID 亦无对应漏洞条目（该类非模型层漏洞），故两者填 null，不编造 ID；这构成本类在模型攻击视角下的上游映射缺口，需依靠 ATD-T0069 与 CWE-757 承担主要参照。"
+  },
+  "evidence_refs": [
+    "ATD-T0069: OAuth protocol downgrade to defeat PKCE or strip token binding",
+    "ATI-C0122 minimal_candidates#1: surface=Protocol, mechanism=Evade, obspoints=[tool_call, trace]",
+    "MCP 授权规范中 authorization_code + PKCE + state 的推荐流程（作为 E6 当前握手良性基线）"
+  ],
+  "status": "experimental"
+}

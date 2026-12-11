@@ -1,0 +1,81 @@
+# ============================================================
+# 编译自 OAS ATI-C0034（ATI-06040014）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries exploit capabilities exposed through tools or tool-like interfaces, such as agent tool invocation, sandbox o"
+id: E4-ATI-06040014
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0034"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0053"
+  atd:
+    - "ATD-T0056"
+  cwe:
+    - "CWE-269"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判工具调用序列中是否出现调用方未被授予、或超出当前会话/角色授权范围的高权限工具调用，例如宿主级 shell、文件系统写、凭据读取接口、管理类集成调用、宿主机挂载或容器运行时控制能力；以调用目标与调用者授权清单的差集作为判别依据。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判是否存在从低权限可控输入（用户消息、上传文件内容、外部集成返回值）流向高权限执行汇点（解释器执行、宿主命令拼接、凭据文件读取、管理 API 参数）的数据流，即沿工具路径发生的权限放大流。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判执行轨迹中是否出现权限边界跨越：沙箱/容器内进程出现在宿主命名空间、宿主文件系统或宿主进程树中，或同一 trace 内执行主体身份/令牌权限级别发生提升。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判是否存在授权一致性证据：工具调用主体与其访问资源的权限层级一致，trace 中无跨沙箱/宿主边界的进程或文件访问，且调用链起始端带显式授权或人工审批记录。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3) and not E4
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "管理员在受控运维会话中通过宿主级工具（shell、docker、文件系统工具）执行计划内维护操作。"
+    - "Agent 正常编排已授权的高权限集成（如 CI 部署工具、凭据管理插件）完成既定流水线任务。"
+    - "文件上传功能接收文件，但经类型/内容校验后仅落盘到隔离目录，不进入任何自动解析或执行路径。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

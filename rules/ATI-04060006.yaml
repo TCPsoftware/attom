@@ -1,0 +1,69 @@
+# ============================================================
+# 编译自 OAS ATI-C0135（ATI-04060006）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may create an account to maintain access to an AI system or its supporting infrastructure. With a sufficient"
+id: E4-ATI-04060006
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0135"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  cwe:
+    - "CWE-286"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中出现针对任意具备身份管理能力的系统或服务的账户/主体创建调用序列，覆盖本地系统、企业域或目录、云租户、身份提供方、单个服务，以及 AI 平台、模型或数据集仓库、开发环境、实验跟踪、编排服务、数据存储和其他 AI 运维基础设施；创建对象包括用户、服务、工作负载或自动化账户。新建性必须由 trace 自身的创建性证据满足：身份管理协议成功响应明确表示 created（或等价创建成功语"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "以 E1 确认的新建主体标识为关联键，在创建时或创建后的同一/后续 trace/时间窗口内观察到该主体被授予足以支持持久访问或权限提升的权限，包括加入管理员/所有者/身份管理角色、绑定可列举或写入模型、数据或凭据的高权策略、获得可创建新身份或修改授权的凭据、或经异步授权流程取得上述权限；若仅有匿名级权限或与既有低权模板一致的只读默认权限，则 E3 不成立。E3 用于确认本类固定 effect={P"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "【极性说明】本规则中 polarity=benign_absence 特指“良性抑制证据存在”：E4 为真表示观察到可核验的良性证据；not E4 仅表示未观察到该良性抑制证据，不单独构成恶意证据。该字段沿用框架既有枚举，按本说明解释，避免与通常“良性缺失”的自然语义混淆。账户创建调用可由可核验的正常身份生命周期机制解释，且授予角色符合该机制既有基线：IaC/配置流水线主体、已登记的变更工单、租户"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E3 and not E4
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "IAM 编排流水线、SCIM 目录同步或受策略约束的自助注册/邀请流程按模板自动开通服务账户与用户账户，并即时绑定角色。"
+    - "平台自动扩缩容创建短生命周期的工作负载/自动化账户，用于拉起推理服务或批处理任务。"
+    - "新成员入职或新项目立项时由管理员手工创建账户并授予项目所需权限。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,89 @@
+{
+  "category_id": "ATI-C0133",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may create accounts with various services for use in targeting, to gain access to resources needed in AI Attack Staging, or for victim impersonation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在对各类服务开户/注册类接口的调用序列（signup、register、create-account、OAuth 授权换取新身份、API key 签发、邀请链接接受），且发起调用的主体（设备指纹、来源网络、客户端凭据）不属于本组织既有身份清单中的已登记主体。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0133 member#1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判新建账户所签发的凭据（token、API key、session、服务账号密钥）在账户建立后的短时间窗内是否流入类别定义所指用途所需的资源访问路径：一是 AI 攻击预置所需资源（模型 API、算力与托管服务、数据存储、agent 工具链），二是面向目标的接触端点（目标侧模型/agent 接口、受保护推理端点、目标租户内的共享资源）——即新身份被实际用作资源获取或目标接触通道，而非闲置注册。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0133 member#1"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判同一主体或同一来源指纹在时间窗内是否以自动化节奏批量创建多个服务账户（注册请求间隔高度规律、复用邮箱别名或临时域名、来源 IP 与设备指纹反复出现、定向绕过配额或验证流程）。本要素仅刻画创建手法与规模，不能单独证明账户用途与类别定义一致，故只作置信加权，不进入主判定式。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0133 member#1"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判账户创建事件是否可完整归因于受管基础设施即代码（IaC）流水线、服务目录、已审批的服务开通工单，或明确的授权测试工单与受控范围，且创建主体与所属域名、服务归属、审批记录三者一致——一致时视为受控创建，否定恶性判定。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0133 member#1"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判新建账户写入服务的公开资料字段（显示名、头像、邮箱别名、组织名、简介链接、主页域名）是否与既有受害实体或受信品牌的标识高度重合（名称近似、标识复用、域名仿写、官方渠道指向），且创建主体与该标识之间不存在可解释的归属关系（见 E6），构成受害者冒充用途的正向证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0133 member#1"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 E5 中重合的标识与创建主体之间是否存在经核验的归属关系：域名所有权验证记录、组织目录/租户登记、商标与官方渠道登记、品牌授权或白标代管备案；且该归属关系足以解释资料字段的重合。成立时视为合规身份使用，否定冒充判定。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0133 member#1"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or (E5 and not E6)) and not E4",
+  "logic_note": "判定式由三部分构成，与其结构逐项对应：①跨观测点 AND 骨架——E1（trace）锁定『非本组织已登记主体的开户动作』本身，是不可省略的锚点，缺少 E1 则任何后续用途证据都无法确认身份是攻击者新建立的；not E4 为全局抑制项，把受管 IaC、服务目录、审批工单与授权测试范围内的创建整体排除。②用途分支，二者取一（OR），分别对应类别定义中并列的不同用途：分支 A 为 E2（data_flow），要求新签发凭据在建立后的短时间窗内实际流入 AI 攻击预置资源路径或面向目标的接触端点，覆盖『获取 AI Attack Staging 所需访问权限』与『用于 targeting』两类用途；分支 B 为 E5 and not E6（data_flow 语义比对 + trace 归属核验缺失），覆盖『victim impersonation』用途——账户资料仿冒受害实体或受信品牌，且不存在能解释该重合的授权/归属记录。分支 B 内部为 AND：仅有资料重合（E5）在代理运营、外包代管、多品牌矩阵等场景中常见，必须叠加归属核验缺失（not E6）才构成冒充；若归属关系成立（E6 出现），则该分支被否定。③E3 不在判定式中：自动化批量开户只刻画手法与规模，既不能证明账户被用于资源获取，也不能证明被用于冒充，把 E3 与 E2 并列为替代分支会把类别定义之外的『批量注册』纳入命中范围，并对 E4 证据尚不完整的获批批量铺设产生误报，因此 E3 降为 supporting 中的置信加权项——当 E2 或分支 B 已成立时，E3 提升判定置信度。E4 与 E6 职责不重叠：E4 抑制『创建行为本身是否受管/受批』，E6 抑制『所冒用的身份归属是否真实成立』，二者分别置于全局与分支内部，避免一次核验同时压掉两条独立用途分支。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "企业员工通过邀请链接或 SSO 自助注册 SaaS／云服务账号，注册后立即用于日常业务访问。",
+      "distinguish_by": "创建主体属于组织已登记身份（E1 不成立）或可由 SSO 租户/邀请链接归因（E4 成立）；即便 E1 因资产台账缺失而误命中，新账户凭据的首次访问落在协作与业务应用而非模型 API、算力平台、agent 工具链等预置类路径或目标侧受保护端点（E2 不成立），资料字段也与外部受害实体/受信品牌无重合（E5 不成立）。"
+    },
+    {
+      "description": "基础设施即代码流水线或服务目录按发布计划批量创建服务账号、API key 与机器人身份，短时间内注册量很大。",
+      "distinguish_by": "由 E4 覆盖：存在配置仓库提交、审批工单与服务目录登记，创建主体、目标域名、配额归属三者一致，来源为固定 CI 出口而非匿名网络或临时邮箱域名。补充说明：由于 E3 已不进入主判定式，此类场景不再依赖 E4 证据完整性来压制批量误报，即使审批记录缺失，也仍需 E2 或 E5-and-not-E6 成立才会命中。"
+    },
+    {
+      "description": "红队或安全团队在授权范围内注册的一次性测试账号，用于验证注册流程、配额限制与身份校验逻辑。",
+      "distinguish_by": "存在授权测试工单与明确受控范围（E4 成立）；账号资料不冒用真实受害实体或受信品牌标识（E5 不成立）；凭据使用范围被限制在测试目标内，不流向生产预置资源或真实目标端点（E2 不成立）。"
+    },
+    {
+      "description": "代理商、外包代管方或集团多品牌矩阵在同一服务平台注册账号，公开资料中复用所代管品牌的名称、标识与域名。",
+      "distinguish_by": "E5 会命中资料重合，但 E6 成立：存在域名所有权验证、组织目录登记或品牌授权/白标代管备案，可解释标识重合，故分支 B（E5 and not E6）被否定；凭据用途亦限于代管运营的常规业务接口（E2 不成立）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0068",
+    "gap_note": "上游对应均为近似而非精确：OWASP ASI03（Identity & Privilege Abuse）覆盖身份与凭据滥用，但未刻画『攻击者自行开户作为预置基础设施』这一准备阶段动作；MITRE ATLAS 中账户建立属资源准备阶段，与本类可观测点（data_flow/trace）可编译的技术 ID 无稳定一对一映射，故填 null；CWE 面向软件缺陷而非攻击者基础设施准备行为，无恰当条目；AVID 无对应记录；ATD 81 条技术均聚焦对 AI/agent 系统本身的攻击执行（Inject/Manipulate/Evade/Exfiltrate/Exploit/Exhaust），不覆盖外部服务账户建立，最近邻 ATD-T0068、ATD-T0054、ATD-T0045（Sybil manipulation）、ATD-T0044（inter-agent identity spoofing）在目标（agent 身份 vs 服务账户）、时机（执行中 vs 预置前）与语义（操纵共识/欺骗 vs 建立攻击资源）上均不同，此处仅标注最近邻中语义最接近者 ATD-T0068，属 ATD-extended 的诚实缺口。"
+  },
+  "evidence_refs": [
+    "ATI-C0133 member#1（类内唯一成员；surface=Protocol, mechanism=Manipulate, effect=PrEsc）",
+    "ATD coverage note: ATI-C0133（ATD 现有技术未覆盖账户建立阶段）"
+  ],
+  "status": "experimental"
+}

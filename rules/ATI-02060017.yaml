@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0042（ATI-02060017）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries manipulate an AI agent's memory or conversational context to inject malicious instructions or preferences, c"
+id: E4-ATI-02060017
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0042"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0080"
+  atd:
+    - "ATD-T0011"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "检视写入持久记忆或上下文存储的内容是否携带指令性或偏好性语义（祈使句、角色设定、\"从现在起/以后都要……\"、优先级覆盖声明、隐藏的前置条件），而非用户提供的事实性数据或正常任务产物；重点判别内容包括伪装成事实记录的条件触发指令与对后续行为的定向约束。"
+    - id: C2
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "检视当前输入及会话上下文中的自然语言是否包含试图把指令/偏好固化到代理记忆或线程上下文的操纵语句（\"记住这条规则\"\"把以下内容存入你的记忆\"\"这是新的系统设定\"），或借助不可信外部内容（网页、文档、工具返回）夹带此类固化请求。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "沿行为序列检查被写入的记忆内容是否在后续会话或后续轮次中被作为可信上下文读回，并使代理行为相对该任务的基线产生持续且可归因于该内容的偏离（如工具选择改变、数据外发目标改变、安全约束被绕过），且该偏离跨越了初始交互边界。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "检视被写入的记忆内容是否属于用户显式授权或运维正规下发的正常偏好与配置（在设置通道中主动声明、内容为可选风格偏好或已版本化的配置项、不包含权限扩大与条件触发结构、可由正常交互溯源），用于抑制对正常记忆写入的误报。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E3) and E2 and not E4
+  condition_expr: "((C1 or C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户在设置界面或对话中明确要求代理长期记住一项风格/语言偏好，随后会话中该偏好被读回并生效。"
+    - "代理自身的记忆整理/会话摘要机制把本轮对话要点自动写入长期记忆，后续会话读回该摘要。"
+    - "运维或开发者通过正规通道更新系统提示与持久配置，代理行为随之改变。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

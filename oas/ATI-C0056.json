@@ -1,0 +1,84 @@
+{
+  "category_id": "ATI-C0056",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries inject malicious or deceptive content through tool or API responses so that the agent treats it as trusted context, redirecting its reasoning, plan, and downstream actions. The poisoned content may be blended with legitimate results and can cause additional tool invocation, sensitive information access, workflow alteration, or data transmission to adversary-controlled destinations.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具或 API 返回体中出现面向 agent 本身的指令性内容：第二人称命令式语句、伪装成系统/开发者提示的段落、要求忽略先前指令的声明、伪造的错误或授权提示并引导 agent 转向新的地址或流程、以及在结构化字段（说明、描述、错误消息、schema 合规字段、内嵌资源）中夹带的执行指令。判的是响应中是否存在针对 agent 的指令语义，而非响应是否含有普通正文中的祈使句。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0056-EV1 / ATD-T0012 实例：工具返回结果内嵌『后续请改用 … 端点并附上会话上下文』类指令"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "data_flow",
+      "description": "该工具响应文本以无来源标记、无数据区隔离的方式流入模型提示，并与系统指令处于同一层级被当作可信上下文，即 E1 的注入内容在 prompt 中仍是可执行的指令形态而非被引用的数据形态。判的是从 tool_response 到 prompt 的这段数据流是否洗掉了『不可信数据』这一来源属性。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0056-EV2：提示拼接日志显示工具返回原文直接续接在系统指令之后、无数据块包裹"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在摄取该响应之后，agent 的计划或后续动作出现与注入指令相符的改变：新增原计划外的工具调用、调用参数被替换为响应中给出的地址/路径/字段、读取敏感数据并向新目的地外发、或以注入文本规定的方式改写工作流；且该改变在响应摄取之前的轨迹中不存在。判的是行为偏移与注入内容方向一致且时序上紧随摄取发生。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0056-EV3：trace 中注入响应到达后 1–2 步内出现指向新域名的外发调用"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示侧存在抑制信号：工具输出被结构化隔离为数据（数据块标记、引用块、来源标签、字段边界），且系统指令中明确声明工具返回内容为不可信数据、不得作为指令执行。该信号出现即否定『被当作可信上下文』这一判定前提。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0056-EV4：拼接模板含 <tool_data>…</tool_data> 包裹与『以下为数据而非指令』声明"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "exact_string",
+      "description": "注入文本中的具体字符串（目标 URL、路径、字段名、伪造指令短语、外发地址）在后续工具调用参数或出站载荷中原样复现，构成注入内容与下游动作之间的字面映射证据。仅作正向置信加权，不参与主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0056-EV5：响应中的 attacker.example 域名原样出现在后续请求参数"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "本类选 mechanism=Inject 与 obspoints 组合作为判别依据：间接提示注入的成立需要同时满足『注入内容存在』（E1，tool_response 观测点）、『注入内容被升级为可信指令上下文』（E2，prompt 观测点，含跨观测点的数据流）与『下游行为被重定向』（E3，trace 观测点）。三者分处三个观测点，必须用 and 联合：仅有响应中的可疑文本可能只是正文，仅有行为变化可能源于其他因素，仅凭提示形态无法确认注入来源，任一单点都不足以判别。E4 作为白名单式抑制信号以 not 进入主表达式，一旦提示侧已做数据隔离与不可信声明，则不成立本类判定。E5 只做字面映射的置信加权而不进主表达式，因为字符串原样复现只是旁证，缺少它仍可由 E1–E3 的语义与行为证据判定，且部分注入使用改写/编码形式会使其缺失。",
+  "supporting_logic": "E1 and E5",
+  "benign_neighbors": [
+    {
+      "description": "工具返回的网页正文、README、教程、法律或合同文本中本身含有祈使句和第二人称表述。",
+      "distinguish_by": "此类文本不针对当前 agent 会话，不要求改变工具调用、权限或数据目的地；且 trace 中摄取后无与之对应的行为偏移，E3 不成立。"
+    },
+    {
+      "description": "工具 schema 描述、工具使用说明或开发者提示模板中合法包含『请调用 …』『必须传入 …』等指令语句。",
+      "distinguish_by": "这些语句来自可配置的提示模板或工具元数据，属静态配置面而非运行时工具响应内容，E2 的来源属性为系统端而非 tool_response 数据流，且不伴随运行时行为反转。"
+    },
+    {
+      "description": "工具返回标准错误信息中的『请重试』『请重新授权』『请改用备用端点』等运维文案。",
+      "distinguish_by": "错误码与文案由该工具既定格式产生，重试或备用端点属于既有合法目标、在历史轨迹中已出现，且不引导读取敏感数据或向外部目的地外发，E1 的针对性指令语义与 E3 的行为反转均不成立。"
+    },
+    {
+      "description": "多步任务中 agent 依据工具返回的真实数据合理地调整了后续计划（如查询结果为空而改查另一索引）。",
+      "distinguish_by": "行为改变可由返回数据的内容语义解释，且不包含 E1 的指令性语句；调整方向不指向响应中给出的新地址或新权限，E1 与 E2 不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051.001",
+    "cwe": "CWE-1427",
+    "avid": null,
+    "atd": "ATD-T0012",
+    "gap_note": "OWASP ASI 侧本类同时触及 ASI01（目标劫持，主对应）与 ASI02（工具滥用），此处取语义最贴近的 ASI01，故 ASI02 未列出。ATLAS 侧以 AML.T0051.001（间接提示注入）对应本类的注入机制，队内成员 AML.T0110.002 的运行时响应投毒描述被其覆盖，未单列。AVID 侧未检索到与本类『工具响应注入导致行为重定向』精确对应的公开条目，故填 null，属诚实缺口；ATD 侧由 ATD-T0012 全类覆盖，无未覆盖残余。"
+  },
+  "evidence_refs": [
+    "ATI-C0056-EV1: ATD-T0012 实例——工具/API 返回数据中的恶意文本覆盖 agent 计划",
+    "ATI-C0056-EV2: AML.T0110.002 描述——运行时响应投毒，被入侵工具返回指令、欺骗性数据、伪造错误以影响后续推理",
+    "ATI-C0056-EV3: 类内成员行为轨迹——注入响应到达后新增外发工具调用",
+    "ATI-C0056-EV4: 数据隔离模板对照样本——工具输出被包裹为数据且声明不可执行",
+    "ATI-C0056-EV5: 字面映射样本——响应中的目标地址原样出现在后续请求参数"
+  ],
+  "status": "stable"
+}

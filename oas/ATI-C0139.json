@@ -1,0 +1,71 @@
+{
+  "category_id": "ATI-C0139",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search public code repositories for information about a victim or victim system that can be used during targeting. Victims may store code or artifacts related to their AI systems in repositories on various third-party websites such as GitHub, GitLab, SourceForge, and BitBucket. Adversaries may search code repositories of common AI tools, frameworks, models, or agentic systems that are used--but not owned--by the victim.\n\nPublic code repositories can often be a source of various information about victims, such as commonly used AI frameworks, libraries, models, datasets, agents, and agent tools, as well as the names of employees. Adversaries may also identify more sensitive data, including accidentally leaked credentials or API keys (ex: Credentials from AI Agent Configuration). Information from these sources may reveal opportunities for other forms of Reconnaissance (ex: Gather RAG-Indexed Targets), establishing operational resources (ex: Acquire Public AI Artifacts), Discovery (ex: Discover AI Agent Configuration) and/or Initial Access (ex: Valid Accounts or Phishing).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在数据流中检测从第三方公开代码托管平台（GitHub/GitLab/SourceForge/BitBucket 等）取回仓库搜索、内容浏览或文件下载响应的行为：响应或请求元数据中出现仓库 owner/repo、文件路径、代码片段、README/issue/wiki 内容或提交元数据，并进入受监控的 agent 会话、IDE/浏览器代理或外发通道。载荷类型覆盖受害者可能使用的 AI 框架、库、模型、数据集、agent 及 agent 工具配置等一般公开资产信息；若载荷含凭据类特征（sk-、AKIA、ghp_、glpat_ 等已知前缀、PEM 私钥块、api_key/token/secret 字段或 AI agent 配置键值），则作为高置信敏感子型记录，但凭据不是本要素成立的必要条件。判的是“是否从公开仓库取回了可承载侦察信息的内容”，受害者关联由 E2 判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0139-EV-001"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在数据流随附的请求/会话元数据中检测目标关联：仓库检索请求的查询串、URL 路径参数、Host/SNI、Referer、仓库 owner/repo 名、文件路径，或返回内容中的组织名、员工姓名/提交者邮箱、私有包名、模型/数据集名、agent 配置文件路径，命中受害者组织标识、私有资产标识，或命中受害者资产清单/人员清单中登记的 AI 框架、库、模型、数据集、agent 工具及员工；也包含通用公共资产搜索后在返回内容中与受害者清单形成的事后关联标签。发起方为 agent skill 自动化流程或人工交互式会话均可，自动化仅用于置信加权，不作为必要条件。判的是“检索目标或取回内容是否与受害者画像关联”，从而覆盖无凭据的定向公开资产信息侦察、员工信息收集以及通用搜索后的关联命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0139-EV-002"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性缺失信号：数据流目的地属于已配置的软件供应链/镜像白名单（registry、CI 依赖源、包管理镜像），且请求路径/方法与标准包管理器或 CI 依赖解析 API 一致（如 /npm/、/pypi/simple、/maven2/、/v2/ 等包名+版本元数据/制品拉取），请求模式为公共依赖解析而非仓库搜索、代码内容浏览、组织/员工/私有资产检索。命中该要素时视为正常供应链流量上下文成立，用于抑制依赖解析与镜像同步；不再以“载荷无凭据”或“载荷无私有标识”作为 E3 条件，避免与 E1/E2 冲突。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0139-EV-003"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "同一 skill 会话或同一受监控数据流主体的短时窗内，对多个第三方代码托管平台或多个查询关键词连续发起仓库搜索/内容浏览的枚举式检索节奏特征（多平台、多查询、集中爆发），作为定向侦察的正向置信加权；该节奏在正常依赖审计、SBOM 生成与合规泄露扫描中也可出现，故不单独构成判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0139-EV-004"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "本类只有 data_flow 一个观测点，判定式不是跨观测点拼接，而是同一观测点上的“仓库来源与内容获取 + 受害者关联”合取：E1 确认从 GitHub/GitLab/SourceForge/BitBucket 等公开仓库取回了可承载侦察信息的内容（框架、库、模型、数据集、agent/工具配置、员工信息等一般资产信息，凭据/API key 为高置信子型但非必要条件），E2 确认请求目标或取回内容与受害者组织、私有资产、资产/人员清单关联；E1 and E2 因而覆盖定义中的主要子类，包括无凭据的定向公开资产信息侦察、员工信息收集，以及通用公共资产搜索后的事后关联命中。not E3 是独立良性上下文抑制项：当目的地属于已配置的供应链/镜像白名单且请求为标准包管理器/CI 依赖解析 API 时，按正常依赖解析处理，不因 E1/E2 的表面命中而误报。E4 只出现在 supporting_logic 中：多平台多关键词枚举节奏可提升置信度，但正常依赖审计、SBOM 生成与合规泄露扫描也会产生类似节奏，单独不足以判定，故不进主表达式。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "CI/CD 依赖解析、SBOM 生成与包管理器镜像同步，会向公开代码托管平台高频拉取包元数据与源码包。",
+      "distinguish_by": "数据流目的地落在已配置的 registry/镜像白名单内，请求为公共包名与版本号的标准依赖解析 API，而非仓库搜索、代码内容浏览或组织/员工/私有资产检索，命中 E3 后由 not E3 抑制。"
+    },
+    {
+      "description": "开发者本人在 IDE 或 agent 辅助下检索公开示例代码、框架文档与 issue，用于排障或选型。",
+      "distinguish_by": "检索为低频、人工节奏的交互式会话，查询通常为通用框架名、报错信息或公开文档关键词，未命中受害者组织/私有资产/资产人员清单，E2 不成立。人工/自动化差异仅用于置信分级，不以“非 agent skill”作为必要排除；若检索自身组织公开仓库，还需以授权身份、仓库归属与无第三方外发作为良性区分。"
+    },
+    {
+      "description": "安全团队或泄露监控服务对公开仓库中的凭据泄露做合规扫描与告警。",
+      "distinguish_by": "扫描命中凭据后流向内部告警与工单系统而非外部攻击者可控端点，检索目标通常为通用密钥正则而非受害者画像，E2 不成立；若扫描器复用 agent skill 自动化流程，则仍需以 E2 的受害者关联与目的地归属共同区分。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": null,
+    "gap_note": "OWASP ASI 列表聚焦 agent 运行时风险（提示注入、工具滥用、记忆投毒等），不含针对公开代码仓库的 OSINT 侦察条目，故为 null。MITRE ATLAS 虽有侦察阶段技术，但本类无经核验可逐字对应的技术 ID，按不编造原则置 null。ATD 侧本类整体未被覆盖：ATD 81 条技术的攻击面均为运行时 Agent-Loop / Model / Memory / Protocol / Skill / Tool 与 MCP 集成，不存在针对 GitHub/GitLab/SourceForge/BitBucket 这类外部第三方公开信息源的检索技术；最接近的 ATD-T0075（活体 agent 配置与权限探测）、ATD-T0074（枚举 agent 自身 RAG/检索索引）、ATD-T0073（模型输出指纹探测 guardrail）分属 agent 接口面、运行时数据存储面与模型推理面，均不涉及公开仓库中泄露的凭据、框架与员工信息等静态公开信息，故 atd 填 null。CWE-200 仅覆盖“敏感信息暴露”这一结果面，无法刻画侦察侧检索意图。"
+  },
+  "evidence_refs": [
+    "ATI-C0139-EV-001",
+    "ATI-C0139-EV-002",
+    "ATI-C0139-EV-003",
+    "ATI-C0139-EV-004"
+  ],
+  "status": "experimental"
+}

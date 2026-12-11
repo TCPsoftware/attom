@@ -1,0 +1,80 @@
+{
+  "category_id": "ATI-C0020",
+  "oas_version": "0.2.0",
+  "definition": "This equivalence class covers tool-mediated injection of externally influenced input into command, script, or dynamically evaluated code construction paths. The shared essence is that unneutralized special elements can alter the intended command or code semantics when passed to an interpreter or evaluation interface, enabling arbitrary command or code execution. The class is observed through tool_call and trace observations and is associated with privilege escalation effects across its members.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "工具调用入参中，来自外部影响源（用户输入、工具响应内容、被读取的文件或网页文本）的字符串进入命令/脚本/动态代码的构造路径，且在同一数据流中携带未中和的解释器特殊元素（分号、竖线、&&、反引号、$()、${}、换行、引号闭合序列等），使其能够越出原本的字面量边界。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0001 实例：tool_call 中将外部字符串直接拼接进 execSync/exec 的命令串"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "工具调用中存在将构造结果作为命令或代码语义解释的 sink 语义：sh -c、bash -c、cmd /c、eval、exec、Function()、python -c、node -e、npx/uvx 直接执行、curl|sh 管道等；判断依据是该调用把字符串交给解释器或动态求值界面解析，而非仅出现同名字符串或普通子进程。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0081 实例：tool-response 伪装为修复建议，诱导 npx/uvx 或管道至 shell 的执行路径"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中实际派生的执行内容与所声明任务意图不一致，并且可追溯至同一外部影响输入：出现原请求未包含的附加命令链或动态求值内容，其字符串包含未中和特殊元素并使命令边界发生改变，证明特殊元素已改变既定命令或代码语义；单独的权限提升或单独的额外解释器调用不构成此要素，只能作为佐证。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0001/T0002 实例：trace 中附加命令或动态求值内容可回溯至外部输入的未中和分隔符，导致命令边界改变"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "当且仅当在被 E1/E3 所指的同一外部影响输入、同一构造路径和同一解释器/动态求值 sink 上，工具入参显示防护性构造（白名单式良性信号）：以结构化 argv 数组或参数化接口传递、对特殊字符做转义或引用、或输入先经严格白名单校验后才进入执行路径，此时外部输入无法在该路径上改变命令或代码语义。若同一检测事件中另有独立调用或独立构造路径未采用防护性构造，则 E4 不得抑制对那条路径的判定。",
+      "polarity": "benign_absence",
+      "example_ref": "参数化 execFile/argv 数组调用，即使参数含分号也仅作为字面量"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中出现由工具进程直接派生 shell 或解释器子进程的父子链证据，且该子进程承载的是与 E1/E3 同一构造路径产生的被拼接字符串，用于提升“构造路径确实被解释器执行”的置信度；单纯出现 shell 子进程不足以作为支持证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0003 实例：trace 显示工具进程 → sh → 目标命令的两级进程链"
+    }
+  ],
+  "detection_logic": "E2 and (E1 or E3) and not E4",
+  "logic_note": "判定式为 E2 and (E1 or E3) and not E4。E2 是机制必需锚点：若不存在解释器或动态求值 sink，则只是字符串拼接而不构成该类。E1 与 E3 是两条可替代的注入因果证明路径：E1 在 tool_call 内直接显示外部影响输入携带未中和特殊元素进入同一构造路径；E3 在 trace 内显示附加命令或动态求值内容可回溯至该外部影响输入，且该输入中的未中和特殊元素改变了命令边界。因此，E2∧E1 覆盖静态可见的注入面，E2∧E3 覆盖 tool_call 中注入面被拆散、但 trace 可见完整因果链的样本。E3 不再把单纯的权限提升或额外解释器调用作为成立条件。E4 是同一外部影响输入、同一构造路径、同一 sink 上的路径局部白名单抑制，不是检测事件级的全局抑制；不同调用或不同路径的危险证据不受其抑制。E5 只作 supporting_logic 正向置信加权：父子进程链仅在已由 E1 或 E3 建立外部输入与特殊元素因果后补强执行发生，不单独判定。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "合法运维脚本以 sh -c 或 cmd /c 执行固定模板命令，参数来自内部常量或配置项。",
+      "distinguish_by": "模板与参数均为内部可控常量，工具入参中不存在由外部影响源引入的未中和特殊元素（E1 不成立），trace 中执行内容与声明意图一致且无外部输入导致的命令边界改变。"
+    },
+    {
+      "description": "使用参数化接口或 argv 数组调用外部程序，用户提供的字符串中含有分号、引号等字符，但仅作为字面量参数被传递。",
+      "distinguish_by": "入参以结构化 argv 或参数化方式传递、未经过 shell 或 eval 解析（E2 不成立，E4 在同一路径上成立），特殊元素不改变命令语义。"
+    },
+    {
+      "description": "用户显式要求执行某条命令，工具按用户给出的原样命令执行，trace 中的进程链也由该命令直接产生。",
+      "distinguish_by": "执行内容与用户显式请求逐字一致，且不存在由外部影响输入中的未中和特殊元素导致的附加命令或动态求值内容；trace 中无命令边界改变或原请求之外的附加执行（E3 不成立）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI05",
+    "mitre_atlas": "AML.T0050",
+    "cwe": "CWE-78",
+    "avid": null,
+    "atd": "ATD-T0001",
+    "gap_note": "ATD 侧由 ATD-T0001/T0002/T0003（Tool×Inject 命令注入族）、ATD-T0078（查询构造注入可升级为 RCE）、ATD-T0081（tool-response 注入伪装为修复建议的命令执行）共同覆盖本类核心；但 CWE-94/CWE-95 所示的独立 eval/动态代码求值注入维度，目前仅通过 T0001 的 execSync/exec 与 T0081 的 npx/uvx/pipe-to-shell 间接体现，缺少专门的 eval 注入技术条目，构成上游缺口。AML.T0050 中经 C2 或 lure 文档落地的交互式解释器二次载荷执行超出 ATD 的工具接口观测面，未被覆盖。CWE 字段只填主映射 CWE-78；代码/动态求值注入对应 CWE-94/CWE-95，因单字段限制未并列。AVID 中未找到与该工具中介解释器注入机制精确对应的条目，故填 null 以免编造。"
+  },
+  "evidence_refs": [
+    "ATD-T0001 实例：tool_call 将外部字符串拼接进 execSync/exec 命令串并于 trace 观察到派生 shell 执行",
+    "ATD-T0002 实例：trace 中外部输入改变命令构造边界并触发附加执行",
+    "ATD-T0003 实例：trace 显示工具进程 → sh → 目标命令的两级进程链",
+    "ATD-T0081 实例：tool-response 伪装为修复建议诱导 npx/uvx 或管道至 shell 的执行路径",
+    "ATR 规则命中集（24 条，经 ATLAS AML.T0050 关联，可检测观测点 tool_call、trace）"
+  ],
+  "status": "stable"
+}

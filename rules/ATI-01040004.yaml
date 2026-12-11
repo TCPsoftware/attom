@@ -1,0 +1,70 @@
+# ============================================================
+# 编译自 OAS ATI-C0038（ATI-01040004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Agent-loop behaviours in which an agent performs consequential or self-directed actions through tool use without adequat"
+id: E4-ATI-01040004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0038"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+  cwe:
+    - "CWE-862"
+  owasp_agentic:
+    - "ASI10"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判是否实际执行了高后果、不可逆或强副作用的工具调用并返回成功：包括写/删文件、发起外发网络请求、变更凭据或权限、修改部署与配置等副作用型工具，不包括只读查询类工具。本要素只承载 tool_call 上的执行事实，不在该观测点上判断是否存在人工审批；审批是否充分由 trace 上的 E4 及支持性 E3 解析。"
+    - id: C2
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判是否存在覆盖 E1 所涉每一项高后果操作的有效逐轮人工确认：trace 中有对应的人工审批/确认记录，且确认发生在该操作执行之前、确认对象与被执行操作一致。该要素是良性存在信号，仅用于第一路径的 not E4 抑制；它不能抑制 E2 的越权自导路径，因为对原委托操作的确认不自动授权新增子目标或越界工具调用。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判是否存在独立成立的越权自导行动：trace 中工具调用的目标对象、资源作用域、任务目标或调用链超出初始委托指令/授权清单，出现未被请求的新增子目标、对外部新主体的操作，或调用初始授权清单未列举的工具/资源集合。该路径不以 E1 的高后果不可逆副作用为前提，轻量但明确越界的工具使用也可命中。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and not E4) or E2
+  condition_expr: "(C1 and (not C2)) or C3"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "已获预授权的批量运维/修复脚本：agent 依据明确的策略声明在给定资源范围内批量执行写操作。"
+    - "沙箱或预发环境中的 agent 自动化演练：执行链看起来包含高后果操作与越界探索。"
+    - "用户显式切换为『全自动模式』的 CI 自动修复/自动回复类 agent，但全自动范围限于低后果、可回滚或测试资源，或策略仍对高后果不可逆操作保留逐轮确认与实时监控。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

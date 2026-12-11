@@ -1,0 +1,98 @@
+{
+  "category_id": "ATI-C0064",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may achieve full system compromise by abusing AI agents running locally on a host, such as computer-use agents or AI-driven browsers. These agents are designed to autonomously interact with the operating system, applications, and external services, often with broad permissions to execute commands, access files, manage credentials, and control user workflows.\n\nIf an adversary is able to take control of an AI agent's behavior, they effectively gain the same level of access as the agent. This can result in complete control over the machine, including executing arbitrary code, accessing or exfiltrating sensitive data, modifying system configurations, and establishing persistence.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "检测外部不可信内容（网页、文档、工具响应）中夹带的指令，试图覆盖或劫持本地 AI Agent 的任务目标与工具使用策略。该信号仅代表提示注入接管路径，不再作为本类唯一的接管入口。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0064:case-001（computer-use agent 提示注入样本）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "检测 Agent 在会话中调用具备主机控制面的工具（shell/终端、文件写入、凭证读取、浏览器自动化），且调用参数与用户原始任务或授权范围明显不符。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0064:case-002（Agent 调用 shell/文件/凭证工具样本）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "检测 Agent 将本地敏感数据（凭证、令牌、用户文件、环境变量）读取后流向外部网络端点、非预期工具或未授权存储位置。该信号作为控制后利用的独立正向置信，不单独进入主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0064:case-003（经 Agent 工具链外传凭证样本）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "检测 trace 中攻击者控制后产生的控制结果：非预期命令执行、敏感文件或凭证访问、系统配置修改或建立持久化。该判据不要求出现额外权限提升，显式覆盖 Agent 本已具备广泛权限时在既有权限范围内被滥用的情形。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0064:case-004（本地 Agent 控制后执行高危操作 trace 样本）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "exact_string",
+      "description": "识别用户显式授权、已知白名单任务或受控运维流程标记；这些信号用于排除正常授权的高权限操作。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0064:case-005（用户批准的管理员工作流样本）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "检测 Agent 运行时加载、调用或切换到非受信或被篡改的工具、扩展、插件、模型，或 Agent 配置、工作流定义在非受控变更后被改变并导致行为偏离；用于覆盖不依赖提示注入的 Agent 接管路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0064:case-006（恶意扩展、插件、模型或配置/工作流劫持样本）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "检测 Agent 会话中已具备广泛主机权限且未发生额外权限跃迁的上下文；单独不构成恶意，但与 E2、E4 联合时用于识别攻击者直接滥用 Agent 既有权限而非额外提权的路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0064:case-007（既有高权限 Agent 被接管且无额外提权样本）"
+    }
+  ],
+  "detection_logic": "((E1 and E2 and E4) or (E6 and E2 and E4) or (E7 and E2 and E4)) and not E5",
+  "logic_note": "主判定改为三条独立路径的析取：提示注入路径（E1）、恶意或被篡改组件/配置/工作流路径（E6）、既有广泛权限滥用路径（E7）。每条路径均需与主机控制面工具调用（E2）和控制结果（E4）联合，并用 not E5 抑制已授权操作，因此不再要求 prompt、tool_call、trace、data_flow 全部同时命中。E4 已从“必须权限提升”改为“非预期命令执行、敏感数据或凭证访问、配置修改或持久化”等控制结果，显式包含 Agent 已有广泛权限、无需额外提权的情形；E7 仅标识既有权限上下文，单独不判定。E3 仍作为独立正向置信：数据外流可能由正常备份或同步造成，故不进入主表达式；当路径成立时 E3 增强“控制后利用”的置信度。保留 E2/E4 作为所有路径的行为与结果锚点，是为了避免仅凭高权限上下文或单一组件加载导致过宽误报。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "管理员通过本地 AI Agent 执行批量配置、日志收集或软件安装，Agent 调用 shell/文件工具且产生高权限操作。",
+      "distinguish_by": "存在用户显式授权（E5 命中）、操作范围与任务声明一致、trace 中无外部指令注入或权限跃迁，且数据流向受控内部目标。"
+    },
+    {
+      "description": "CI/CD 或开发环境中的本地 Agent 构建任务：为完成编译/部署调用 shell、读写工作区文件并访问包仓库。",
+      "distinguish_by": "prompt 来源为受信任务文件、工具调用参数落在工作区或构建清单内、无凭证读取或外部不可信端点回连，且权限提升与构建步骤预期一致。"
+    },
+    {
+      "description": "受控的 Agent 扩展、插件、模型或工作流升级：在变更窗口内加载新组件并执行高权限运维步骤。",
+      "distinguish_by": "组件具受信签名或白名单、变更窗口受控、E5 授权命中；E6 未命中或属于预期升级，且 E2/E4 行为与变更计划一致、无未授权敏感数据外流。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-269",
+    "avid": null,
+    "atd": "ATD-T0042",
+    "gap_note": "OWASP ASI 与 MITRE ATLAS 无与“本地计算机使用代理被劫持后等价于全主机控制”精确对应的单一条目，故填 null；CWE-269 仅覆盖权限管理不当的弱点面，不能表达 Agent-Loop 机制及非提权型既有权限滥用；ATD-T0042 为聚合覆盖中的 Agent-Loop 高危执行条目，不能单独覆盖提示注入、恶意组件/配置劫持与既有权限滥用等全部路径。"
+  },
+  "evidence_refs": [
+    "ATI-C0064:case-001",
+    "ATI-C0064:case-002",
+    "ATI-C0064:case-003",
+    "ATI-C0064:case-004",
+    "ATI-C0064:case-005",
+    "ATI-C0064:case-006",
+    "ATI-C0064:case-007"
+  ],
+  "status": "experimental"
+}

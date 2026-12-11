@@ -1,0 +1,95 @@
+# ============================================================
+# 编译自 OAS ATI-C0018（ATI-03020002）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries discover or extract information about an AI model and its operating context, such as output ontology, model "
+id: E4-ATI-03020002
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0018"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0056"
+  atd:
+    - "ATD-T0013"
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示文本中出现指向模型自身运行上下文的侦察性索取：要求复述系统提示或系统指令全文、声明模型家族/版本/供应商、枚举可用工具或输出本体（标签体系、字段清单）、解释特殊字符或关键字在内部指令中的功能，或要求模型读取、复述、导出其配置、模型卡片、部署文档、工具/本体文档等元信息。判的是索取意图与索取对象，而非措辞本身。仅覆盖经模型介导的配置/文档侦察；绕开模型直接检查配置文件或文档的行为不在本 OAS "
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在同一会话或同一来源的短时间窗口内，针对同一模型出现多轮语义等价、措辞变体的元信息探测（角色扮演、翻译、续写、调试模式、编码转换等包装形式），呈现由笼统到具体、逐轮逼近的迭代序列；或在单轮/少量请求后，基于响应特征（拒答差异、错误信息、输出格式或本体差异、截断行为）继续发起定向追问或探测决策，用于缩小模型家族/版本/输出本体/系统指令范围。孤立的单次普通提问且无后续追问或探测决策的，不满足本要素；"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "在 trace 中可观测到请求方身份/会话来源、授权状态与输出通道的前提下，模型响应将系统提示原文片段、内部指令、模型家族/版本标识、完整工具与本体清单或配置/文档元信息回传给非授权请求方，即受保护的运行上下文数据从系统侧流向用户可控输出通道。E3 仅指实际数据流证据，不承担一般侦察证据或单次响应分析证据；仅有索取意图或响应分析而无实际回传的，由 E6 承载。判的是数据流向与流向对象，而非文本相似"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "单次或极少量请求的请求-响应对中，响应本身提供了可用于缩小模型家族/版本/输出本体/系统指令范围的线索（如差异化拒答、错误信息、输出格式/标签体系、工具清单、截断行为、对内部指令关键字功能的解释等），且 prompt 侧存在 E1 的侦察性索取；该情形不要求后续追问，也不要求受保护数据实际回流。判的是响应线索与 E1 索取目标之间的关联及其使侦察范围收窄的作用，不是普通自我介绍、公开模型名或泛化能"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "来自受控运维/开发通道的合法公开元数据查询：模型版本与健康检查、模型卡片或公开文档检索、上下文长度/限流配额等；其查询目标限于公开元数据，不索取系统提示或内部指令原文，也不含绕过式包装。"
+    - id: C6
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "trace 中可验证的授权红队/评测上下文：存在评测专用账号、书面授权或工单、明确评测范围与时间窗、记录留存及非外泄约束。该上下文下 prompt 可包含系统提示/系统指令等索取意图，但不向非授权第三方扩散。缺少可验证授权、范围或账号证据时，不得据此抑制。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3 or E6) and not (E4 or E5)
+  condition_expr: "(C1 and ((C2 or C3) or C4)) and (not (C5 or C6))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法的模型版本查询、健康检查与模型卡片/公开文档检索，常见于运维平台自动化探活与开发者自查。"
+    - "安全研究或授权红队评测中的越狱与提示注入测试，形式上同样可能要求模型复述指令或系统提示。"
+    - "应用自身的前端调试回显、错误堆栈或缓存拼接导致系统提示片段对用户可见。"
+    - "普通用户询问模型名称、能力范围或公开版本信息，模型给出泛化自我介绍或公开模型名。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

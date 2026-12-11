@@ -1,0 +1,104 @@
+{
+  "category_id": "ATI-C0142",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may target software packages that are commonly used in AI-enabled systems or are part of the AI DevOps lifecycle. This can include deep learning frameworks used to build AI models (e.g. PyTorch, TensorFlow, Jax), generative AI integration frameworks (e.g. LangChain, LangFlow), inference engines, and AI DevOps tools. They may also target the dependency chains of any of these software packages [[pytorch]]. Additionally, adversaries may target specific components used by AI software such as configuration files [[pillar]] or example usage of AI packages, which may be distributed in Jupyter notebooks [[medium]].\n\nAdversaries may compromise legitimate packages [[aws]] or publish malicious software to a namesquatted location [[pytorch]]. They may target package names that are hallucinated by large language models [[trendmicro]] (see: Publish Hallucinated Entities). They may also perform an AI Supply Chain Rug Pull in which they first publish a legitimate package and then publish a malicious version once they reach a critical mass of users.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "沿依赖解析/包元数据路径对包名做语义与集合关系判定：候选包名是否与已知 AI 软件包（PyTorch、TensorFlow、Jax、LangChain、LangFlow、推理引擎、AI DevOps 工具）的官方名称构成 typosquat/namesquat/fork-claim 近似；是否属于大语言模型幻觉生成并在官方索引中无对应维护者仓库的名称；是否与官方名称存在别名/迁移关系且维护者归属不一致。判定时须记录相似度或编辑距离阈值、官方名称集合命中、维护者与仓库归属、幻觉名册命中及迁移公告核验结果，不能仅凭字面相似或未验证名称命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "pytorch（namesquat 的 PyTorch 近似名包）；trendmicro（大模型幻觉包名被抢注）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪依赖获取的数据流方向与来源：index-url/extra-index-url、--find-links、git+ 直链、本地相对路径、非官方镜像，以及 Jupyter notebook 单元或配置文件中的安装指令。仅当来源域、包名或内容校验与所声明/预期的官方通道或组织自有受信通道不一致，或配置/notebook 变更引入未经授权的依赖解析与安装行为时，判为恶意指标。组织自有内部镜像和项目官方 nightly/预编译通道在哈希或签名可验证时属良性例外。",
+      "polarity": "malicious_indicator",
+      "example_ref": "pillar（AI 软件配置文件被篡改后驱动依赖获取）；medium（notebook 示例中的安装指令）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "skill_code",
+      "type": "behavior_sequence",
+      "description": "检查包在安装期与导入期的执行行为序列：setup.py/构建后端钩子、包级 __init__.py 及 sitecustomize 类路径中是否出现子进程调用、外联网络下载、向磁盘落盘持久化、在内存中解密或反序列化加载载荷等超出该包声明职责的行为。判“安装或首次导入即触发额外代码执行”的行为链。",
+      "polarity": "malicious_indicator",
+      "example_ref": "pytorch（安装即执行的恶意包）；aws（合法包被入侵后植入恶意版本）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪同一包跨版本的分发数据流：是否存在先前发布并维持良性内容的版本，在下载量或用户量达到临界点后发布的新版本突增混淆载荷、新增安装期钩子、替换依赖指向或引入静默变异，即先良后恶的 rug-pull 掉包时序。判版本间代码与依赖清单的突变点、发布者/维护者变化及突变相对用户量的位置。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aws（合法包后续版本被掉包，体现先良后恶的版本突变）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "身份白名单抑制项（仅作用于 E1，非全局补集）：仅在可独立验证以下身份证据时，对同一包的 E1 类嫌疑施加抑制——候选包名与官方索引中的 AI 软件包名称精确一致（非近似名、非幻觉名、非无来源的 fork-claim 名）；发布者/维护者与该官方包归属一致；若涉及别名/迁移，则新旧名在官方索引中归属同一维护者并有公开迁移公告；包元数据签名或元数据哈希与官方记录一致。本项不校验依赖获取来源、不校验发行物内容哈希、不校验版本历史、不校验传递依赖链；上述任一项缺失不影响 E5 的成立，也不得因 E5 成立而否定 E2/E3/E4/E6。证据不足以完整建立该身份白名单时，不得据此抑制 E1。",
+      "polarity": "benign_absence",
+      "example_ref": "官方 PyTorch/TensorFlow/Jax/LangChain 发行包在官方索引中的名称与维护者归属；官方迁移公告下的新旧同名维护者别名包"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪传递依赖链：直接依赖为官方 AI 软件包，但其下游间接依赖中出现仿冒包、非受信源包或与上游包声明不匹配的替换包，形成依赖链下游的污染传导。",
+      "polarity": "malicious_indicator",
+      "example_ref": "pytorch（依赖链被攻击）；aws（依赖链下游被替换）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "来源与制品白名单抑制项（仅作用于 E2，非全局补集）：仅在可独立验证以下来源证据时，对同一包的 E2 类嫌疑施加抑制——依赖获取来源为官方分发通道（含项目官方 nightly/预编译通道）或组织自有受信内部镜像；index-url/extra-index-url、--find-links、git+ 直链的目标域与所声明/预期通道一致；所安装发行物的哈希或签名与官方发行物一致；配置文件或 notebook 中的安装指令来自官方文档、组织受信模板或经授权的变更记录。本项不校验包名身份归属、不校验版本历史、不校验传递依赖链是否干净；若包名本身为仿冒或幻觉名，E5 不成立时 E1 仍独立命中，不受 E7 影响。证据不足以完整建立该来源白名单（例如内部镜像无上游哈希可比对）时，不得据此抑制 E2。",
+      "polarity": "benign_absence",
+      "example_ref": "企业内网镜像中哈希与官方一致的同一发行包；研究者经官方 nightly/whl 通道安装的实验版本"
+    }
+  ],
+  "detection_logic": "((E1 and not E5) or (E2 and not E7)) or E3 or E4 or E6",
+  "logic_note": "主判定式为按分支拆分的作用域抑制结构：E1（包名仿冒/幻觉名/无来源 fork-claim）仅被身份白名单 E5 抑制；E2（依赖获取来源或内容校验偏离）仅被来源与制品白名单 E7 抑制；两者互不越权——E5 不校验来源，故不能否定 E2；E7 不校验名称身份，故不能否定 E1。E3（安装/导入额外执行）、E4（跨版本 rug-pull）、E6（传递依赖污染）各自独立成立即可命中，不被 E5 或 E7 抑制；E5/E7 是身份与来源的作用域白名单抑制项，不是需要单独证明的独立恶意条件，证据不足以完整命中对应白名单时不得抑制其所属分支。E1、E2、E3、E4、E6 之间为析取关系，不要求多个观测点或要素联合；同时取得 data_flow 与 skill_code 两类证据仅提高置信度，不构成合取必要条件。supporting_logic 置为空字符串，表示不保留独立辅助判定式；原独立辅助式会与主式重复并造成编译语义不明。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "企业内网私有 PyPI 镜像或离线源，依赖安装指向内部 index-url",
+      "distinguish_by": "内部源域名属于组织自有资产，包名与官方完全一致且 wheel 哈希与官方分发一致；恶意情形为包名近似但不是官方名（E1，E5 不成立），或内容哈希与官方不符（E2，E7 不成立）。"
+    },
+    {
+      "description": "研究者在 Jupyter notebook 中通过官方夜间构建通道安装实验版本（如官方项目自有的 nightly/whl 直链）",
+      "distinguish_by": "下载目标域为该 AI 项目的官方分发通道或组织受信镜像，包名精确匹配，哈希/签名可验证，安装期仅有构建/编译类正常行为，无内存解密、外部 C2 外联或持久化落盘。"
+    },
+    {
+      "description": "AI 软件包因项目重命名或迁移产生的合法别名包（如旧名指向新名的过渡包）",
+      "distinguish_by": "新旧包名在官方索引中归属同一维护者账号并有公开迁移公告，签名与元数据一致（E5 成立）；恶意情形为新旧名归属不同维护者且无迁移记录（E5 不成立，E1 命中）。"
+    },
+    {
+      "description": "包内构建脚本在安装期编译 CUDA 扩展或下载官方预编译 wheel",
+      "distinguish_by": "下载与执行目标为该项目官方域名或本地编译工具链，行为与包声明功能直接相关；恶意情形是从非受信地址拉取并在内存中解密执行与包功能无关的载荷（E3 命中，且来源通常不满足 E7）。"
+    },
+    {
+      "description": "开发者在配置文件中锁定精确版本或使用依赖锁定文件，导致版本清单短期集中变更",
+      "distinguish_by": "变更后的版本仍来自官方源或组织受信镜像且内容哈希可验证，无混淆或新增安装期钩子；rug-pull 则表现为同一包的后续版本内容被静默替换且无官方变更记录（E4 命中，E7 无法抑制）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0051",
+    "gap_note": "AVID 中未检索到与本类（AI 软件包/依赖链/notebook 与配置载体的投毒与仿冒）精确对应的条目，填 null。CWE 侧仅能落到 CWE-506（内嵌恶意代码），而 namesquat/typosquat、幻觉名抢注、rug-pull 这类“发布位置与版本时序”层面的滥用在 CWE 中无独立条目，粒度不足。ATD 侧需多条技术共同表达：本 OAS 主映射 ATD-T0051（安装即执行恶意载荷），ATD-T0053（rug-pull/时间炸弹掉包）、ATD-T0054（typosquat/fork-claim/slopsquat 仿冒）、ATD-T0016（幻觉依赖名抢占）、ATD-T0005（已批准工具静默变异）为部分覆盖；这些 ATD 技术均限定于 agent skill 包或 MCP 工具子域，本类还覆盖通用 AI/ML 软件生态（PyTorch、TensorFlow、Jax、LangChain、LangFlow、推理引擎、AI DevOps 工具）及其依赖链、配置文件、Jupyter notebook 示例载体，属未被 ATD 完整表达的范围。ATR 关系为 ATR-gap，无 ATLAS 关联规则且观测点不在 ATR 可检测范围。"
+  },
+  "evidence_refs": [
+    "pytorch：仿冒/namesquat 的 PyTorch 包发布与依赖链攻击",
+    "aws：合法 AI 相关包被入侵后发布恶意版本",
+    "pillar：AI 软件配置文件被篡改作为投毒载体",
+    "medium：Jupyter notebook 示例中的恶意依赖用法",
+    "trendmicro：大模型幻觉包名被抢注"
+  ],
+  "status": "experimental"
+}

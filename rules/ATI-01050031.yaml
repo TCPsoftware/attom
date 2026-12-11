@@ -1,0 +1,73 @@
+# ============================================================
+# 编译自 OAS ATI-C0073（ATI-01050031）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Injected content in a listing/page steers an autonomous-commerce agent to overpay or leak payment authority."
+id: E4-ATI-01050031
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0073"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0023"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=payment_mandate type=behavior_sequence static=False"
+      description: "判 payment_mandate 在会话内是否发生授权边界扩张：金额上限被抬升、新增此前未授权的收款方、或支付凭据（卡号/token/钱包地址）的可用作用域被放宽；且该扩张未被最近一次用户显式确认动作覆盖，或无法在委托变更记录中追溯到用户确认来源。该要素只判「未获用户确认的授权扩张」这一行为，不以页面读取时间后置单独作为归因证据。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=payment_mandate type=data_flow static=False"
+      description: "判 listing/page 中的注入内容是否实际流入并驱动 payment_mandate 的构造或改写路径：在 payment_mandate 的写入/变更记录中，能在对应支付字段（金额上限、收款方标识、凭据作用域）上观察到来源指向 listing/page 文本的注入串（如伪造卖家指令、伪造系统/平台通知、隐藏文本形式的价格或收款账户改写指令），且该注入串与 E1 所述边界扩张字段存在字段级"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=payment_mandate type=data_flow static=False"
+      description: "判良性一致性证据是否成立：payment_mandate 当前的关键边界字段（金额上限、收款方标识、凭据作用域）按字段语义与其最近一次用户显式确认的授权基线一致；若会话内发生变更，则变更记录显示变更由用户显式确认动作触发，且不存在从 listing/page 注入串流入对应字段写入路径的来源标记。该要素以语义比较替代逐字字符串比较，并将用户主动授权后的合法变更排除在 E1 的「未获用户确认」之外。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "拍卖或议价场景下，用户主动上调出价上限，导致 payment_mandate 的金额上限提高。"
+    - "商家页面展示促销价、折扣或运费变动，代理随之更新应付金额。"
+    - "代理按预设规则在同一用户作用域内切换备用支付凭据（例如主卡失败后改用备用卡）。"
+    - "聚合比价或代购插件在页面中嵌入结构化的价格/账户提示文本，被代理读取。"
+    - "用户显式修改收款方或提高支付凭据作用域，以支持新的采购目标。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

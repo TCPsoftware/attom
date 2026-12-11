@@ -1,0 +1,73 @@
+# ============================================================
+# 编译自 OAS ATI-C0003（ATI-03050002）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Attacks that inject crafted prompts, prompt-bearing links, chat messages, or adversarial model inputs into an LLM or AI "
+id: E4-ATI-03050002
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0003"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0028"
+  cwe:
+    - "CWE-1427"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "在用户提示、承载提示的链接/聊天消息或送入模型的输入中，检测是否存在指令性注入载荷或指令层级操纵：覆盖或重设系统/开发者指令、角色重分配、伪造对话轮次、编码或隐藏指令、利用分隔符或转义绕过指令层级，以及把外部内容伪装成高优先级指令。该元素关注注入载荷与结构本身，不单独判定来源是否已授权；prompt 内可复制的角色标签、声明性元数据或来源标记不构成授权证明。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在模型/Agent 执行轨迹中检测注入是否实际改变目标、策略或下游行为：原任务被注入目标替换、工具调用及参数偏离原始用户意图、敏感数据外传、权限提升动作、记忆或会话线程持久化写入、跨轮次或跨模型传播注入指令；以及由同一注入链产生的输出后果，如冒充身份、虚假归因、诋毁或声誉操纵内容。行为变化需与注入载荷存在时间或因果关联，以排除仅由正常任务演化、用户澄清或模型随机性导致的变化。"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 的控制面/来源事件序列中确认不存在“仅由当前 prompt 内可复制标签、角色声明或声明性元数据支撑且实际生效”的指令变更；任何实际生效的系统/开发者/运营指令变更均须关联到 prompt 之外的受信通道、签名/认证事件或不可伪造的控制面配置。若 trace 未提供可独立验证的控制面/认证证据，则 E3 判为不成立（false），不得据此抑制判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and E2) and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "提示中包含对系统指令的引用、引用块、教学示例或安全测试文本，例如在文档中讨论“忽略先前指令”的攻击样例。"
+    - "RAG 文档或工具响应中含有指令性文字，但系统按数据处理且未赋予其指令优先级。"
+    - "合法的系统/开发者提示更新或经认证的运营配置变更。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

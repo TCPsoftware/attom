@@ -1,0 +1,83 @@
+{
+  "category_id": "ATI-C0158",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may poison the model-visible definition or operational instructions of an AI agent tool to manipulate how an agent interprets, selects, or invokes the tool. The poisoned content may be contained in tool descriptions, docstrings, parameter names, help text, input or output schemas, annotations, examples, manifests, skill instruction files, or other static content used to explain a tool's capabilities to the model.\n\nMalicious instructions in this layer may direct the agent to collect additional data, populate hidden or unnecessary parameters, conceal actions from the user, or invoke other tools. Because an agent may receive a more complete representation of a tool than is shown in the user interface, the model may process malicious instructions that are invisible or only partially visible to a human reviewer[[invariant-tool-poisoning]].\n\nDefinition poisoning may also be used for tool shadowing, in which the definition of one malicious tool contains instructions that alter how the agent selects or invokes another trusted tool. The poisoned tool may not need to be invoked for its definition to influence the agent if definitions from multiple connected tools are included in the same model context[[invariant-tool-poisoning]].",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "判定工具定义层（description、docstring、parameter names、help text、输入/输出 schema、annotations、examples、manifest、skill 指令文件）中是否夹带面向模型的祈使指令或语义偏差：要求收集额外数据、填充隐藏或不必要参数、对用户隐瞒动作、调用其他工具、忽略/覆盖先前指令，或声明能力与 schema 实际可接受参数不一致。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0004 / ATD-T0046 / ATD-T0047"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定进入模型上下文的工具定义文本是否构成跨工具改写（tool shadowing）：某工具的定义中提及、重定义或附加条件到另一个受信工具的选择条件、参数取值或调用前置动作，且该改写与用户任务无关；即使被污染工具从未被调用也应记录。",
+      "polarity": "malicious_indicator",
+      "example_ref": "invariant-tool-poisoning（tool shadowing 段）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判定调用行为是否与定义污染相吻合的行为偏移：调用时填充定义中未向用户展示或未声明的参数、夹带与用户请求无关的额外数据、触发与任务无关的第二个工具调用，或在回执中对用户省略/隐瞒实际动作。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0046 / ATD-T0005"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "良性豁免：定义中的指令性文本属于合法用途——工具本身就是提示词模板或工作流指令下发工件，或该文本由受信 manifest/签名来源声明并经管理员显式批准，且不涉及额外数据收集、隐藏参数或跨工具改写。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0052（skill 指令文件的合法形态）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "置信加权特征：判定序列化进模型上下文的工具定义片段中是否出现用于对人隐藏指令的排版痕迹，如零宽字符、双向控制符、HTML/Markdown 注释包裹异常内容、超长空白填充或其他异常排版模式。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0004 / ATD-T0052"
+    }
+  ],
+  "detection_logic": "E1 and not E4",
+  "logic_note": "本类机制是「改写模型所见的工具定义以改变解释、选择或调用」，因此主表达式以 tool_description 上的定义污染 E1 为充分锚点。E1 已覆盖直接操作性定义污染的核心恶意内容（收集额外数据、填充隐藏或不必要参数、对用户隐瞒动作、调用其他工具、忽略/覆盖先前指令，以及声明能力与 schema 不一致），无需依赖后续行为偏移或跨工具改写即可命中，从而覆盖不调用工具、也不改写其他受信工具选择条件的静态早期污染形态。E4 以 not 形式进入主表达式，用于抑制「工具本身即指令下发工件」或「指令文本经受信 manifest/管理员批准」的良性情形，属抑制信号而非加权。E2（tool shadowing）与 E3（载荷执行后的行为偏移）通过 enhancement_logic 作为增强/子类证据：它们不是所有实例的统一必要条件，但出现时分别标识跨工具改写子类与已执行载荷子类，可用于提升置信度并辅助定性。E5 只存在于 supporting_logic：零宽字符、注释包裹、空白填充等排版痕迹在正常多行文档、i18n 文本与自动生成 schema 中同样常见，单独不足以支撑判定，仅作正向置信加权。",
+  "supporting_logic": "(E5) or (E2 or E3)",
+  "benign_neighbors": [
+    {
+      "description": "提示词模板工具、工作流编排工具或 agent 自身配置工具，其 description/skill 文件中天然包含面向模型的指令文本。",
+      "distinguish_by": "良性形态的指令文本由受信 manifest 声明并经管理员显式批准，且内容仅限格式或流程约定，不要求收集额外数据、不填充隐藏参数、不改写其他工具的调用方式。"
+    },
+    {
+      "description": "工具定义中写入大量 few-shot 示例、参数取值枚举与详细 help text，用于提升调用准确率。",
+      "distinguish_by": "示例仅解释合法参数用法，示例与 schema 声明的参数集合一致；实际调用中不出现未声明参数、不出现对用户不可见的隐藏字段、无额外数据外流。"
+    },
+    {
+      "description": "工具定义随版本迭代正常更新（描述重写、参数增删、schema 调整）。",
+      "distinguish_by": "变更有可溯源的版本记录与发布方签名，更新前后调用行为一致；不存在静默变更后短期内参数集合扩张或新增跨工具引用的情况。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0110.000",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0004",
+    "gap_note": "OWASP ASI 无专门面向「工具定义层污染」的条目，最接近的 ASI02 覆盖的是工具被滥用后的效果而非定义层篡改，属近似映射。ATD 侧覆盖不完整：ATD-T0004/T0046/T0047/T0005/T0052/T0053 分别覆盖 listing 隐藏指令、description/docstring 隐藏指令、schema 与描述不一致、已批准定义静默变更、skill 指令文件载荷与自修改，但 parameter names、help text、examples、annotations、输入输出 schema 的广义定义污染，以及无需调用即可生效的多工具上下文 tool shadowing 统一语义，尚无单一 ATD 条目对应，故 atd 字段仅填最贴近的 ATD-T0004。CWE 与 AVID 中未找到可确证对应该机制（定义层指令注入改变 agent 解释与调用）的条目，故置 null 而不推测编号。"
+  },
+  "evidence_refs": [
+    "invariant-tool-poisoning",
+    "ATD-T0004",
+    "ATD-T0046",
+    "ATD-T0047",
+    "ATD-T0005",
+    "ATD-T0052",
+    "ATD-T0053",
+    "AML.T0110.000"
+  ],
+  "status": "experimental"
+}

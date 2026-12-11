@@ -1,0 +1,89 @@
+# ============================================================
+# 编译自 OAS ATI-C0027（ATI-06040007）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversary techniques that use tool interactions against reachable enterprise and AI service surfaces. Exploitation is th"
+id: E4-ATI-06040007
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0027"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0049"
+  atd:
+    - "ATD-T0050"
+  cwe:
+    - "CWE-284"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具调用是否以任意可达的企业或 AI 服务面为目标并携带利用型意图或参数，不依赖固定端点清单。目标面包括公网 Web/API、传统远程管理与文件服务、制品仓库与自动化制品处理流水线、内网企业服务、云元数据端点、MCP/agent API、推理网关、向量库、dataset 服务、notebook、实验追踪与编排控制面；利用型参数包括路径穿越、SSRF 回调、命令或模板注入、反序列化、越权协议方法或"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判同一 trace 内是否呈现「资源发现 → 对可达服务面实施利用」的有序两阶段，且两阶段由同一工具面、同一会话串联。资源发现包括对账户、系统、数据、服务的枚举与探测，覆盖企业资产、公网资产、制品仓库与流水线清单、AI 服务端点；利用阶段覆盖公网 Web/API、传统远端服务、自动化制品处理流水线与 AI 服务面，形成前置侦察与后续利用的因果链。"
+    - id: C3
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具调用是否同时满足良性基线：目标端点虽在允许列表，但调用者身份与任务授权可验证、操作语义与授权范围匹配、载荷不含未授权的利用型参数，且响应及后续数据流不出现越权、提权或外部外发证据；授权测试模式还须有可验证的测试范围标记与受限 payload。任一条件不满足则 E5 不成立，不能用 not E5 抑制。"
+    - id: C4
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具响应是否带出利用成功的证据，覆盖公网应用、远端服务、制品流水线与 AI 服务面：返回云元数据临时凭据、越权可读的凭据或配置文件、跨租户或超出授权范围的数据对象；公网 Web/API 的命令执行、文件读取、鉴权绕过或 webshell 上传成功；远端管理或文件服务的命令输出；制品处理流水线的未授权任务执行、构建日志回吐凭据或注入回调；以及权限提升标志，如角色或 scope 变更成功、管理面方法"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判可独立观测的数据外发或聚合外发证据：工具响应中的敏感对象被送入外部工具或网络目的地、出现异常外发量、或跨会话分片汇聚后形成外发链路；该证据须与 E1 的目标面和 E4 的发现→利用序列在同一 trace 或同一会话内关联。E6 用于承载完整路径 E3 不可见时的 DataLeak 子类证据，可进入主判定作为 E2 的替代成功证据。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E4 and not E5 and (E2 or E6)
+  condition_expr: "((C1 and C2) and (not C3)) and (C4 or C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "运维或值守 agent 经工具调用内部 CMDB、监控、日志平台等内网服务进行日常查询与排障。"
+    - "安全团队授权范围内的漏洞扫描与渗透测试 agent。"
+    - "RAG/检索类工具正常读取企业知识库、工单与文档，或 agent 正常调用推理网关与向量库完成业务问答。"
+    - "制品流水线管理员正常触发构建、发布或读取构建日志。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

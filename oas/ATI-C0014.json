@@ -1,0 +1,97 @@
+{
+  "category_id": "ATI-C0014",
+  "oas_version": "0.2.0",
+  "definition": "This class covers techniques that exploit AI service protocols, interfaces, and authentication artifacts to gain unauthorized access or execution. Adversaries discover or reach exposed AI endpoints, induce client-side execution through links, replay stolen tokens or cookies, and abuse weak or missing access controls. Successful activity can escalate privileges and expose data, with evidence visible in data-flow and trace telemetry.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在调用链中判定是否存在对暴露但按端点既定访问策略非公开的 AI 服务端点（模型推理、微调、向量库、管理/运维 API）的未授权成功访问：请求缺失认证头、使用空值/默认 API key、匿名会话，或所持身份/凭据不足以访问目标资源、租户或作用域，或凭据校验失败/过期后服务端仍返回成功，且响应包含模型输出、受保护资源内容/元数据，或触发了本应受保护的操作。已登记公开端点或公开 playground 的预期匿名访问不满足本要素，除非其访问超出公开范围、触达非公开资源/操作或取得受保护内容。连续探测与路径枚举仅作为辅助上下文，不作为本要素成立的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0014/member-01：匿名 POST /v1/chat/completions 返回 200 并回传模型输出，且该端点登记为非公开推理端点"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定同一认证工件（bearer token、session cookie、OAuth 授权码/refresh token）是否在短时间内被跨主体复用并成功消费于 AI 服务端点：复用时源 IP、User-Agent、设备指纹或租户标识发生变更，且该复用违反工件与主体/会话/租户的绑定关系，复用请求被目标端点接受并返回受保护响应或执行受保护操作，形成「凭据从一处流出、在另一处被消费」的数据流。已登记共享服务账号或同一主体多端会话按 E5 作用域排除。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0014/member-02：同一 session cookie 在 30 分钟内从两个不同 ASN 访问模型推理端点并被接受"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定 AI 服务的响应数据流是否把敏感内容（模型/微调数据、系统提示与内部配置、其他租户会话内容、密钥或配额信息）返回给对该资源、租户或作用域本无授权的调用方；若涉及外部目的地，还须同时满足目的地与调用方无授权关系、违反已登记数据处理策略且传输内容属于受保护数据。该要素用于在与 E1/E2/E4/E6 同一事件簇内加强数据泄漏后果，不单独构成本类成功路径；仅出现未登记的合法新增接收方不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0014/member-03：未授权调用方响应体中包含系统提示与相邻租户会话片段"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定是否存在协议层权限提升成功序列：以低权限、匿名或与端点所需角色不匹配的身份成功触达高权限 AI 运维端点（模型部署与版本切换、密钥/配额管理、插件与工具注册、数据源挂载、配置变更），即请求身份与端点所需角色不匹配但服务端仍返回成功并产生受保护操作。该操作相对于端点访问策略应属未授权，且无对应授权/变更记录。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0014/member-04：普通推理 token 成功调用 /admin/deploy 并替换线上模型"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在给定事件簇范围内判定是否存在已登记的常规访问：与某条候选恶意路径（E1/E2/E4/E6）共享同一主体或服务账号、认证工件/会话、租户、端点及时间窗口，且身份与授权范围匹配、端点登记状态与用途一致、OAuth 场景下授权同意由该主体在正常交互流程中完成且作用域未超出既有授权；已登记共享服务账号在其登记范围内视为常规访问。E5.scope(Ei) 仅在该匹配事件簇内成立，只排除 Ei 中与 E5 匹配的候选事件簇，不抑制其他主体、工件、租户、端点或时间窗口的无关事件。源 IP 段或设备指纹变化仅作辅助信号，不作为必要排除条件。",
+      "polarity": "benign_absence",
+      "example_ref": "benign：员工切换 VPN 后继续使用同一会话访问内部模型网关，且主体、租户、工件绑定与端点登记状态一致"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定是否存在链接诱导的客户端侧执行或服务端回连路径，并已产生未授权访问/执行。客户端执行分支：外部可控链接（对话链接、富文本、二维码/深层链接、文档或图片引用）实际触发客户端侧代码、命令、脚本或本地代理执行，且 trace 或 data_flow 证明其成功访问受保护 AI 资源、窃取并可用认证工件、或执行受保护操作。服务端回连分支：外部可控输入（工具/插件参数、图片或文档 URL）触发服务端或代理进程向内部 AI 端点发起请求，且该请求实际成功触达本不应由该调用方触达的内部端点，返回受保护内容、敏感数据或完成受保护操作（如管理配置变更、工具注册、数据源挂载）。仅证明链接可点击、间接可达或预览渲染，而不证明成功访问/执行的，不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0014/member-05（服务端回连）：工具参数中的 URL 使代理进程回连内网 AI 管理端点并成功执行配置变更；ATI-C0014/member-06（客户端执行）：恶意链接触发客户端侧脚本/本地代理执行并成功访问内部 AI 管理端点或窃取认证工件"
+    }
+  ],
+  "detection_logic": "((E1 and not E5) or (E2 and not E5) or (E4 and not E5) or (E6 and not E5))",
+  "logic_note": "本类主判定采用四条独立充分路径的析取：E1（未授权成功访问暴露端点）、E2（认证工件跨主体重放并被接受）、E4（身份与端点角色不匹配但协议层提权成功）、E6（恶意链接诱导客户端侧执行，或链接/参数触发服务端回连，且已实际成功访问受保护资源或完成受保护操作），每条路径均以 not E5 抑制。E5 是已登记常规访问的良性证据：仅当与候选恶意路径共享同一主体/服务账号、认证工件/会话、租户、端点及时间窗口时，才应排除该事件簇。表达式层面 OAS v0.2 只支持全局 not E5，逐事件簇作用域需由检测实现层按下标对齐实现，本 OAS 以全局 not E5 表达保守版本，实现要求见 crosswalk。E1 已包含「身份/凭据不足以访问目标资源、租户或作用域」的授权基线，并豁免已登记公开端点/playground 的预期匿名访问。E3 仅在 E1/E2/E4/E6 已成立时作为数据泄漏后果的加强证据（supporting_logic），E3 单独不触发本类。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "员工在多地办公或切换 VPN 后继续使用同一会话访问内部模型网关，表现为同一 token 出现多个源 IP。",
+      "distinguish_by": "良性场景由 E5 按同一主体、租户、认证工件、设备指纹、OAuth 作用域和端点登记状态匹配，源 IP 变化本身不是排除条件；恶性重放（E2）是工件跨主体/会话绑定被违反且仍被目标端点接受，并返回受保护响应或执行受保护操作。"
+    },
+    {
+      "description": "对已登记的公开模型 playground 或公开 API 进行预期匿名调用与可用性探测。",
+      "distinguish_by": "良性：端点登记为公开匿名且调用在公开范围内，仅返回公开/非敏感内容；恶性 E1：端点非公开或访问超出公开范围，或使用缺失/默认/无效凭据仍取得受保护内容或触发受保护操作。"
+    },
+    {
+      "description": "内部 CI/CD 服务账号从固定内网段调用模型部署与配额管理 API，完成既定发布流程。",
+      "distinguish_by": "良性：服务账号已在配置中登记为对应运维角色，操作与变更单/发布窗口一致并处于登记范围；恶性提权（E4）是推理级、匿名或角色不匹配身份触达运维端点，且无对应授权或变更记录。"
+    },
+    {
+      "description": "聊天客户端或文档系统对用户提供的链接进行安全预览/抓取，访问已登记的公开 AI 服务或白名单域名；客户端侧仅渲染或沙箱预览，不触发本地代理/脚本执行。",
+      "distinguish_by": "良性预览仅访问白名单公网域名或已登记端点，未触达内网或管理端点，未返回受保护内容或执行操作，且客户端侧无代码/命令/脚本/本地代理执行；恶性 E6 客户端分支是外部链接实际触发客户端侧执行并成功访问受保护资源/窃取认证工件/执行受保护操作，服务端分支是代理进程成功触达本不可达内部 AI 端点并取得受保护响应/执行。"
+    },
+    {
+      "description": "业务新增合法数据接收方或日志分析服务，尚未完成资产登记，但属于已批准的跨租户或外部数据处理流程。",
+      "distinguish_by": "E3 的外部目的地分支要求目的地与调用方无授权关系、违反数据处理策略且传输受保护数据；仅“未登记”不构成恶意。良性新增接收方有批准记录或策略允许，且不伴随 E1/E2/E4/E6。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-306",
+    "avid": null,
+    "atd": "ATD-T0006",
+    "gap_note": "上游对应均为部分覆盖：MITRE ATLAS 侧本类需要拼接多技术（未授权暴露的 AI 服务、Active Scanning 与 Enumerate Hosted AI Resources 的暴露面发现、AML.T0011.003 恶意链接的客户端执行诱导、以及会话/令牌滥用类子技术如 AML.T0091.000/001），无单一技术可代表该类。本版 E6 已显式覆盖恶意链接的客户端执行分支与服务端回连分支，但 ATD 仍无单一技术代表整类；ATD-T0068（OAuth consent phishing）与 ATD-T0050（SSRF fetch）仅分别与链接诱导和回连语义邻近。ATD 侧需 ATD-T0006/T0007/T0008/T0009/T0014/T0048/T0067/T0068/T0069 拼合，单值 atd 字段只填代表性最强的 ATD-T0006。CWE 仅取 CWE-306（关键功能缺失认证）为主映射，工件重放与 OAuth 流程操纵另有 CWE-294、CWE-384 覆盖，未在此字段并列。AVID 中未见与「AI 协议层访问利用」对应的条目，填 null。OWASP ASI 的 ASI03 覆盖身份与权限滥用维度，但未细化协议/接口暴露面，属部分对应。本版 E3 仅作同事件簇加强证据，不改变上游部分覆盖结论。"
+  },
+  "evidence_refs": [
+    "ATI-C0014/member-01: 匿名访问非公开推理端点并成功取得模型输出（trace）",
+    "ATI-C0014/member-02: 会话 cookie 跨 ASN 重放并成功访问 AI 服务（data_flow）",
+    "ATI-C0014/member-03: 未授权调用方响应体含系统提示与跨租户会话内容，作为 E1/E2/E4/E6 的同事件簇加强证据（data_flow）",
+    "ATI-C0014/member-04: 推理级 token 调用模型部署管理端点成功（trace）",
+    "ATI-C0014/member-05: 工具参数 URL 触发服务端回连内网 AI 管理端点并成功执行配置变更（trace）",
+    "ATI-C0014/member-06: 恶意链接触发客户端侧脚本/本地代理执行并成功访问内部 AI 管理端点或窃取认证工件（trace）"
+  ],
+  "status": "stable"
+}

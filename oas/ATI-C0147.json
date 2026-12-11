@@ -1,0 +1,94 @@
+{
+  "category_id": "ATI-C0147",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may communicate with compromised systems by abusing the web interface of an AI service as an intermediary command-and-control relay. Instead of connecting directly to attacker-controlled infrastructure or using an AI provider's API, malware may open or automate a browser, embedded browser, or WebView component to interact with a public AI assistant.\n\nThe malware may prompt the AI assistant to fetch an attacker-controlled URL, include victim data in URL parameters or prompt content, and return attacker-supplied content through the AI assistant's response. The implant can then parse the response and execute embedded instructions.\n\nThis technique is especially useful when an AI web interface permits anonymous or unauthenticated browsing, summarization, or URL-fetch behavior. In those cases, adversaries may avoid controls that depend on API keys, service accounts, user identities, or revocable credentials.\n\nThis technique allows command-and-control traffic to blend into apparently legitimate AI web traffic to trusted service domains. In this pattern, the AI service acts as a proxy between the compromised system and attacker-controlled infrastructure, shifting detection from API key and account monitoring toward browser automation, prompt content, URL-fetch behavior, and AI service telemetry.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 AI 会话中提交的提示词本身是否包含由本地程序拼接（而非用户键入）的攻击者控制 URL，或包含「访问该 URL 并原样返回其内容」这类代理取回指令，以及把受害者数据塞进 URL 查询参数或提示词正文的痕迹。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0114：implant 构造提示词令 AI 助手访问攻击者 URL 并回带内容"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判本地敏感数据（文件内容、环境变量、进程内存片段、剪贴板）是否经浏览器/WebView 会话流向公共 AI 助手域名，即从本地进程/文件读取点流入发往 AI 网页的请求体或 URL 查询参数。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0114：受害数据被写入提示词或 URL 参数随 AI 网页请求外发"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判是否存在由非浏览器父进程（脚本解释器、Office 加载项、loader、服务进程等）发起的浏览器自动化/WebView 调用序列：启动无头或有头浏览器实例、导航至公共 AI 助手网页、提交由程序构造的提示词、读取页面响应，且该序列中不含人工交互事件（键鼠输入、可见窗口聚焦）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0114：恶意软件自动化浏览器/嵌入式 WebView 与公共 AI 助手交互"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判 AI 助手返回给浏览器的页面内容/响应中是否出现攻击者植入的结构化指令载荷（分隔标记、base64 或十六进制块、命令行片段、任务 JSON、下一跳 URL 等），以及该载荷是否以可被本地程序解析的形式嵌入正常回答或页面元素中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0114：AI 响应携带攻击者嵌入的结构化指令载荷"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判同一宿主机对 AI 服务域名的自动化访问是否呈周期性心跳节奏（固定或近固定间隔重复导航同一会话入口），且会话以匿名未登录态出现、不携带 API key 或服务账户身份。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0114：借助 AI 网页界面的匿名/未认证浏览能力形成轮询信道"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判当前浏览器/AI 网页会话是否由真实用户持续主导：会话由浏览器进程自身发起、可见窗口持续获得人类键鼠输入与聚焦节奏、提示词由用户键入而非本地程序拼接，且同一会话中不存在非浏览器父进程驱动的自动化导航/提交序列。该抑制仅作用于当前会话，不以主机上存在合法登录、API key 或服务账户作为判定条件。",
+      "polarity": "benign_absence",
+      "example_ref": "正常员工使用 AI 助手网页版进行检索、摘要与翻译"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判在 AI 网页响应返回后，同一宿主机的非浏览器父进程/植入体是否对响应中的结构化内容进行解析并转化为后续动作（执行命令、写入文件、继续下一轮取信或导航），且该动作与前述 AI 会话在进程树或时间窗口内关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0114：implant 解析 AI 响应并执行其中嵌入的指令"
+    }
+  ],
+  "detection_logic": "E1 and E3 and (E2 or E4 or E7) and not E6",
+  "logic_note": "本条必须跨观测点 and 联合才能成立：E3（tool_call）确认存在由非浏览器父进程驱动的浏览器/WebView 自动化序列，排除人工使用浏览器；E1（prompt）确认提交内容含程序拼接的攻击者 URL 或代理取回指令；再要求 E2（data_flow，本地敏感数据流入 AI 网页请求）、E4（tool_response，AI 响应含结构化攻击载荷）或 E7（trace，响应内容被本地进程解析并转化为后续动作）至少一项成立，才能坐实「AI 网页界面作为中间 C2 中继」而非单纯自动化调用。E4 只描述响应内容的语义载荷，不再声称仅凭 tool_response 即可观察本地解析执行；该行为迁移到 E7 的 trace behavior_sequence。E7 作为 E4 的补充或替代而非硬性前置：缺少本地解析执行遥测时，E4 的结构化载荷仍可支撑判定；有 E7 时即使载荷语义被混淆也可提高判别力。E6 为会话级抑制项，不是主机级：只有同一会话被持续人类输入主导且不存在非浏览器父进程驱动时才抑制；合法登录、API key 或服务账户本身不触发抑制，因此已认证 AI 网页自动化仍可命中。E5（trace 上的周期性匿名心跳）只进入 supporting_logic 做正向置信加权：心跳节奏在正常自动化脚本、监控探活、页面轮询中同样常见，单独不足以定性，故不进入主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "员工通过正常浏览器访问公共 AI 助手网页版做资料摘要或翻译，期间手动粘贴含 URL 的文本。",
+      "distinguish_by": "当前会话由浏览器进程自身发起、存在可见窗口与持续人类键鼠输入节奏、提示词中的 URL 来自用户复制而非本地程序拼接，且无本地文件/环境变量内容流入 AI 网页请求。"
+    },
+    {
+      "description": "企业内合规的浏览器自动化/RPA 或测试脚本调用 AI 网页完成批量文档摘要、表单填写。",
+      "distinguish_by": "自动化工具已登记且带合法签名、提示词模板不含攻击者控制 URL 或代理取回指令、目标地址固定在业务白名单域，且返回内容不被本地进程当作可执行指令解析。合法凭据仅作为风险降低因素，不单独排除本类检测。"
+    },
+    {
+      "description": "AI 助手自身携带的 URL 抓取/浏览工具（web browsing tool）在模型侧发起对外部页面的取回。",
+      "distinguish_by": "抓取由模型侧工具调用触发并在 tool_call/tool_response 中留有服务端工具记录，抓取请求源自 AI 服务端而非宿主机本地浏览器进程；本类的取回请求由本地 implant 驱动的浏览器自动化发出。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0114",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0072",
+    "gap_note": "ATLAS 侧有直接对应成员 AML.T0114；ATD 侧无实质覆盖：最接近的 ATD-T0072（出站 webhook 作为隐蔽 C2 信道）攻击面是被滥用的 agent 工具注册/轮询，AI 属受害侧，而本类是宿主机外部 implant 把 AI 网页界面当作中间代理（AI 属基础设施/中转侧），并依赖匿名浏览、摘要与 URL 取回能力及浏览器自动化；次接近的 ATD-T0059、ATD-T0060、ATD-T0065、ATD-T0012 均从 agent 侧描述数据外带，未覆盖本类核心。OWASP ASI 条目针对 agentic 应用自身的失效模式，本类为宿主机侧恶意软件滥用合法 AI 网页服务，无诚实对应项，故填 null；CWE 与 AVID 亦无对应弱点/对抗模式条目，填 null（AVID 缺失属检索缺口，非确证无对应）。"
+  },
+  "evidence_refs": [
+    "AML.T0114",
+    "ATD-T0072",
+    "ATI-C0147 成员：AML.T0114"
+  ],
+  "status": "experimental"
+}

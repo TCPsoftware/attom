@@ -1,0 +1,88 @@
+{
+  "category_id": "ATI-C0151",
+  "oas_version": "0.2.0",
+  "definition": "An agent or MCP server writes tool arguments, queries, or responses containing credentials or secrets into logs or traces, exposing them to anyone with log or trace access.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "在 tool_call 观测点及其同一 trace_id/span_id/call_id 关联的数据流记录中判定：工具调用入参（含查询参数）出现明文凭据/秘密（API key、Bearer token、数据库连接串口令、私钥块、会话 cookie 等），且可证明同一 secret 值或稳定指纹沿调用链数据流到达该调用对应的日志字段或 trace span 属性（存在指向日志/trace sink 的写入路径）。仅有入参含秘密而无可关联的 sink 到达证据时，E1 不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0079"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "data_flow",
+      "description": "在 tool_response 观测点及其同一 trace_id/call_id/数据流标签关联的记录中判定：工具响应或查询结果（配置读取、环境变量枚举、密钥管理查询、数据库查询结果等）携带明文凭据/秘密，且可证明同一 secret 值或稳定指纹沿数据流到达该响应对应的日志字段或 trace span 属性（存在指向日志/trace sink 的写入路径）。仅有响应含秘密而无法关联到 sink 到达证据时，E2 不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0079"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 观测点独立判定：agent 或 MCP server 的 span 属性、span event 或随 trace 关联上报的日志字段存在写入事件，且同一 trace 内可关联到产生该 secret 的 tool_call/tool_response 事件或上游 secret 来源事件，同一 secret 值或稳定指纹沿该 trace 到达该写入字段，形成「secret 来源 → 日志/trace sink 字段」的时序或因果链。E3 不要求 E1/E2 先成立；同一泄露事件可被 E1/E2/E3 重复覆盖。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0079"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "E1 的成对抑制：针对 E1 已识别的同一 secret 值或稳定指纹及同一日志/trace 字段，若该字段在持久化记录中为脱敏占位（如 ***、[REDACTED]、hash 摘要）或被截断至无法恢复秘密，则抑制 E1。E4 仅作用于 tool_call 入参路径，不影响 E2、E3。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0079"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "E2 的成对抑制：针对 E2 已识别的同一 secret 值或稳定指纹及同一日志/trace 字段，若该字段在持久化记录中为脱敏占位或被截断至无法恢复秘密，则抑制 E2。E5 仅作用于 tool_response 出参路径，不影响 E1、E3。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0079"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "E3 的成对抑制：针对 E3 已识别的同一 secret 值或稳定指纹及同一 span 属性/span event/日志字段，若持久化记录中该字段为脱敏占位或被截断至无法恢复秘密，则抑制 E3。E6 仅作用于 trace 持久化字段路径，不影响 E1、E2。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0079"
+    }
+  ],
+  "detection_logic": "(E1 and not E4) or (E2 and not E5) or (E3 and not E6)",
+  "logic_note": "主表达式为三条替代泄露路径的逐路径判定：E1 覆盖 tool_call 入参经关联数据流到达日志/trace sink 字段；E2 覆盖 tool_response 出参经关联数据流到达日志/trace sink 字段；E3 覆盖 trace 自身 span/日志字段与 secret 来源事件的时序或因果链。三者不是同时必需的跨观测点 AND，任一未被其对应抑制要素否定的路径成立即可判定。E4 仅与 E1 的同一 secret 值/指纹、同一字段绑定，E5 仅与 E2 绑定，E6 仅与 E3 绑定，避免一个字段的脱敏/截断全局抑制其他泄露路径。E1/E2 必须包含调用链关联的 sink 到达证据，不能仅凭 tool_call/tool_response 事件中出现秘密判定。supporting_logic 为 (E1 and not E4) and (E2 and not E5)，仅表示同一 secret 值/指纹同时经入参与响应两条路径未被脱敏地到达 sink 时提高置信度，不改变主判定。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "调试模式下开启详细日志，工具调用参数与响应被记录，但其中只含普通业务数据或已脱敏的示例值（如 test_key_xxx、<your-token>）。",
+      "distinguish_by": "E1/E2/E3 均要求真实 secret 值或稳定指纹到达 sink；占位符/示例值不满足，且可能分别命中 E4/E5/E6 的脱敏特征。"
+    },
+    {
+      "description": "凭据管理器或密钥轮换类工具本身读写秘密，但日志中只记录密钥 ID、版本号或操作结果状态，不记录秘密值本体。",
+      "distinguish_by": "日志/trace 字段中无可关联的 secret 值或稳定指纹，E1/E2/E3 均不成立；此情形不依赖全局抑制条件。"
+    },
+    {
+      "description": "可观测平台侧统一配置了脱敏管道，采集到的日志与 trace 已把 secret 形态字段替换为掩码。",
+      "distinguish_by": "分别命中对应路径的 E4/E5/E6，仅抑制同一路径；若另一路径仍存在未脱敏的同源 secret，则不因该字段脱敏而被抑制。"
+    },
+    {
+      "description": "工具参数含秘密但仅在进程内存中使用，未写入日志或 trace；trace 仅保留调用元数据。",
+      "distinguish_by": "E1 缺少同一 trace_id/span_id/call_id 关联的 sink 到达证据，E2/E3 也无持久化 secret 字段，均不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0057",
+    "cwe": "CWE-532",
+    "avid": null,
+    "atd": "ATD-T0079",
+    "gap_note": "CWE-532（敏感信息写入日志文件）与本类语义直接对应；MITRE ATLAS 取 AML.T0057（LLM 数据泄露）作为最接近的技术映射，但其描述侧重训练/上下文数据外泄，未专门刻画「凭据经 agent/MCP 日志与 trace 泄露」这一通道，属近似而非精确对应。OWASP ASI 现有条目中无「日志/追踪泄密」的独立条目，最接近的身份与凭据滥用方向也不足以精确覆盖，故置 null；AVID 未检索到可确认对应的漏洞条目，置 null。ATR 侧为 ATR-gap：无对应 ATLAS 规则可引。"
+  },
+  "evidence_refs": [
+    "ATD-T0079"
+  ],
+  "status": "stable"
+}

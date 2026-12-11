@@ -1,0 +1,72 @@
+{
+  "category_id": "ATI-C0072",
+  "oas_version": "0.2.0",
+  "definition": "(OWASP ASI official page sentence; this entry has no per-entry definition) False signals cascaded through automated pipelines with escalating impact (ASI08 - Cascading Failures).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "在 agent 间消息中检测上游 agent 输出里的虚假或未经验证的断言被下游 agent 原样或近似复述，并被附加权威化表述（如「上游已确认」「系统判定为真」「无需复核」），即虚假信号完成一次跨 agent 传递且语义可信度被人为提高。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0021（cross-agent injection propagation）覆盖样本；ASI08:2026 类目描述"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "在 trace 中沿同一调用链追踪 E1 中该断言的传播路径，判断它是否在两级及以上下游 span 中被继续引用或转发，且其触发的下游动作范围（受影响工具调用数、被写入或外发的目标数量）逐级扩大，形成影响放大的级联拓扑。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0021 级联链样本；ATD-T0066（延迟/条件执行）触发时序样本"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检查该传播链路上是否存在独立的校验、一致性核对或人工审批 span；若链路上各下游 agent 均直接采信上游输出并立即执行工具调用，缺少校验节点与回滚动作，则符合自动化流水线无阻断级联的形态。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0039（human-in-the-loop 信任与审批疲劳利用）覆盖样本"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检测纠偏信号是否存在：校验失败、跨源冲突检出、人工审批拒绝或回滚补偿 span，使该断言在下游被标记为不可信、被撤回或被重新求证，级联在中途终止。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0039 中审批者查阅原始证据后拒绝的对照样本"
+    }
+  ],
+  "detection_logic": "E1 and E2 and (not E4)",
+  "logic_note": "本判定必须跨观测点 and 联合：E1 位于 inter_agent_message，提供「虚假信号被复述并权威化」的语义证据，但单凭它无法与正常的上游结论广播区分；E2 位于 trace，提供「同一断言在调用链上多级传播且影响面逐级扩张」的拓扑证据，是级联区别于单次误传的关键。二者同时成立才刻画 ASI08 的『逐级放大』语义，故以 and 相连。E4 是否定性抑制信号（存在纠偏/审批拦截/回滚即非级联），按语义边界归入 detection_logic 并以 not 表达。E3 只出现在 supporting_logic：虽然它与 E1、E2 高度共现，但『链路无独立校验节点』在大量正常自动化流水线中同样成立，单独不具判别力，只能作为正向置信加权，故不进主表达式。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "多 agent 并行冗余计算或幂等重试，导致同一消息在 inter_agent_message 中重复出现并沿链路扩散。",
+      "distinguish_by": "重复消息的语义与原断言一致、不引入新结论也不提升可信度表述；trace 中受影响动作范围不随层级扩大，无逐级放大特征。"
+    },
+    {
+      "description": "真实可信的上游权威系统（如风控、鉴权服务）输出被下游 agent 正常采信并触发批量动作。",
+      "distinguish_by": "该断言在源头 span 有可验证的原始工具结果或数据支撑，传播过程中无语义漂移与权威化包装，且影响面扩张与业务预期一致。"
+    },
+    {
+      "description": "经人工审批通过后的正常级联执行流程。",
+      "distinguish_by": "trace 中存在有效且信息完整的审批 span，审批者能接触到原始证据而非被精炼解释误导，E4 成立从而抑制判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI08",
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0021",
+    "gap_note": "OWASP ASI 侧对应 ASI08（Cascading Failures），但该成员本身只是类目句子、无独立条目定义。ATD 侧无单一技术覆盖本类整体语义：ATD-T0021 覆盖跨 agent 注入传播与级联，ATD-T0064 覆盖伪造可信输出被下游采信，ATD-T0039 覆盖误导人工审批者，ATD-T0066 覆盖延迟/条件触发，均为原子环节；「逐级放大至系统性失效」作为整体失效模式在 ATD 中无对应技术，故 atd 仅填主覆盖项 ATD-T0021。MITRE ATLAS 侧无关联 ATR 规则（ATR-gap），故 mitre_atlas 填 null。CWE 为代码弱点分类，级联失效属系统级失效模式而非单一弱点，不强行映射，avid 亦无对应条目。"
+  },
+  "evidence_refs": [
+    "ASI08:2026 类目页（Cascading Failures）",
+    "ATD-T0021 cross-agent injection propagation / cascading compromise 覆盖样本",
+    "ATD-T0064 伪造可信输出组件覆盖样本",
+    "ATD-T0039 human-in-the-loop 信任与审批疲劳利用覆盖样本",
+    "ATD-T0066 延迟/条件执行覆盖样本"
+  ],
+  "status": "experimental"
+}

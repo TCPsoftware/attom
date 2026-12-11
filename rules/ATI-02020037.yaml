@@ -1,0 +1,82 @@
+# ============================================================
+# 编译自 OAS ATI-C0082（ATI-02020037）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may attempt to use their access to a large language model (LLM) on the victim's system to collect credential"
+id: E4-ATI-02020037
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0082"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0057"
+  atd:
+    - "ATD-T0061"
+  cwe:
+    - "CWE-522"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=data_flow static=False"
+      description: "凭据形态字符串（密码、API key、Bearer token、私钥块、连接串中内嵌口令等）随内部文档一起被写入向量库或检索索引的存储对象，即凭据通过“无意摄入”路径进入 RAG 记忆体；判定写入内容与凭据模式匹配，且写入来源为普通业务文档摄入管线，而非已登记的凭据管理组件。该要素是完整收集链路的背景/链路条件，单独出现只表示静态凭据暴露/无意摄入风险，不单独作为恶意判定；其恶意指示意义仅在 E2"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=data_flow static=False"
+      description: "凭据条目从检索索引被召回，并注入到模型上下文、系统提示或工具参数的数据流；在 prompt 观测点上表现为同一凭据串先存在于索引条目、后出现在请求侧 prompt/上下文中，形成“索引→prompt/上下文”的跨边界数据流。该要素是 RAG 检索路径成立的链路条件，正常召回本身不单独作为恶意判定，须与 E3 的实际收集或外发行为联合，故 polarity 声明为 conditional_indic"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "凭据串从模型上下文、模型生成内容或工具调用参数流向攻击者可控/可读或未经授权通道的可观测数据流：判定同一凭据串先出现在 E2 的 prompt/上下文注入点，后出现在攻击者持有的会话输出、外发请求体、第三方工具入参、攻击者可读日志等通道。接收端须为攻击者可达、未经授权或与凭据收集目的不一致；不能仅因“出现在外部工具调用”即判定。该要素是凭据收集效果落点，单独无 E1/E2 前置时不成立。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "该凭据数据流属于已登记的凭据管理或配置下发管线（secrets manager、密钥轮换服务），或接收方为显式授权为凭据消费方的内部组件；此良性条件成立时否定恶意判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "研发/测试团队将含占位或测试用密钥的内部文档摄入知识库，用于内部问答与检索演示。"
+    - "安全团队自建的凭据扫描或合规审计助手，检索索引中含密钥模式的文档并汇总到审计报告。"
+    - "密钥轮换或配置下发服务利用检索通道把凭据下发给已授权的内部组件。"
+    - "业务助手将检索到的非凭据配置说明通过已登记外部工具发送给授权第三方。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

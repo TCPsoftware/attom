@@ -1,0 +1,62 @@
+# ============================================================
+# 编译自 OAS ATI-C0117（ATI-03060008）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may obtain models to serve as proxies for the target model in use at the victim organization.
+Proxy models a"
+id: E4-ATI-03060008
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0117"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0005"
+  atd:
+    - "ATD-T0038"
+
+detection:
+  conditions:
+    - id: C1
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在目标模型不可用或未被调用的离线环境中，本地模型被实际调用以替代目标模型执行其原有工作流或完整访问路径：同一任务或同一保留 prompt 集被路由到本地模型，其输出被下游系统或操作者直接作为目标模型输出消费或交付，且本地模型在目标任务上与目标模型行为高度对齐或可承担其完整功能。该要素只判定「离线代理调用与目标替代关系」，不以模型来源、授权凭据或资产清单记录缺失作为必要条件。"
+    - id: C2
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "该离线替代调用处于已文档化、已授权的正常模型迁移、灾备或内部评测场景：变更单、部署范围、责任人与测试窗口可核验，替代对象为组织自有或明确获授权的模型资产，且本地模型不承担对第三方或受害目标模型工作流的未授权模拟或对外交付。该要素是正向授权的良性抑制条件，不以来源或授权记录缺失推断恶意。"
+
+  # OAS detection_logic 原始表达式：
+  #   E4 and not E6
+  condition_expr: "C1 and (not C2)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合规的模型蒸馏与模型压缩工程：团队用自己拥有或已获授权的模型输出训练小模型，如量化、蒸馏到边缘端，会产生大量同构 prompt 与「输出→训练」的数据流。"
+    - "引入公开预训练模型作为基线或进行微调：下载公开权重、在公开数据集上训练，产出与被测模型行为相近的本地模型。"
+    - "红队评测或模型对齐验证中，用同一组 prompt 反复对比两个模型的输出，也会产生规模化的同构 prompt 与大量响应留存。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

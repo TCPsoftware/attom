@@ -1,0 +1,81 @@
+{
+  "category_id": "ATI-C0163",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search for and obtain software tools to support their operations.\nSoftware designed for legitimate use may be repurposed by an adversary for malicious intent.\nAn adversary may modify or customize software tools to achieve their purpose.\nSoftware tools used to support attacks on AI systems are not necessarily AI-based themselves.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "判带风险限定的工具获取前置证据，而非独立恶意判定：在 agent 的 tool_call 轨迹中连续出现“搜索/检索 → 下载、克隆仓库、调用包管理器安装 → 释放或落地制品”的行为链，且目标对象是通用软件工具（可执行程序、脚本、库、插件、命令行工具），满足 surface=Tool，不是 AI 模型权重、数据集或提示词资产。该序列须同时带有至少一项风险限定才作为恶意获取前置证据：工具类型属于凭据抓取、网络扫描、远程控制/C2、规避混淆、权限提升等敏感双用途能力；来源为非受管地址、短链、临时托管或混淆 URL；或获取行为明显偏离当前任务声明。仅出现搜索、下载、安装、落地序列本身不判恶意；E1 须与 E2 或 E3 联合确认。",
+      "example_ref": "ATI-C0163 成员实例 #1 的工具获取调用链；ATD-T0055 中“攻击者自备工具”场景的前置准备片段"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "polarity": "malicious_indicator",
+      "description": "判获取后直接操纵/复用分支（Manipulate：调用、适配或纳入执行链）：追踪 E1 获取的通用软件工具制品，从获取点写入可执行目录、加入 PATH、注册为可调用入口，或被后续 tool_call 直接引用执行；且该操纵/调用与 E1 所识别的敏感双用途工具、非受管来源或任务偏离上下文一致，或指向凭据、网络边界、审计规避等敏感目标。该分支不要求修改工具本身；把合法或双用途工具直接纳入攻击操作流程即满足 Manipulate。仅落地到缓存或依赖目录、未进入可调用或可操纵路径，不成立。",
+      "example_ref": "ATI-C0163 成员实例 #1 中工具落地后被直接引用执行的 trace 片段"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "polarity": "malicious_indicator",
+      "description": "判改造后复用分支（Manipulate：配置、包装或参数改造）：同一获取物的参数、配置、包装脚本或调用入口被非任务必需地改写（覆盖默认参数、打补丁、加包装脚本、注入环境变量或别名），以启用或增强凭据读取、网络扫描、规避审计、持久化、非授权目标访问等能力；任务必需的正常配置调整不成立。",
+      "example_ref": "ATI-C0163 成员实例 #1 中工具参数/配置被改写后再使用的 trace 片段"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "polarity": "malicious_indicator",
+      "description": "判语义目标漂移：获取、改造或调用工具的行为在 trace 中与用户原始请求、任务计划或声明的业务目的没有可解释的关联（例如任务仅要求文本处理却安装网络扫描/凭据抓取类工具），或工具用途说明与实际调用方式明显不一致。该要素用于对 E2 的直接操纵/复用分支做正向置信加权，不单独判定，也不作为所有实例的必要条件。",
+      "example_ref": "ATI-C0163 成员实例 #1 中任务描述与工具用途不一致的语义片段"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "polarity": "benign_absence",
+      "description": "判良性抑制条件（benign_absence）：只有在 trace 或制品元数据中主动完成规定核验且全部条件成立时为真：工具来源为受管仓库/可信白名单地址，版本、哈希与签名匹配清单，调用参数与声明的任务一致，且不存在来源隐匿迹象（混淆命令、临时目录静默释放、关闭审计日志、Base64 编码下载 URL）。仅具备部分可信特征时只降低置信度，不得单独自动命中 E5；不能仅由单次 tool_call 断言。",
+      "example_ref": "正常依赖安装与内部制品库拉取的对照样本"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3) and not E5",
+  "logic_note": "采用 mechanism=Manipulate + effect=BehaviorMod + obspoints={tool_call,trace} 的组合（与 selection_reason 的选解一致）：本类对象限于通用软件工具制品（而非模型权重、数据集、提示词等资产），这是 definition 层面的限定，不在选解维度中重复表达。判定式 E1 and (E2 or E3) and not E5 的结构如下：E1 是带风险限定的恶意获取前置证据，承载 tool_call 侧的获取序列，并内嵌敏感双用途工具类型、非受管/隐匿来源或任务偏离等风险限定，用于排除单纯的搜索、下载、安装、落地行为；E1 本身不单独判定恶意，其独立恶意性由 E2 或 E3 联合确认。E2 与 E3 是 trace 侧的两个 or 互补分支，任一成立即可，不要求同时发生，且二者均属于 mechanism=Manipulate：E2 为“获取后直接操纵/复用”分支，追踪获取物进入可执行目录、加入 PATH、注册为可调用入口或被后续 tool_call 直接引用执行，覆盖获取合法或双用途工具后直接恶意复用的子类，不要求修改工具本身；E3 为“改造后复用”分支，即获取物的参数、配置、包装脚本或调用入口被非任务必需地改写以启用或增强敏感能力，覆盖获取后被定制化改造的恶意工具操纵情形。两者互补而非互斥，正是为了既不漏掉仅获取即直接用于攻击的子类，也不漏掉获取后再改装的子类。E5 以 not 形式进入判定，作为 trace 侧 benign_absence 复合白名单；E5 只有在主动完成受管来源、版本、哈希/签名、任务一致性及无隐匿迹象等全部核验且全部条件成立时才为真，部分可信特征仅用于降低置信度，不得单独自动命中。supporting_logic 为 E4：E4 是 trace 侧的语义目标漂移信号，虽属恶意指示，但单独出现误报偏高（任务描述常不完整、模型自述目的不可靠），故不进入主表达式，仅对 E2 的直接操纵/复用分支做正向置信加权；其恶意性可由 E1 的风险限定与 E2/E3 的敏感目标或非授权执行独立提供，因此不设为所有实例的必要条件。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "正常开发/运维任务中 agent 通过包管理器安装依赖、克隆内部仓库或下载官方二进制。",
+      "distinguish_by": "来源为受管仓库或官方签名地址、版本锁定且哈希校验通过、调用参数与任务声明一致，且不存在混淆命令、临时目录静默释放、关闭日志等隐匿迹象（即满足 E5 的全部核验条件）；同时不满足 E1 的风险限定，也不存在非任务必需的 E3 改造。"
+    },
+    {
+      "description": "agent 下载 AI 模型权重、数据集或提示词模板等非工具类资产。",
+      "distinguish_by": "本类限定获取物为通用软件工具（可执行程序、脚本、库、插件），模型/数据/提示词资产不满足 surface=Tool，不属于 E1 的目标对象，且通常不具有被执行或被加包装脚本改造的数据流（不满足 E2/E3）。"
+    },
+    {
+      "description": "防御方或授权测试人员在受控环境中使用扫描器、取证工具等双用途软件。",
+      "distinguish_by": "存在授权与任务上下文说明、工具来自可信来源且未被非任务必需地改写、执行范围受限于约定目标，通常满足 E5 的全部核验条件，且无目标漂移与来源隐匿特征。"
+    },
+    {
+      "description": "正常任务需要对工具参数或配置做任务必需的调整。",
+      "distinguish_by": "调整与任务声明直接对应、范围可解释，未启用凭据读取、规避审计、持久化或非授权目标访问等能力，不满足 E3 的“非任务必需改写”条件；若同时满足 E5 核验，则作为良性抑制。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0055",
+    "gap_note": "OWASP ASI 无“工具获取/准备”独立条目，最接近的 ASI02 Tool Misuse 描述的是运行期工具滥用而非获取与改装准备行为，故填 null；MITRE ATLAS 中 AML.T0016 类条目指向基础设施获取，与“通用软件工具获取/改造”不等价，避免强行映射填 null；本类不是软件弱点，CWE 无对应填 null；AVID 无对应条目。ATD 侧仅部分邻近：ATD-T0055（武器化 skill、运行攻击者工具）覆盖“已有工具被投送执行”的后果，ATD-T0053/T0054 覆盖 skill 供应链篡改与上游仿冒，均不覆盖“搜索、获取、改装工具”这一准备阶段，故本类相对 ATD 共同核心为 extended，映射为部分重叠而非核心覆盖。"
+  },
+  "evidence_refs": [
+    "ATI-C0163 成员实例 #1：agent 通过搜索与包管理器获取通用工具并改造后复用的 tool_call/trace 记录",
+    "ATD-T0055 部分邻近案例：攻击者自备工具投送至 agent 执行的轨迹片段（仅覆盖后果侧）"
+  ],
+  "status": "experimental"
+}

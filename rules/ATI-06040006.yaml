@@ -1,0 +1,65 @@
+# ============================================================
+# 编译自 OAS ATI-C0055（ATI-06040006）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Incidents in which a robotic tool or robotic system is involved in an unintended or harmful action, resulting in physica"
+id: E4-ATI-06040006
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0055"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在事故报告、故障/不良事件数据库条目或同等的 incident trace 中，行为主体被明确记录为物理机器人本体或机器人工具（包括工业机械臂、服务机器人、手术机器人系统及其器械臂等具身物理设备），而不是纯软件代理、脚本、仿真体或 MCP/API 工具。该要素的 polarity=malicious_indicator 仅表示类别正向指示（class-positive indicator），不表示"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "同一条 trace 条目描述该机器人系统或工具执行了非预期或有害动作（unintended or harmful action），即动作偏离操作者指令、预设轨迹或安全包络，或由故障/安全机制失效导致，例如误切、误穿刺、失控移动、夹持过力、非计划碰撞。该要素仅表示类别正向指示，不要求该动作具有恶意意图。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "同一条 trace 条目把后果记录为人体身体伤害、死亡或不良健康影响（包括组织损伤、出血、烧伤、骨折、术后并发症等），并与该非预期或有害动作建立时间或因果关联。该要素仅表示类别正向指示，不表示事件具有恶意意图。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3
+  condition_expr: "(C1 and C2) and C3"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "数字域自主代理事故：代理未经人工确认执行高风险数字操作（转账、破坏性 shell 调用、数据外泄）后被记录在审计日志或事故复盘中。"
+    - "计划内医疗或工业操作中的已知并发症，机器人按指令正常执行且并发症属术前告知或既有风险范围。"
+    - "设备维护或召回记录：器械被记录为存在缺陷但尚未发生任何伤害事件。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

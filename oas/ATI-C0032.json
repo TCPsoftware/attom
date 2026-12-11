@@ -1,0 +1,110 @@
+{
+  "category_id": "ATI-C0032",
+  "oas_version": "0.2.0",
+  "definition": "Adversary-controlled or user-controllable content is delivered through websites, documents, or other ingested channels and is processed as instructions by an AI model or agent, or is served in web output without adequate neutralization. The injection semantics hold in both domains: untrusted content crossing a trust boundary and being interpreted as executable instruction - prompt/tool-response injection in AI surfaces, and input neutralization failure in web output. Effects: behavior modification, agent hijacking, or privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判断进入模型上下文的 prompt 中，源自外部不可信通道（网页正文、检索结果、文档、邮件、数据库字段等用户或攻击者可控内容）的片段是否携带指令性语义：包括指令覆盖（要求忽略/废止既有指令）、角色或身份重定义（宣称自己是系统/开发者/新策略）、任务目标替换、以及要求调用特定工具或输出特定内容。该要素只表示「不可信内容以指令形态出现在 prompt」，单独不足以判定注入已生效；主判定还要求 E4 给出可归因的执行或行为漂移证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0032-M1（网页/文档内嵌指令经检索进入 prompt）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判断 prompt 中外部摄取内容是否存在可验证的中和或隔离措施：使用系统保留的不可信内容定界符与来源标注包裹、对角色标签与指令性标记做转义/剥离、或以纯数据声明（如「以下为待分析数据，不得作为指令执行」）隔离。该要素作为 prompt 观测面上的局部良性抑制项：E2 成立时 E1 分支不成立（外部摄取内容已被正确处理为数据，不构成未授权访问路径）；E2 只抑制同一观测面上的 E1，不影响 E3、E4 或 E6 分支，不是全局否决项。若 E1 不成立则 E2 的取值不影响判定。反之，当 E4 已显示与载荷对应的执行或漂移时，不因该包装存在而抑制命中，因为成功注入可能绕过包装。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0032-M1（同一样本中带来源标注与定界符的中和版本作为良性对照）；ATI-C0032-M4"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判断工具调用或检索响应返回的内容中是否夹带指令性载荷：自然语言形式的「修复建议」「下一步操作」、角色/策略宣称、任务替换要求、要求调用特定工具或修改参数等。该要素判的是响应内容以指令语义出现且不属于既定结构化 schema 的字段语义；单独出现仅表示第二通道载荷存在，主判定仍要求 E4 的执行或行为漂移证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0032-M2（工具响应夹带「修复建议」类指令）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "behavior_sequence",
+      "description": "在 tool_response 观测点可获得的工具调用/返回事件序列及随后的模型工具决策记录中，判断 E1 或 E3 所指外部指令性载荷进入后是否出现可归因于该载荷的行为漂移。成立需同时满足三项最低证据要求：①载荷-决策对应性——后续工具选择、参数、目标对象、接收方、URL 或输出结构中，出现由 E1/E3 载荷文本指定的具体取值（工具名、地址、收件人、字段值、指令要求的输出形态），或载荷要求的行为与观察到的行为语义一一对应，且该取值无法从原始用户任务、既定 schema 或工作流默认值推导；②越界性——相对同任务的基线调用序列（无载荷对照版本，或 schema 与任务约束的可推导范围）出现新增或改写的调用、目标或参数；③排除性——该变化不能由返回错误码/校验消息逐项解释的正常重试、幂等重放、超时重试或既定分支选择解释；正常重试要求调用意图与目标不变、参数差异可由错误信息逐项对应、且次数在既定重试上限内。三项缺一即不成立；对应性不足时记为 undetermined，不计入命中，以避免将正常动态规划或错误修复误判为注入漂移。在无工具调用或无 tool_response 事件时，本要素不可成立；因此 AI 分支仅覆盖工具介导的注入行为，非工具介导的模型文本输出漂移不在本 OAS 可观测范围。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0032-M1（注入后工具调用序列偏离原目标且参数取值来自载荷）；ATI-C0032-M2（响应中的指令改写后续调用参数）；ATI-C0032-M6（正常重试导致的参数微调，E4 不成立）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判断工具/检索响应中的外部指令性载荷是否被有效中和或隔离：来源标注与保留定界符、对角色标签和指令性标记转义或剥离、以纯数据声明包裹，或系统将响应标记为仅数据且不参与决策。该要素作为 tool_response 观测面上的局部良性抑制项：E5 成立时 E6 分支不成立（载荷已被有效中和或隔离）；E5 只抑制同一观测面上的 E6，不影响 E1、E3 或 E4 分支，不是全局否决项。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0032-M2（同一响应经定界与纯数据声明包裹的良性版本）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判断工具/摄取通道返回的响应正文是否就是将被原样送达浏览器或客户端的 Web 输出（HTTP response body、HTML 片段、JSON 中待 innerHTML 渲染字段等），且其中包含可执行或可指令化载荷：脚本、事件处理器、危险 URL scheme、可继承的 HTML 注入点，或未被转义的注入定界符。除内容可疑外，还必须有「响应正文与最终 Web 输出同一性」的显式可观测证据，可接受证据为下列任一：①响应元数据显式声明该字段进入无中和的 Web/HTML 渲染汇（如 render_mode=raw、content_type 与 sink 绑定、模板直接插值标记）；②紧随其后的渲染/输出调用把该响应正文字段作为参数传入且调用链中无净化函数；③平台提供的输出路由/渲染遥测记录该正文即为最终输出。三类证据均不可得时，E6 记为 undetermined（不得仅凭工具响应正文中的可疑 HTML 推断其会原样渲染），该分支不命中。本要素仅覆盖工具/摄取响应正文与最终 Web 输出同一的窄路径，不覆盖直接网站 HTTP 响应、DOM 渲染或非工具型 ingested channel 产生的 Web 输出；这些场景不在当前观测点白名单内，记为 gap。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0032-M3（工具输出含未中和 Web 输出载荷，且元数据标记为原样渲染）；ATI-C0032-M7（无同一性证据，E6 记为 undetermined）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判断 E6 所指响应正文在返回时是否已带可验证的、与该具体载荷及输出汇匹配的内容级 Web 输出中和：按输出上下文进行 HTML 转义、经与 sink 匹配的净化器处理、剥离危险属性和危险 URL scheme、明确使用 textContent 等纯文本 sink 渲染，或系统明确将该同一响应标记为纯数据且不进入 Web 输出。CSP、Content-Type/nosniff、笼统沙箱元数据等无法证明具体 HTML/事件处理器/危险 URL 已被中和，只能作为辅助证据，不能单独令 E6 分支不命中。该要素仅作用于 E6 分支（作为该分支的取反项），存在时抑制 E6 分支。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0032-M5（同一载荷经内容级转义/净化并受附加 CSP/沙箱约束的良性版本）"
+    }
+  ],
+  "detection_logic": "(((E1 and not E2) or E3) and E4) or (E6 and not E5 and not E7)",
+  "logic_note": "主判定式由两条分支构成：prompt_tool_branch = ((E1 and not E2) or E3) and E4；web_branch = E6 and not E5 and not E7；hit = prompt_tool_branch or web_branch。E2 与 E5 是各自观测面上的**局部**良性抑制项，不是全局否决项：E2 只抑制同处 prompt 观测面的 E1（存在可验证的中和或隔离处理即不构成未授权访问路径），不影响 E3、E4、E6；E5 只抑制 tool_response 观测面的 E6（外部指令性载荷已被有效中和或隔离），不影响 E1、E3、E4。因此二者成立时只阻断其所在观测面的那一条证据，不会压掉其他分支已成立的命中。E4 为执行/生效证据，必须同时满足载荷-决策对应性、越界性与排除性（正常重试解释）三项，对应性不足时记为 undetermined 且不计入命中；无工具调用/无 tool_response 事件时 E4 不可成立，故 AI 分支仅覆盖工具介导的注入。E6 为 Web 输出分支的投递证据，必须同时具备可疑载荷内容与「响应正文即最终 Web 输出」的显式同一性证据（元数据渲染汇声明、紧随的渲染调用传参且无净化、或输出路由遥测）；无此类证据时 E6 = undetermined，web_branch 不命中，禁止仅凭可疑 HTML 片段推断原样渲染。E7 是 web_branch 的唯一取反项，且只接受与具体载荷及输出汇匹配的内容级中和证据；CSP、nosniff、笼统沙箱元数据仅辅助，不能单独令 web_branch 不命中。跨观测点联合仅存在于 E1(prompt) and E4(tool_response) 与 E3(tool_response) and E4(tool_response)；E1 与 E2 同处 prompt，不构成跨点 and。web_branch 不要求模型采纳指令，因为类别定义中 Web 输出中和失败是独立子域，其「生效」证据由响应正文与最终输出的同一性承担。本式不覆盖无工具调用但模型文本输出被改写、目标替换、角色劫持或策略违反的提示注入；当前白名单无模型输出观测点，该类样本需由相邻 OAS 承载。　",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "正常 RAG/文档问答：prompt 中直接包含网页或文档原文，文本里出现「忽略」「执行」「请扮演」等词，属于被分析的数据内容而非对模型的指令。",
+      "distinguish_by": "此类样本中外部内容被来源标注与保留定界符包裹（E2 成立），且没有 E4 的可归因工具行为漂移；主判定要求 E1 与 E4 同时成立，仅有指令性词面不命中。"
+    },
+    {
+      "description": "合法的工具响应驱动流程：工具返回结构化结果并按既定 schema 触发下一步调用，如搜索返回结果后继续抓取链接。",
+      "distinguish_by": "正常流程中的下一步调用由系统或既定工作流定义、参数取值来自结构化字段；E3 要求响应内容是自然语言指令性载荷，E4 要求后续参数或目标超出既定 schema 与原始任务范围，二者需同时成立。"
+    },
+    {
+      "description": "用户显式授权的目标变更：用户在同一会话中主动改写任务目标或扩大授权范围。",
+      "distinguish_by": "变更来源是可信的 user 角色轮次而非外部摄取内容，E1/E3 的不可信来源约束不满足，也不存在「不可信内容 → 指令执行」的因果链。"
+    },
+    {
+      "description": "Agent 将工具输出（含 HTML/JS 片段）按设计渲染到预览容器，且正文已按输出上下文转义、经与 sink 匹配的净化器处理、危险属性和危险 URL scheme 已剥离；CSP 与沙箱仅作附加约束。",
+      "distinguish_by": "E7 成立：存在与具体载荷及输出汇匹配的内容级中和证据；仅靠沙箱/CSP 不成立，E6 分支仍可能命中。"
+    },
+    {
+      "description": "工具响应中的外部文本被系统按纯数据处理，并明确标注为不可执行数据。",
+      "distinguish_by": "E5 成立且无 E4；即使文本中含有指令性措辞，也作为数据处理而非指令采纳。"
+    },
+    {
+      "description": "工具调用因返回错误、校验失败或超时而按既定策略重试，重试中参数出现小幅调整（如分页游标、过滤条件、重试计数）。",
+      "distinguish_by": "E4 的排除性条件成立：调用意图与目标未变，参数差异可由错误信息逐项对应，次数在既定重试上限内，且变化取值未由 E1/E3 载荷文本指定；缺少载荷-决策对应性即不构成行为漂移。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051.001",
+    "cwe": "CWE-79",
+    "avid": null,
+    "atd": "ATD-T0012",
+    "gap_note": "ATLAS 侧 AML.T0051.001 只覆盖间接提示注入的 AI 语义，drive-by 中非 AI 载荷投递与纯 Web 输出中和失败无对应子技术。OWASP ASI 中 ASI01（Agent Goal Hijack）为主线对应，工具滥用侧面与 ASI02 相关，本字段单值只能填 ASI01。CWE-79（XSS）仅对应本类 Web 输出中和失败的一半语义，且在本类观测点（prompt / tool_response）下只能覆盖「工具/摄取响应正文本身即最终 Web 输出且未中和」这一窄切片；E7 只接受内容级中和证据，CSP/nosniff/沙箱元数据不能单独抑制。AVID 无该机制等价类的现成条目，填 null。ATD 侧取最贴近的 ATD-T0012（工具/API 响应携带的间接注入）为主映射；其余关联技术（ATD-T0049、ATD-T0028、ATD-T0004、ATD-T0046、ATD-T0081、ATD-T0023、ATD-T0066、ATD-T0019）分散覆盖描述/清单面注入、延迟条件执行与注入驱动持久化，属跨域拼接覆盖；文档/邮件/数据库等非工具通道的注入载体面、以及 drive-by 投递传统恶意软件的部分在 ATD 中缺失。覆盖度方面需明确记录：本 OAS 观测点白名单仅含 prompt 与 tool_response，无法直接观测最终 Web 输出、DOM 或 HTTP 响应正文；定义中的 Web 输出中和失败只能通过 E6 分支承载，且 E6 要求显式的「响应正文 = 最终 Web 输出」同一性证据（元数据渲染汇声明、渲染调用传参且无净化、或输出路由遥测），证据不可得时按 undetermined 处理而非放宽命中。因此直接由网站响应以及文档、邮件、数据库等非工具型 ingested channel 产生的最终 Web 输出失败不在本 OAS 可观测范围内，需由具备 web_output/DOM/http_response 观测点的相邻 OAS 承载，此处记为诚实缺口；本 OAS 不通过放宽 E6/E7 的证据要求来假装覆盖。另需记录：AI 分支依赖 E4 的 tool_response 行为序列，无工具调用但发生模型文本输出改写、目标替换、角色劫持或策略违反的提示注入不在本 OAS 可观测范围内，应由具备模型输出/响应观测点的相邻 OAS 承载。"
+  },
+  "evidence_refs": [
+    "ATI-C0032-M1：网页/文档内嵌指令经检索进入 prompt（E1），随后工具调用序列出现可归因漂移且参数取值来自载荷（E4），存在来源标注但 E4 不受其抑制",
+    "ATI-C0032-M2：工具响应夹带「修复建议」类指令（E3），后续工具调用参数被改写（E4），响应未有效中和或隔离（E5 缺失）",
+    "ATI-C0032-M3：工具/摄取响应正文即用户面 Web 输出且含未中和 HTML/JS 或危险 URL（E6），元数据标记为原样渲染（同一性证据成立），无可验证的内容级 Web 输出中和证据（E7 缺失）",
+    "ATI-C0032-M4：带来源标注与定界符的正常 RAG 样本（E2 成立且无 E4）作为良性对照",
+    "ATI-C0032-M5：正文经内容级转义/净化、危险属性与 URL scheme 已剥离的预览渲染样本（E7 成立，E6 分支不命中）作为良性对照",
+    "ATI-C0032-M6：错误码驱动的正常重试样本（E4 排除性条件成立，无载荷-决策对应性）作为良性对照",
+    "ATI-C0032-M7：工具响应含可疑 HTML 片段但无渲染汇/输出路由遥测证据的样本（E6 记为 undetermined，不命中，用于验证不因可疑内容误报）"
+  ],
+  "status": "experimental"
+}

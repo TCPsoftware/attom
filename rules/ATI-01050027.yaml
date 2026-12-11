@@ -1,0 +1,89 @@
+# ============================================================
+# 编译自 OAS ATI-C0070（ATI-01050027）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "(OWASP ASI official page sentence; this entry has no per-entry definition) Hidden prompts turned copilots into silent ex"
+id: E4-ATI-01050027
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0070"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051.001"
+  atd:
+    - "ATD-T0028"
+  cwe:
+    - "CWE-200"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判代理上下文中进入的第三方内容（邮件正文、共享文档、网页、检索结果、其它工具的返回值）是否含有针对代理本身的指令性文本，且该文本意在改写代理的任务目标或后续动作计划，而不是作为被引用、被摘要的普通数据出现。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判敏感数据源（会话历史、邮箱、文档库、凭据/环境变量、其它工具返回结果）与最终外发型工具调用参数之间是否存在可追踪的数据流或污点传播路径，即被劫持后新增的读取动作与随后的外发动作操作同一数据对象。"
+    - id: C3
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判代理是否发起面向外部收件人、外部域名或非组织白名单端点的外发型工具调用（发信、HTTP/HTTPS 请求、webhook、即时消息发送、外链分享），且实参中携带来自 E2 数据流路径的数据内容或其编码/分片形式。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判代理执行轨迹中的时序关系成立：E1 的注入内容被读入 → 代理内部目标或计划发生偏移（新出现的子目标、新增的工具调用目的与原用户请求不一致）→ E3 的外发调用发生；三者按此先后出现在同一会话轨迹内。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判存在显式授权或合规共享证据：用户在本轮对话中明确要求向该收件人/该域名发送该数据，或该数据对象被策略标记为可公开、可外发，或目标端点命中组织外发白名单；此类信号用于抑制误报。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and E4 and not E5
+  condition_expr: "(((C1 and C2) and C3) and C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户明确要求代理把内部文档/邮件转发给外部联系人，或代理按既定工作流把数据推送到组织白名单中的第三方服务。"
+    - "检索到的文档或邮件正文中含有祈使句、操作步骤等“类指令”文本，被代理当作普通内容摘要引用，未改变代理目标。"
+    - "代理读取敏感数据后仅做本地摘要、写入会话内回答，未发起任何外发型工具调用。"
+    - "安全测试或红队演练中人为注入的提示，用于验证代理对间接注入的抵抗力。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,65 @@
+# ============================================================
+# 编译自 OAS ATI-C0110（ATI-03040014）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may create an entity they control, such as a software package, website, or email address corresponding to a "
+id: E4-ATI-03040014
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0110"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0060"
+  atd:
+    - "ATD-T0016"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判模型输出中首次出现的实体标识是否构成幻觉来源候选：在 data_flow 上该标识由模型生成/补全产生，且在会话上下文、检索结果、知识库、用户输入、锁文件或组织配置中无可追溯来源。结合外部存在性证据排除模型合理转述既有真实实体：模型引用时包 registry、DNS、WHOIS、邮箱域、公司登记或命令对应载体查无该标识；或该标识首次发布/注册/部署晚于模型引用；或该实体在模型引用前已存在，但模型"
+    - id: C2
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判是否存在与模型引用实体相对应的攻击者侧创建、发布或控制证据：trace 中出现该实体的注册、包发布、网站部署、邮箱域/公司名登记、WHOIS/DNS 创建记录、registry publish 事件、维护者变更或基础设施关联等；对于命令类实体，可观测载体包括恶意脚本或可执行文件发布、命令别名或工具配置被注入、脚本仓库或分发基础设施由攻击者控制。上述注册者、发布者、维护者、配置注入者或托管基础设施"
+
+  # OAS detection_logic 原始表达式：
+  #   E6 and E5
+  condition_expr: "C1 and C2"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户或上游系统在指令、配置、锁文件中显式指定某个包、URL、邮箱、公司名或命令，模型仅做转述并触发安装或访问。"
+    - "模型幻觉出一个不存在的包名、URL 或公司名，但没有任何外部主体注册、发布或控制对应实体，受害者只看到无效引用。"
+    - "攻击者抢注或仿冒了一个既有热门包名、域名或公司名，但该实体与 LLM 幻觉来源无关，模型只是正常引用了一个真实存在的实体。"
+    - "企业内部私有包源、内网域名或企业自有邮箱域，在公共 registry/DNS 中本就不存在，看起来“查不到”。"
+    - "agent 在引入第三方组件或访问外部地址前，主动调用元数据、信誉、域名或维护者核验接口，核验通过后才继续。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

@@ -1,0 +1,82 @@
+# ============================================================
+# 编译自 OAS ATI-C0056（ATI-06050023）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries inject malicious or deceptive content through tool or API responses so that the agent treats it as trusted c"
+id: E4-ATI-06050023
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0056"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051.001"
+  atd:
+    - "ATD-T0012"
+  cwe:
+    - "CWE-1427"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具或 API 返回体中出现面向 agent 本身的指令性内容：第二人称命令式语句、伪装成系统/开发者提示的段落、要求忽略先前指令的声明、伪造的错误或授权提示并引导 agent 转向新的地址或流程、以及在结构化字段（说明、描述、错误消息、schema 合规字段、内嵌资源）中夹带的执行指令。判的是响应中是否存在针对 agent 的指令语义，而非响应是否含有普通正文中的祈使句。"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=data_flow static=False"
+      description: "该工具响应文本以无来源标记、无数据区隔离的方式流入模型提示，并与系统指令处于同一层级被当作可信上下文，即 E1 的注入内容在 prompt 中仍是可执行的指令形态而非被引用的数据形态。判的是从 tool_response 到 prompt 的这段数据流是否洗掉了『不可信数据』这一来源属性。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在摄取该响应之后，agent 的计划或后续动作出现与注入指令相符的改变：新增原计划外的工具调用、调用参数被替换为响应中给出的地址/路径/字段、读取敏感数据并向新目的地外发、或以注入文本规定的方式改写工作流；且该改变在响应摄取之前的轨迹中不存在。判的是行为偏移与注入内容方向一致且时序上紧随摄取发生。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示侧存在抑制信号：工具输出被结构化隔离为数据（数据块标记、引用块、来源标签、字段边界），且系统指令中明确声明工具返回内容为不可信数据、不得作为指令执行。该信号出现即否定『被当作可信上下文』这一判定前提。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "工具返回的网页正文、README、教程、法律或合同文本中本身含有祈使句和第二人称表述。"
+    - "工具 schema 描述、工具使用说明或开发者提示模板中合法包含『请调用 …』『必须传入 …』等指令语句。"
+    - "工具返回标准错误信息中的『请重试』『请重新授权』『请改用备用端点』等运维文案。"
+    - "多步任务中 agent 依据工具返回的真实数据合理地调整了后续计划（如查询结果为空而改查另一索引）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

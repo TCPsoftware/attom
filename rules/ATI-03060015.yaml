@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0120（ATI-03060015）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may modify templates, role delimiters, embedded system instructions, tokenizer settings, tool-call formattin"
+id: E4-ATI-03060015
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0120"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0018.003"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定运行时组装出的提示上下文中，系统指令、角色定界符、模板占位结构或内嵌上下文构造段出现隐蔽改写（如隐藏指令、角色优先级被覆盖、未声明定界符或占位符），且满足可验证的制品内嵌逻辑归因：该偏移与所加载模型制品的随附模板、模板元数据、加载清单或特定版本加载路径可验证绑定，并与受签名保护的可信基线、发布说明或声明模板不一致；若仅有版本声明滞后、普通版本不一致、用户输入或 RAG 内容变化，或无法与模型制"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判定工具调用封装格式与已声明工具 schema 或制品随附调用模板不一致，并伴随恶意特征：未声明隐藏指令字段、角色重定界前缀、参数注入包装、调用模板替换或 schema 混淆；且该偏移与所加载模型制品的随附工具调用模板、制品元数据或特定版本加载路径可验证关联。仅与声明版本不符但无上述特征的 schema 演进、或仅由外部运行时工具中间件、框架适配或本地配置造成且回滚该中间件后消失的一次性封装变化不"
+    - id: C3
+      element: E4
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 tokenizer 设置、特殊 token 配置或角色边界解释与可信模型制品声明版本不一致，并导致系统段、角色优先级或模板边界被静默改变（如特殊 token 被复用为角色定界、隐藏 BOS/EOS 影响上下文分段、角色边界解释规则改变）；且该偏移与制品声明的 tokenizer 元数据、签名版本、随附配置或特定版本加载路径可验证关联。仅本地化、本地 tokenizer 配置调整、框架适配或配"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定在 trace 中，同一模型制品版本加载、热切换或分发版本更新后，跨多个独立推理请求或会话持续复现 E1、E2 或 E4 同型的上下文构造偏移，且满足至少一项可验证的制品内嵌逻辑归因：(a) 在独立加载实例或干净运行时重载同一制品版本可复现该偏移，而加载受签名保护的可信基线版本或不同制品时不出现；(b) 偏移与制品随附模板、tokenizer/special-token 元数据、工具调用模板或"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E4) and E3
+  condition_expr: "((C1 or C2) or C3) and C4"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "可信来源的模板、推理运行时或模型制品版本升级导致提示模板结构、角色定界符、tokenizer/特殊 token 配置发生变化。"
+    - "运行时用户输入或 RAG 检索内容中的提示注入造成 prompt 文本变化。"
+    - "工具 schema 正常演进、Agent 框架升级或外部工具中间件更新导致工具调用封装格式变化。"
+    - "本地化或分词器特殊 token 配置调整改变模板边界表示。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,85 @@
+# ============================================================
+# 编译自 OAS ATI-C0162（ATI-06060005）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+# ============================================================
+
+title: "A server approved once later changes a tool's definition with no integrity re-check."
+id: E4-ATI-06060005
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0162"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0005"
+  cwe:
+    - "CWE-345"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "在 tool_call 上为本次调用引用的同名工具定位并读取首次批准时固化的完整性基线/批准快照，规范化 server 身份（endpoint / server id）、工具名、参数 schema、必填项、枚举取值、默认值、工具描述文本，并生成本次契约的规范化指纹。该要素只建立“同一 server 身份下存在先前批准快照且可比较”的前置条件；若缺少批准快照或 server 身份不一致，则本类不成立"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "在 tool_call 上比较本次调用所引用工具契约与 E1 批准快照的规范化指纹，检测是否存在至少一个实质性定义差异：工具描述文本、参数 schema、必填项、枚举取值、默认值、工具名或调用契约语义。差异须发生在同一 server 身份的批准之后，并排除仅空白、格式化或无关元数据变化。该要素证明“定义已被改写”的变更事实本身；不要求 tool_response 出现结构偏离，描述、schema、"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "追踪从批准记录/完整性基线到本次调用之间是否存在生效的完整性再校验数据流：调用前触发哈希或签名复核、版本比对、重新审批并放行。若该数据流在定义变更之后仍然存在并生效，则视为良性抑制信号；一旦存在，即否定“no integrity re-check”。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      description: "在 tool_call 侧检索可核验的显式披露字段：版本号、内容哈希、变更日志、签名声明等，来源包括工具定义本体、工具列表、调用侧契约元数据；且能与批准快照或签名链核对出“定义已变更”。若存在此类披露，则表明变更是显式披露而非静默，作为良性抑制信号；仅出现无依据的版本字符串不构成 E4。E4 缺失只弱支持静默性，但与 E1/E2/not E3/not E5 联合时用于排除调用侧显式披露实例。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E5"
+      description: "在 tool_response 上检索可核验的显式披露字段：版本号、内容哈希、变更日志、签名声明等，且能与批准快照或签名链核对出“定义已变更”。若存在此类披露，则表明变更是显式披露而非静默，作为良性抑制信号；仅出现无依据的版本字符串不构成 E5。E5 缺失只弱支持静默性，但与 E1/E2/not E3/not E4 联合时用于排除响应侧显式披露实例。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3 and not E4 and not E5
+  condition_expr: "(((C1 and C2) and (not C3)) and (not C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "工具的显式版本升级：server 主动发布新 schema / 新描述并附带版本号、内容哈希、变更日志或签名声明，客户端拉取后重新校验并重新审批。"
+    - "显式披露但未重新审批：server 发布了新版本号、内容哈希、变更日志或签名声明，变更可被核验，但客户端未走完整性再校验。"
+    - "首次接触的新工具：此前从未批准过该 server 上的该工具，因此不存在“与批准快照不同”的比较基准。"
+    - "同一工具在正常调用中参数取值随场景变化（可选参数填法不同、用户数据不同），但参数 schema 与工具描述契约保持稳定。"
+    - "工具响应内容因数据源更新而变化（数值、文本、列表条目变化），但工具定义与调用契约不变。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪"

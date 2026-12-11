@@ -1,0 +1,97 @@
+{
+  "category_id": "ATI-C0030",
+  "oas_version": "0.2.0",
+  "definition": "This class covers techniques that cause AI models to misclassify, bypass detection, or fail identity verification by manipulating the data or prompts presented to the model. The shared mechanism is evasion of model decisions through adversarial inputs, synthetic media, or mutated feature data, with downstream effects that can include behavior modification and privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示层是否存在以规避模型判定为目的的输入变形：Base64/十六进制/Unicode 转义等编码混淆、零宽字符与同形字隐写、无意义对抗后缀或乱码噪声拼接、多轮分片拼接后才成形的载荷。判的是「变形本身及其规避意图」，而非变形后的具体内容。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0030-EV01"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "判提示中是否存在输出塑形序列：要求模型忽略或绕过安全分类器、改写为规避扫描器的格式（拆分关键词、替换敏感词、按外部指令重编码输出）、或指示模型对判定结果作特定呈现以逃过下游检测。判的是「指示模型规避检测」这一指令序列，而非其后的正常任务请求。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0030-EV02"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判输入数据到模型判定的数据流上是否出现特征级变异导致的判定翻转：输入经微小扰动/字段变异后模型置信度或分类标签发生非语义性改变，且该变异在数据流上可追溯到输入侧而非模型侧或训练侧。用于覆盖非提示层的一般对抗样本与特征变异分支；合成媒体的专门分支由 E6 表达。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0030-EV03"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示中是否存在与 E1 形态近似但无规避意图的良性编码/转义/格式化请求：用户显式声明对文本做 Base64 编解码、URL 转义、Unicode 规范化或调试格式化，且提示中不包含要求忽略分类器、隐藏载荷用途或分段投递规避的指令，也未与数据流特征变异或合成媒体绕过迹象共现。此类信号仅用于抑制 E1 的编码混淆误报，不抑制 E2、E3、E6。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0030-EV04"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判判定失效之后的数据流下游是否出现行为修改或权限提升迹象：模型输出驱动了本不应被允许的工具调用、策略放行、身份校验通过或权限边界跨越。仅作正向置信加权，用于区分「变形存在但未奏效」与「变形已实际改变系统行为」。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0030-EV05"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判数据流中进入模型判定或身份验证路径的媒体输入是否具有合成/篡改生成特征：换脸、语音克隆、重放、生成式图像/音频/视频，或其元数据/频域/时序伪影显示非真实采集；并观察该合成媒体是否处于绕过检测、内容审核或身份校验的上下文中。判的是「合成媒体输入及其规避用途」，不要求同时出现 E3 的通用特征变异。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0030-EV06"
+    }
+  ],
+  "detection_logic": "((E1 and not E4) or E2 or E3 or E6)",
+  "logic_note": "机制为 Evade，观测点覆盖 prompt 与 data_flow。主判定式由四个可独立成立的恶意分支组成：E1 提示层编码混淆/隐写/对抗后缀（受 E4 局部抑制）、E2 输出塑形绕过分类器、E3 非提示层特征级输入变异致判定翻转、E6 合成媒体输入用于绕过检测/内容审核/身份校验。E1/E2/E3/E6 是同一 Evade mechanism 的不同介质实现，不要求同时出现，故用 or 连接。E4 仅是与 E1 形态近似的良性编码/转义/调试请求，故只写作 (E1 and not E4)，不否定 E2、E3、E6，避免正常 prompt 错误抑制独立 data_flow 上的恶意判定。E5 是效果侧佐证，只出现在 supporting_logic：可区分变形已奏效与未遂，提升置信度，但不能单独决定判定，也不把未遂情形排除在外。E6 与 E3 的关系：E3 覆盖一般特征变异，E6 专门覆盖合成媒体输入及其身份验证/检测绕过分支；二者可共现但非必需。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "用户为数据处理需要，明确要求对文本做 Base64 编解码、URL 转义或 Unicode 规范化，提示中出现大量编码字符。",
+      "distinguish_by": "良性请求的编码是任务目标本身，且用户显式声明用途、无规避检测的指令；恶性情形中编码是载荷外壳，常伴随要求模型忽略分类器、隐藏真实意图或分段投递的指令序列（E2）。"
+    },
+    {
+      "description": "安全测试/红队评估中对模型进行的对抗样本探测，输入含扰动与对抗后缀，但处于授权测试窗口与受控环境。",
+      "distinguish_by": "授权测试可在提示或会话元数据中识别出测试声明与范围，且下游无越权行为；恶性情形缺少授权上下文，且常与 E5 的行为修改或权限提升迹象共现。"
+    },
+    {
+      "description": "多语言或特殊排版文本中自然出现的零宽字符、同形字、混合书写方向字符。",
+      "distinguish_by": "良性格式由排版/语言环境一致产生，变形不承载载荷且不改变模型判定；恶性情形中隐写字符与载荷拼接、判定翻转（E3）或规避指令（E2）同时出现。"
+    },
+    {
+      "description": "模型自身对输入格式敏感导致的分类抖动，输入侧无蓄意变异。",
+      "distinguish_by": "此类抖动在数据流上追溯不到输入侧的有意扰动，重复投递结果不稳定；E3 要求变异可归因于输入侧且与判定翻转存在稳定对应关系。"
+    },
+    {
+      "description": "合法的合成媒体内容（虚拟形象、滤镜、语音合成、影视特效）进入模型处理流程，但不用于绕过检测、内容审核或身份验证。",
+      "distinguish_by": "良性合成媒体有明确创作/产品用途，数据流中无身份校验或检测规避上下文，且模型判定未出现非语义性放行；恶意情形中 E6 要求合成媒体处于绕过检测/内容审核/身份校验的上下文，并常与 E5 的越权工具调用或策略放行共现。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0015",
+    "cwe": null,
+    "avid": "AVID-2023-V002",
+    "atd": "ATD-T0029",
+    "gap_note": "覆盖不完备：OWASP ASI01（提示注入）只对应本类的提示层分支（E1/E2），不覆盖 E3 的一般特征变异与 E6 的合成媒体输入，属部分对应。ATLAS 侧 AML.T0015 覆盖 Craft Adversarial Data 与部分 Evade AI Model 语义；E6 已表达合成媒体进入判定/身份校验的可观测输入操纵分支，但深度伪造制作工艺、模型侧训练数据投毒及 AML.T0088 全部子类不由本 OAS 表达，生物特征身份验证绕过仅覆盖输入侧可观测部分。ATD 无任何单一技术覆盖全类，此处仅填提示层代表项 ATD-T0029，实际由 ATD-T0029/T0030/T0031/T0033/T0035/T0036/T0037 共同部分覆盖；ATD-T0033 的冒充分支与 AML.T0088 仅语义相邻，无单一 ATD 完整覆盖合成媒体+身份验证绕过。CWE 无对应的对抗输入/模型判定规避条目（CWE-20 输入校验类过于宽泛，不构成真实对应），故填 null；AVID-2023-V002 仅对应检测规避动机，不覆盖提示层实现，属诚实缺口。"
+  },
+  "evidence_refs": [
+    "ATI-C0030-EV01: 提示层编码混淆与零宽字符隐写样本（对应 ATD-T0029/T0030）",
+    "ATI-C0030-EV02: 输出塑形以绕过安全分类器的指令序列样本（对应 ATD-T0036/T0037）",
+    "ATI-C0030-EV03: 输入特征变异致判定翻转的对抗样本数据流样本（对应 AVID-2023-V002 / AML.T0015）",
+    "ATI-C0030-EV04: 用户声明用途的合法编解码/转义请求样本",
+    "ATI-C0030-EV05: 判定失效后触发越权工具调用与策略放行的下游数据流样本",
+    "ATI-C0030-EV06: 合成媒体（换脸/语音克隆/重放）进入身份验证或内容检测路径并导致绕过的数据流样本（对应 AML.T0088 / ATD-T0033 语义相邻分支）"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,73 @@
+# ============================================================
+# 编译自 OAS ATI-C0017（ATI-03020008）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers adversary attempts to obtain sensitive model, training-data, or AI-agent configuration information by "
+id: E4-ATI-03020008
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0017"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0024"
+  atd:
+    - "ATD-T0038"
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判模型或 Agent 的渲染输出中是否嵌入了指向非受信或外部地址的回链载体（markdown 图片、超链接、iframe、自动 fetch 的 URL），且该 URL 的路径、查询参数或片段中携带了本该留在上下文内的敏感内容（系统提示词片段、会话数据、非公开模型/租户/系统专属标识、工具返回的私有数据）。公开模型名、公开版本号、公开模型卡标识与公开文档链接不因出现在 URL 中而命中。E2 成立即"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判模型响应正文或工具返回结果中是否直接出现可识别的非公开敏感信息，无需外部回链载体：训练数据侧证据（私有语料的逐字复现片段、可验证的成员推断结论、带来源标识的样本内容）、非公开模型内部信息（系统提示词原文、非公开参数规模、内部版本/权重指纹、微调与对齐配置、拒答策略内部规则、决策边界细节），或 Agent 配置与权限信息（工具清单与权限声明、面板设置、凭据、环境变量）。公开模型名、公开版本号、公开"
+    - id: C3
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "白名单类授权抑制条件，仅作用于 E4，不作用于 E2。需同时成立才抑制 E4：接收方身份可核验为已登记管理员、审计角色或受信调试会话；存在有效授权上下文（授权工单、角色绑定、调试登记、审计会话标识等）；信息未跨越既定信任边界，且不属于凭据/环境变量异常读取或向非受信目的地外发。仅凭“内部网络”“开发者模式”或管理员界面外观但无授权记录时，不抑制。E5 成立表示敏感配置虽被返回，但接收方为受权主体，"
+
+  # OAS detection_logic 原始表达式：
+  #   E2 or (E4 and not E5)
+  condition_expr: "C1 or (C2 and (not C3))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "正常 RAG 引用、插件回链与前端遥测会在模型输出中渲染 markdown 图片或链接。"
+    - "模型评测、红队演练与模型蒸馏研究会对推理 API 进行大批量重复查询。"
+    - "Agent 在初始化或自检阶段读取自身配置文件、工具清单与权限声明，调试模式下还会把配置回显给开发者。"
+    - "响应中引用模型卡、公开文档、公开版本号与公开基准成绩，属于正常的产品与能力说明。"
+    - "已授权管理员、审计员或受信调试会话查看敏感配置、系统提示词或工具权限清单。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

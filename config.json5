@@ -1,0 +1,104 @@
+{
+  // ============================================================================
+  // ATTOM — model configuration (JSON5)
+  //
+  // This file configures the language-model roles used by the LLM-assisted
+  // steps: the five-model decomposition vote, the class-description drafting,
+  // the ATD relation vote, the OAS drafting and the OAS review.
+  //
+  // ►► NOTHING IS PRE-FILLED. The `endpoint` and `api_key` fields are empty
+  // ►► on purpose: set your own endpoint and key here before running any step
+  // ►► that calls a model. No credential and no gateway address is shipped
+  // ►► with this repository.
+  //
+  //   endpoint  API base URL of an OpenAI-compatible service, e.g.
+  //             "https://your-host/v1" — fill in yourself.
+  //   api_key   Either the literal key, or an environment reference such as
+  //             "$ENV:ATTOM_LLM_A_KEY" / "${ATTOM_LLM_A_KEY}", which keeps the
+  //             key out of the file. Never commit a literal key.
+  //
+  // Steps that are deterministic given the shipped data — minimal-subset
+  // enumeration, overlap computation, coverage tallying, cluster verification —
+  // read no field of this file and need no model access at all.
+  // ============================================================================
+  config_version: "0.1.0",
+
+  // ============================================================================
+  // Concurrency and retry
+  //   max_workers        parallel requests in flight
+  //   max_retries        retries per request, excluding the first attempt
+  //   retry_base_delay   seconds before the first retry; doubles thereafter
+  //   retry_max_delay    cap on a single backoff, seconds
+  //   retry_jitter       ± fraction applied to each backoff, to keep parallel
+  //                      workers from retrying in lockstep
+  // Only recoverable failures are retried: connection errors, timeouts,
+  // HTTP 429 and 5xx. Other 4xx responses fail immediately.
+  // ============================================================================
+  retry: {
+    max_workers: 8,
+    max_retries: 5,
+    retry_base_delay: 2.0,
+    retry_max_delay: 120.0,
+    retry_jitter: 0.3,
+  },
+
+  // ============================================================================
+  // Model roles
+  //
+  // The five roles llm_a … llm_e are the five voters of the decomposition vote
+  // and the ATD relation vote. In the OAS generate–review rounds roles were
+  // separated: llm_d drafted and revised, llm_e reviewed and never generated.
+  //
+  // model_name is the identifier passed to the API. The names below are the
+  // models used in the paper; substitute your own if you run the pipeline
+  // against different models. api_format is "openai_compatible" for all of
+  // them — the chat-completions request shape with a JSON response body.
+  // ============================================================================
+  llm_clients: [
+    {
+      role: "llm_a",
+      model_name: "glm-5.3",
+      api_format: "openai_compatible",
+      endpoint: "",   // set your own endpoint and key here
+      api_key: "",    // set your own endpoint and key here
+      max_parallel: 8,
+      note: "decomposition voter; also an ATD relation voter",
+    },
+    {
+      role: "llm_b",
+      model_name: "mimo-v2.6-pro",
+      api_format: "openai_compatible",
+      endpoint: "",   // set your own endpoint and key here
+      api_key: "",    // set your own endpoint and key here
+      max_parallel: 8,
+      note: "decomposition voter; also an ATD relation voter",
+    },
+    {
+      role: "llm_c",
+      model_name: "qwen3.8-flash",
+      api_format: "openai_compatible",
+      endpoint: "",   // set your own endpoint and key here
+      api_key: "",    // set your own endpoint and key here
+      max_parallel: 8,
+      note: "decomposition voter; also an ATD relation voter",
+    },
+    {
+      role: "llm_d",
+      model_name: "deepseek-v4.1-flash",
+      api_format: "openai_compatible",
+      endpoint: "",   // set your own endpoint and key here
+      api_key: "",    // set your own endpoint and key here
+      max_parallel: 8,
+      note: "decomposition voter and ATD relation voter; drafted and revised the OAS documents",
+    },
+    {
+      role: "llm_e",
+      model_name: "minimax-m3.1-flash",
+      api_format: "openai_compatible",
+      endpoint: "",   // set your own endpoint and key here
+      api_key: "",    // set your own endpoint and key here
+      max_parallel: 8,
+      note: "decomposition voter and ATD relation voter; reviewed the OAS documents in all five rounds and never generated any",
+    },
+  ],
+}

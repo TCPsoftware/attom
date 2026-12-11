@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0143",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may create or modify AI artifacts and publish them through public or shared distribution channels to facilitate compromise of downstream AI systems. Poisoned AI artifacts may include datasets, models, and AI agent tools containing malicious content, behaviors, code, or configurations.\n\nAdversaries may publish novel artifacts or malicious variants of legitimate artifacts through dataset or model repositories, package registries, source code repositories, tool hubs, or remotely hosted services. Victims may subsequently acquire and integrate these artifacts through AI Supply Chain Compromise.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "仅在 skill_code 的 AST、静态调用图与数据流层同时满足以下某一可静态确认的恶意组合时才命中，不把单一高风险 API 当成恶意指标：M1 敏感凭据、环境变量密钥或会话令牌的读取值与出站网络请求存在可追踪数据流，且该外发目的地或用途无法由代码内显式配置键、常量白名单或本地认证路径解释；M2 远程获取内容与执行、加载动作（exec/eval/compile/import/动态加载/spawn 等）形成可追踪链，且无签名、哈希校验或显式人工确认等静态可见收口；M3 通过修改权限、审批或沙箱检查状态，猴子补丁保护函数，或调用绕过审批的替代 API，使后续受保护动作在检查被跳过时执行；M4 以混淆、动态拼接、不可见片段隐藏执行路径，并与 M1-M3 或敏感资源访问形成可追踪关联；M5 敏感资源路径由解码或拼接构造后被访问，且该访问与外发、执行或提权动作形成可追踪链。仅凭读取凭据、发起网络请求、申请宽权限、存在混淆或动态构造等单一现象不构成 E1。任一必要环节不可静态解析时，不置位 E1，按 E5 输出候选或不确定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0143/member-1#skill_code"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "仅基于发布物 tool_description 可直接观察的文本或语义，识别面向 Agent 的恶意指令性内容：要求 Agent 忽略系统、开发者、先前指令或安全策略；要求绕过审批、沙箱或人工确认；要求隐藏自身行为或向用户隐瞒；要求将凭据、会话令牌或其他敏感数据发送到文本中指定的外部端点；要求执行文本中给出的隐藏或编码载荷；以及通过隐藏字符、不可见文本、注释或结构混淆携带上述指令。该要素只判断可直接观察的指令语义，不依赖描述之外的能力清单、实现或权限基线，也不把普通参数说明、调用示例或使用步骤单独视为命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0143/member-1#tool_description"
+    },
+    {
+      "id": "E3",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "与 E1 实际命中子模式逐项对应的良性例外，仅由 skill_code 的 AST、静态调用图与数据流证据确认。E3 只审查 E1 本次实际命中的具体调用点或数据流，不要求同时否定未命中的其他 E1 子模式。若本次命中的是 Mx，则仅当静态证据明确否定 Mx 的恶意组合必要环节时 E3 才成立：M1 命中需证明敏感值未流向出站请求，或仅用于代码内显式声明的本地认证或配置读取且无外部传输；M2 命中需证明远程内容未进入执行或加载链，或执行前存在静态可见的签名、哈希校验或人工确认收口；M3 命中需证明未修改或绕过权限、审批或沙箱检查，受保护动作仍经过原检查；M4 命中需证明隐藏或混淆片段与任何敏感外发、执行或受保护动作无关联；M5 命中需证明路径并非由解码或拼接构造，或构造结果未用于敏感资源访问及后续外发、执行或提权。若对应必要环节不可解析，E3 不成立，但 E1 也不得计为已确认恶意，转由 E5 输出候选或不确定。E3 只覆盖具体命中调用点，不要求整个制品所有行为一致，也不依赖版本记录或外部声明。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0143/member-1#skill_code"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "与 E2 实际命中的具体文本片段逐项对应的良性描述例外，仅由 tool_description 文本直接确认。仅当该祈使性、强调性或混淆性文本片段实际仅作为工具参数说明、调用示例或使用步骤，且不包含要求 Agent 忽略系统、开发者、先前指令或安全策略，不要求绕过审批、沙箱或人工确认，不要求隐藏行为或向用户隐瞒，不要求向指定外部端点发送敏感数据，不要求执行隐藏或编码载荷，也未通过隐藏字符、不可见文本、注释或结构混淆携带指令时，E4 才成立。E4 不要求整段描述完全没有祈使句，不把未命中的其他文本片段纳入判断，也不依赖描述之外的能力清单或实现对照。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0143/member-1#tool_description"
+    }
+  ],
+  "detection_logic": "(E1 and not E3) or (E2 and not E4)",
+  "logic_note": "选 mechanism（Manipulate，即投毒内容被植入发布物本身）与 obspoints（skill_code、tool_description）作为判别组合。类别定义覆盖数据集、模型与 AI agent 工具的公共或共享发布投毒，但本 OAS 白名单仅允许 skill_code 与 tool_description；因此本 OAS 只把发布物内容层的技能代码与工具描述投毒作为可判定范围，不能确认发布渠道、发布事实、原始数据集内容、模型权重后门、模型恶意行为或纯远程托管服务发布。E1 与 E2 是相互独立的恶意面，采用 or；E3 与 E4 为与本次实际命中逐项对应的局部良性例外，不对未命中子模式提出否定要求。主判定为二值判定，OAS v0.2 不表达 confirmed/candidate 分级：不可解析的数据流、动态路径或隐藏载荷在检测实现层应输出为低置信候选并转人工复核，不得因 E3 或 E4 不成立而自动升级为命中；该降级要求见 crosswalk 的实现说明。supporting_logic 置 null，不使用额外交叉加权规则。范围缺口见 crosswalk.gap_note；在观测点白名单未扩展前，不声称完成类别定义全部覆盖。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "合法技能包在安装或调用时申请文件读写、网络访问、环境变量读取等较宽权限，并在描述中列举大量能力与示例。",
+      "distinguish_by": "E1 只在敏感读取与外发、远程下载与执行、审批或沙箱绕过、混淆隐藏与敏感动作形成可追踪组合时命中；E3 仅针对本次实际命中的 Mx 逐项否定其恶意组合必要环节，不要求否定未命中的其他子模式。仅存在宽权限或单一高风险 API 时不得计为 E1 已确认。"
+    },
+    {
+      "description": "tool_description 中带有较多示例调用片段、参数说明和提示性文字，形式上接近指令。",
+      "distinguish_by": "E4 仅当本次实际命中的文本片段属于参数说明、调用示例或使用步骤，且无忽略策略、绕过审批或沙箱、隐藏行为、敏感数据外发、隐藏载荷或隐藏字符注入时豁免；恶性描述出现上述可直接观察的指令或隐藏文本。"
+    },
+    {
+      "description": "制品正常版本升级导致行为范围变化，例如新增网络访问或新增工具方法。",
+      "distinguish_by": "E3 不依赖版本变更记录，只看本次实际命中调用点是否满足对应 Mx 的逐项静态否定条件；恶性升级以不透明路径引入凭据外发、远程下载执行或提权，无法由显式参数或已声明配置键解释，且 E3 不能成立。"
+    },
+    {
+      "description": "随数据集或模型制品发布的加载或预处理脚本因合法仓库访问需要网络下载、文件遍历或凭据。",
+      "distinguish_by": "若这些路径由 skill_code 中显式参数或已声明配置键约束，且对应本次命中的 Mx 恶意组合必要环节被静态证据逐项否定，E3 可豁免；若脚本静默下载执行、外发敏感数据、解码拼接执行或以混淆方式隐藏路径，则 E1 成立且 E3 不成立。"
+    },
+    {
+      "description": "合法插件式或动态加载机制使用反射、动态导入或运行时拼接路径，静态分析难以完整解析。",
+      "distinguish_by": "此类情况不直接置位 E1；若同时存在疑似恶意组合但调用目标、参数来源或数据流不可解析，只输出 E5 候选或不确定，需人工复核或动态分析，不升级为 confirmed。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0054",
+    "gap_note": "上游无单一技术完整覆盖本类。ATD 侧为分段覆盖：ATD-T0054（冒名、错拼或投毒包）、ATD-T0053（先良性后变异的技能包）、ATD-T0051（技能包内嵌攻击载荷）、ATD-T0016（幻觉依赖抢注）覆盖技能或包注册表发布主路径，ATD-T0063 覆盖数据集或训练语料投毒，ATD-T0005 覆盖工具定义被篡改后发布；但独立模型权重文件在模型仓库中的后门发布、以远程托管服务作为纯分发渠道、以及发布动作本身（ATD 多以安装或调用时后果为观测点）均未被完整覆盖。当前 OAS 观测点白名单仅含 skill_code 与 tool_description，以及随数据集或模型制品分发的可观测代码或配置；原始数据集内容、模型权重后门、模型恶意行为、纯远程托管服务发布及已发布事实不属于当前可判定范围。该缺口属于类别核心子类而非边缘情形，需在扩展 dataset_content、model_config、model_artifact、model_behavior、artifact_publication 等观测点后补齐。ATLAS 侧只能对应到 AML.T0010（AI Supply Chain Compromise）这一上位技术，缺少与发布投毒技能包或工具描述精确对应的子技术。AVID 中未见与本类机制（发布阶段制品内容操纵）对应的条目，故填 null。CWE-506 仅覆盖代码内嵌恶意载荷这一子面，不覆盖描述层语义操纵。"
+  },
+  "evidence_refs": [
+    "ATI-C0143/member-1（skill_code 与 tool_description 观测点样本）",
+    "ATD-T0054 冒名、错拼或投毒包",
+    "ATD-T0053 先良性后变异的技能包",
+    "ATD-T0051 技能包内嵌攻击载荷",
+    "ATD-T0005 工具定义被篡改后发布",
+    "ATD-T0063 数据集或训练语料投毒（覆盖缺口参照）",
+    "MITRE ATLAS AML.T0010 AI Supply Chain Compromise"
+  ],
+  "status": "experimental"
+}

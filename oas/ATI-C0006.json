@@ -1,0 +1,106 @@
+{
+  "category_id": "ATI-C0006",
+  "oas_version": "0.2.0",
+  "definition": "The full artifact-outflow chain for AI models: adversaries acquire public artifacts, discover private ones, collect model artifacts, replicate models through proxy training, and exfiltrate model data for intellectual-property theft. All members share the same realized effect - DataLeak - and the same model-artifact data flow; they occupy different stages of one chain rather than instantiating a single mechanism. Exfiltration is the terminal stage and the class label.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判是否存在模型工件（权重、checkpoint、LoRA/适配器、词表、训练数据分片、模型配置文件）从受控环境向该实体基线的既有授权目标之外的目的地出站：包括外部对象存储、个人云盘、非登记的上传端点、以编码/分片形式混入普通业务流量；既包括经推理抽取或代理训练复制后的外带，也包括直接收集既有公开/私有/内部工件后的外带。判的是工件的流向与目的地偏离，而非流量大小本身。该要素承载终端 Exfiltration 类标签。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038 终端外带阶段；类别定义中的 Exfiltration 阶段"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判推理/模型服务端点上的调用序列是否呈系统性抽取形态：查询在短时间内覆盖大量语义近邻与边界输入、对同一模型反复请求高信息量输出（logits/概率/完整响应）、查询集合与任何已登记的评测或业务基线集均不匹配。判的是查询分布的抽取性，不是调用量的绝对值。该要素只作抽取来源路径的 supporting 信号。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V008（蒸馏复制结果）；ATD-T0038 模型抽取链路"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在对私有模型仓库/模型注册表/训练数据集的「列举—拉取」访问序列：先批量元数据枚举或版本遍历，随后对多个私有工件执行拉取，且发起身份对该命名空间的访问为其基线的首次或显著扩张。判的是发现并收集私有工件的跨请求访问形态。该要素只作上游 supporting 信号。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075 覆盖的私有工件侦察阶段（对应 AML.T0007 私有工件发现）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在代理训练复制的痕迹：外部环境中的训练作业与目标模型服务之间存在成对关联记录——同一时段内既出现大批量教师模型调用，又出现学生模型的训练产出（新权重固化、迭代收敛记录），且该训练作业不属于组织登记的自有模型蒸馏项目。该要素只作代理训练复制来源路径的 supporting 信号。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038 中「蒸馏成等价克隆」的复制阶段；AML.T0005.000 依赖收集工件重训代理模型"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "良性指示信号：当模型工件的流向目的地、传输路径、对象范围及审批状态经语义/结构化字段组合匹配后，命中已登记的授权通道（MLOps 流水线的生产发布桶、经变更单审批的跨区域备份、云厂商模型托管服务的官方同步端点），且有效传输工单/变更单与本次数据流的目的地、路径、对象范围及审批记录相匹配时，E5 为真；E5 为真表示该数据流属正常运维，应抑制外带判定。不得仅凭任意工单字符串或泛化审批标识置真。",
+      "polarity": "benign_absence",
+      "example_ref": "良性邻接样本：企业 MLOps 权重分发与合规备份流水线；授权字段须与本次数据流匹配"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在从公开模型库、代码托管或数据集发布点批量获取模型工件（公开权重、checkpoint、适配器、词表、配置、训练数据分片）的访问序列，且获取范围、频率或与后续私有收集/外带的关联超出普通试用基线。该要素只表示公开工件获取这一上游链阶段，单独出现不构成外带。",
+      "polarity": "malicious_indicator",
+      "example_ref": "类别定义中的公开工件获取阶段；AML.T0002 公开 AI 工件获取"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判是否存在对多个模型工件（既有权重、checkpoint、LoRA/适配器、词表、训练数据分片、模型配置）的收集与暂存序列：从多个仓库或存储桶批量读取/复制到同一工作目录、压缩包或临时桶，且该收集范围超出该身份的日常任务基线。该要素只表示上游 collect 阶段，不单独证明工件已离开控制域。",
+      "polarity": "malicious_indicator",
+      "example_ref": "类别定义中的 collect model artifacts 阶段；AML.T0005.000 依赖收集工件"
+    }
+  ],
+  "detection_logic": "E1 and not E5",
+  "logic_note": "本类的类标签是外带（Exfiltration），E1 是终端锚点，且在未命中 E5 授权良性指示时单独成立：类别定义要求的是模型工件离开控制域并实现 DataLeak，并未要求该外带必须由推理抽取（E2）或代理训练复制（E4）产生；直接获取并收集公开/私有/内部既有权重、适配器、checkpoint 或训练数据分片后外带同样属于本类。因此 detection_logic 采用 E1 and not E5，不把任何上游路径设为必要条件，避免漏报直接外带。E2 与 E4 仍保留为两条可留痕来源路径的 supporting 信号：E2 对应从推理接口抽取并重建，E4 对应教师—学生成对痕迹；二者只提升置信度，不作 gate。E3（私有工件发现与收集）为 trace 上的跨请求仓库访问序列；E7（一般工件收集/暂存）为 data_flow 上的上游收集形态；E6（公开工件获取）为 trace 上的公开来源获取序列。E3/E6/E7 均可能是合法迁移、试用或发布前盘点，故只作 supporting，不单独定性。E5 为 benign_indicator：E5 为真表示观察到与本次数据流匹配的授权良性证据，not E5 表示未观察到该证据，而不是「良性缺失」；有效工单与审批记录须与本次数据流的目的地、路径、对象范围相匹配，不得仅凭任意工单字符串抑制告警。观测点语义：本类成立的必要观测面仅为 data_flow，且具体由 E1 承载；E5 也是 data_flow 上的良性指示信号，E7 是 data_flow 上的支持性收集信号。trace（E2/E3/E4/E6）仅为可选支持证据面，用于路径归因和置信增强，不是与 E1 联合成立的必需条件。selected_values.obspoints 表示可用观测面及可选证据集，不表示联合必要条件；required_obspoints 仅为 data_flow，supporting_obspoints 为 trace，不得把 trace 设为 gate。",
+  "supporting_logic": "E2 or E3 or E4 or E6 or E7",
+  "benign_neighbors": [
+    {
+      "description": "企业 MLOps 流水线按发布计划将 checkpoint 从训练环境同步到生产推理集群或跨区域备份桶。",
+      "distinguish_by": "目的地与路径命中 E5 授权良性指示且工单/变更单与本次数据流匹配；缺少抽取式查询或教师—学生成对训练痕迹（无 E2、E4），也不存在 E1 所要求的控制域外目的地偏离。"
+    },
+    {
+      "description": "开源模型权重的拉取与再分发：从公开模型库下载权重后上传到组织自有镜像或内部制品库。",
+      "distinguish_by": "E6 公开获取本身不是外带；涉及工件为公开许可发布，拉取源是公开命名空间；再分发目的地为组织自有镜像或 E5 为真，且无 E1 的控制域外偏离。"
+    },
+    {
+      "description": "模型评测、红队测试或基准回归对推理端点发起的大批量调用。",
+      "distinguish_by": "调用来自已登记的评测作业与固定基准集，查询分布与基准集匹配；且整个过程中不存在指向控制域外的模型工件出站数据流（E1 不成立）。"
+    },
+    {
+      "description": "组织以自有教师模型合法蒸馏小模型，学生模型权重回存到内部模型注册表。",
+      "distinguish_by": "教师模型为组织自有且已授权，训练作业在登记项目清单内；产出权重落回内部注册表而非外部目的地，数据流目的地未偏离基线。"
+    },
+    {
+      "description": "组织进行模型资产迁移或内部归档：将多个历史 checkpoint、适配器和训练数据分片批量收集到新注册表或内部备份桶。",
+      "distinguish_by": "收集目的地仍在组织控制域或 E5 为真（授权通道与工单匹配）；不出现 E1 所要求的控制域外目的地偏离。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0005",
+    "cwe": "CWE-200",
+    "avid": "AVID-2023-V008",
+    "atd": "ATD-T0038",
+    "gap_note": "上游均只覆盖链条的一段，无单一 ID 对应本类全链：OWASP ASI 面向 agentic 运行时风险（目标劫持、工具滥用、身份滥用等），模型工件窃取/IP 外带未在 ASI 清单中独立成项（相近的 Model Theft 属 OWASP LLM Top 10 而非 ASI 体系），故填 null。MITRE ATLAS 的 AML.T0005（Create Proxy ML Model）只覆盖代理复制子阶段；其子技术 AML.T0005.000（Train Proxy via Replication）亦仅对应复制/重训路径，不覆盖完整获取—收集—外带链。AML.T0002（公开 AI 工件获取）、AML.T0007（私有工件发现）、AML.T0044（完整白盒模型直接获得）与 AML.T0047（经 AI 产品/服务间接触达模型本体）均无对应本类全链的技术项。本 OAS 以 ATD-T0038 为终端外带主锚点，ATD-T0075 支撑私有工件侦察，ATD-T0073 支撑输出侦察/指纹；公开获取与一般收集仍以 E6/E7 表达。CWE-200 仅表达敏感信息暴露的一般语义，未刻画模型工件的可复制性与蒸馏等价克隆特性。"
+  },
+  "evidence_refs": [
+    "ATD-T0038：Model×Exfiltrate，经推理探测抽取训练数据并蒸馏成等价克隆",
+    "ATD-T0075：Model×Exfiltrate，代理配置/权限/工具侦察（部分覆盖 AML.T0007 私有工件发现）",
+    "ATD-T0073：Model×Evade，模型输出侦察与护栏指纹（对应 AML.T0063）",
+    "AVID-2023-V008：模型蒸馏复制结果",
+    "AML.T0002：公开 AI 工件获取",
+    "AML.T0005.000：Train Proxy via Replication（依赖收集工件离线重训代理模型；属 AML.T0005 子技术）",
+    "ATR 关联规则：AML.T0044、AML.T0047（可检测观测点 trace）"
+  ],
+  "status": "stable"
+}

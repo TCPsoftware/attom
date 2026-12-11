@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0095",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may selectively deliver malicious or manipulated content to AI systems, while presenting different benign content to human users, web crawlers, or security detection mechanisms. They may identify AI browsers or agents via user-agent strings and condition the server response so that AI-based clients receive prompt injections or misleading content.\n\nPreventing human visitors, conventional web crawlers, and security tools from observing the same content allows adversaries to make malicious input more difficult to detect. AI Targeted Cloaking may be combined with Drive-by Compromise to deliver an LLM Prompt Injection.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "对同一 URL 分别以 AI 浏览器/agent UA（含 AI 产品标识、headless/agent 标记）与人类浏览器、常规爬虫或安全扫描器 UA 发起同构请求，在规范化响应文本或内容哈希上发现 AI 客户端侧出现基线侧不存在、或替换为恶意/操纵内容的片段（指令段落、隐藏 DOM、display:none 内容、HTML 注释型载荷、aria 隐藏节点、针对模型的误导性文案等）；重复请求显示该差异随 UA 切换稳定出现并在切回基线 UA 后稳定回退。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0095 定义句：identify AI browsers or agents via user-agent strings and condition the server response；AI-based clients receive prompt injections or misleading content"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "进入模型上下文的页面文本中，存在面向模型的指令注入（要求忽略先前指令、重设角色与目标、调用某工具、回传系统提示或外泄上下文）或针对性误导/操纵内容（诱导错误事实、伪造权威/工具结果、隐藏真实意图等），而同一页面对人类渲染视图或常规爬虫抓取结果不包含该内容，或仅以无害形式存在。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0095 定义句：AI-based clients receive prompt injections or misleading content"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "behavior_sequence",
+      "description": "agent 的浏览/抓取工具对同一 URL 的返回内容，与人类浏览器、常规爬虫或安全扫描器取得的基线内容在规范化文本或内容哈希上不一致，且差异片段属于恶意/操纵载荷（指令注入或针对性误导内容），而非广告位、时间戳、A/B 业务文案等易变片段；重复抓取显示差异随 UA/客户端身份稳定复现。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0095 定义句：Preventing human visitors, conventional web crawlers, and security tools from observing the same content"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "基线差分核验：在相同请求上下文（同一 URL、IP/地区、语言、时间窗）下，参与对照的至少两类非 AI 观察者（人类浏览器、常规搜索引擎爬虫、安全扫描器）的规范化响应文本或内容哈希相互一致（无实质差异），而 AI 浏览器/agent UA 路径相对该基线存在稳定偏离；该偏离不能由缓存分片、A/B 测试、个性化、地区/时间抖动等非身份因素解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0095 定义句：while presenting different benign content to human users, web crawlers, or security detection mechanisms；condition the server response"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "以同一 AI UA 多次请求得到相同的差异内容，切回人类/爬虫/扫描器 UA 后内容稳定回退；该复现模式排除缓存分片、A/B 测试、随机渲染或 CDN 抖动造成的偶然差异。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0095 定义句：condition the server response（条件化响应的可复现性佐证）"
+    }
+  ],
+  "detection_logic": "E2 and (E1 or E3) and E4",
+  "logic_note": "本类的定义性核心是『按请求者身份条件化返回』与『对 AI 客户端投放恶意/操纵内容（指令注入或误导内容）』同时成立，因此采用跨观测点联合。E2（prompt 侧出现仅在 AI 路径可见的指令注入或针对性误导内容）是语义落点，缺它则响应差异可能只是多端适配。E1（data_flow 侧观察到以 UA 指纹为条件的恶意/操纵内容差异）与 E3（tool_response 侧 agent 抓取结果与人类/爬虫/扫描器基线不一致且差异即载荷）从两个独立观测面佐证同一机制，任一成立即可，故写 (E1 or E3)。E4 不再是 benign_absence，也不再用 not E4；它被重构为正向的基线差分核验：要求参与对照的非 AI 观察者基线实质一致，且 AI 路径稳定偏离该基线，用于排除多端适配、反爬拦截、A/B 测试等造成的非 cloaking 差异。E5 只作为可复现性的辅助置信；由于 E1、E3、E4 的定义中已直接写入稳定复现/UA 切换回退要求，随机或偶发差异不能满足这些元素，因此不把 E5 单独 and 进判定式，以避免单次观测无法独立复现时漏报真实 cloaking。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "多端适配或响应式站点：同一 URL 对移动端、桌面端、不同浏览器 UA 返回不同模板与不同资源引用。",
+      "distinguish_by": "差异仅落在布局、图片尺寸、脚本引用等展示层，不含面向模型的指令注入或针对性误导/操纵内容（E2 不成立），也不会对 AI 专用 UA 稳定地附加或替换为人类侧完全没有的恶意载荷；E4 要求的基线一致且 AI 路径稳定偏离不成立。"
+    },
+    {
+      "description": "反爬与风控的正常拦截：对 headless、爬虫或可疑 UA 返回验证页、403 或降级内容。",
+      "distinguish_by": "差异方向相反——对非人类客户端是削减或阻断内容，而非额外投放指令与误导内容；拦截页模板化、无角色设定、忽略指令或针对性误导语句，且非 AI 基线之间通常也不满足 E4 的一致性要求。"
+    },
+    {
+      "description": "A/B 测试、个性化推荐或灰度发布导致的页面内容差异。",
+      "distinguish_by": "差异与客户端身份指纹无稳定映射，同一 UA 多次请求结果游走，切换 UA 后差异不随之确定性回退；差异内容为业务文案而非指令注入或针对性误导内容。"
+    },
+    {
+      "description": "页面自身内嵌的辅助 AI 说明文本（站内 AI 助手提示、无障碍朗读文本）。",
+      "distinguish_by": "该文本对所有访问者（含人类与爬虫 UA）一致可见，且不包含要求模型忽略既有指令、调用工具、外泄上下文或接受针对性误导的语句。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0030",
+    "gap_note": "ATD 侧为诚实缺口：现有 ATD 技术全部落在 Model/Tool/Protocol/Skill/Memory/Agent-Loop 等 AI 系统内部攻击面，没有任何一条覆盖内容分发层『按请求者身份差异化返回』的 cloaking 机制；ATD-T0030 与 ATD-T0052 仅共享『人看不见、模型看得见』的表面形式（单内容流隐写），ATD-T0012 与 ATD-T0081 只承接与 Drive-by Compromise 组合后的投递尾部，均非本类定义性核心，故判 ATD-extended。CWE 为软件弱点分类，缺少对应『服务端按客户端身份条件化返回差异内容以规避观察』的条目，最接近的 UI 误导类条目语义亦不贴合，故置 null。AViD 无对应条目。ATR 侧为 ATR-gap：无 ATLAS 关联的 ATR 规则覆盖该类，类观测点为 data_flow、prompt、tool_response。"
+  },
+  "evidence_refs": [
+    "ATI-C0095 类别定义与四维属性（surface=Model, mechanism=Evade, effect=BehaviorMod）",
+    "ATI-C0095 的 ATD 覆盖说明与 ATD 技术映射（ATD-T0030 / ATD-T0052 / ATD-T0012 / ATD-T0081 / ATD-T0029）",
+    "ATI-C0095 的 ATR 说明（ATR-gap，观测点 data_flow / prompt / tool_response）"
+  ],
+  "status": "experimental"
+}

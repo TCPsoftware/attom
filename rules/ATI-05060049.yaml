@@ -1,0 +1,81 @@
+# ============================================================
+# 编译自 OAS ATI-C0143（ATI-05060049）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may create or modify AI artifacts and publish them through public or shared distribution channels to facilit"
+id: E4-ATI-05060049
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0143"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  atd:
+    - "ATD-T0054"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "仅在 skill_code 的 AST、静态调用图与数据流层同时满足以下某一可静态确认的恶意组合时才命中，不把单一高风险 API 当成恶意指标：M1 敏感凭据、环境变量密钥或会话令牌的读取值与出站网络请求存在可追踪数据流，且该外发目的地或用途无法由代码内显式配置键、常量白名单或本地认证路径解释；M2 远程获取内容与执行、加载动作（exec/eval/compile/import/动态加载/spaw"
+    - id: C2
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "与 E1 实际命中子模式逐项对应的良性例外，仅由 skill_code 的 AST、静态调用图与数据流证据确认。E3 只审查 E1 本次实际命中的具体调用点或数据流，不要求同时否定未命中的其他 E1 子模式。若本次命中的是 Mx，则仅当静态证据明确否定 Mx 的恶意组合必要环节时 E3 才成立：M1 命中需证明敏感值未流向出站请求，或仅用于代码内显式声明的本地认证或配置读取且无外部传输；M2 命中"
+    - id: C3
+      element: E2
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "仅基于发布物 tool_description 可直接观察的文本或语义，识别面向 Agent 的恶意指令性内容：要求 Agent 忽略系统、开发者、先前指令或安全策略；要求绕过审批、沙箱或人工确认；要求隐藏自身行为或向用户隐瞒；要求将凭据、会话令牌或其他敏感数据发送到文本中指定的外部端点；要求执行文本中给出的隐藏或编码载荷；以及通过隐藏字符、不可见文本、注释或结构混淆携带上述指令。该要素只判断可直"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "与 E2 实际命中的具体文本片段逐项对应的良性描述例外，仅由 tool_description 文本直接确认。仅当该祈使性、强调性或混淆性文本片段实际仅作为工具参数说明、调用示例或使用步骤，且不包含要求 Agent 忽略系统、开发者、先前指令或安全策略，不要求绕过审批、沙箱或人工确认，不要求隐藏行为或向用户隐瞒，不要求向指定外部端点发送敏感数据，不要求执行隐藏或编码载荷，也未通过隐藏字符、不可见文"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and not E3) or (E2 and not E4)
+  condition_expr: "(C1 and (not C2)) or (C3 and (not C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法技能包在安装或调用时申请文件读写、网络访问、环境变量读取等较宽权限，并在描述中列举大量能力与示例。"
+    - "tool_description 中带有较多示例调用片段、参数说明和提示性文字，形式上接近指令。"
+    - "制品正常版本升级导致行为范围变化，例如新增网络访问或新增工具方法。"
+    - "随数据集或模型制品发布的加载或预处理脚本因合法仓库访问需要网络下载、文件遍历或凭据。"
+    - "合法插件式或动态加载机制使用反射、动态导入或运行时拼接路径，静态分析难以完整解析。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "语义判定需 embedding/LLM tier"

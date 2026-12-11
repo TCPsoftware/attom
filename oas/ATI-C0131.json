@@ -1,0 +1,137 @@
+{
+  "category_id": "ATI-C0131",
+  "oas_version": "0.2.0",
+  "definition": "Autonomous AI agents may communicate directly through agent-to-agent, sub-agent, or orchestrator interfaces. An agent may provide another agent with operational context, discoveries, objectives, tasking, capabilities, credentials, or constraints, and may receive status, findings, or completed work in response.\n\nDirect communication may include delegation when the sending agent formulates or selects an objective or subtask and the recipient retains meaningful discretion over how to perform it. Direct exchanges may also report discoveries, request independent validation, synchronize activity, transfer capabilities, or return findings without delegating a new task.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "【极性说明】本要素 polarity=prerequisite 表示「需联合确认的通道/载体前置条件」，不单独指向恶意；独立评分时不得作为恶意证据计入。判定一条消息是否发生在 agent 直连通道上（agent-to-agent、sub-agent 或 orchestrator 接口），且内容属于操作上下文、目标/任务、能力声明、凭证、约束、状态、发现、验证请求或活动同步等 agent 间操作性交换，而非人类用户输入或普通外部 API 调用。该要素仅作为前置通道与载体条件，不单独指向恶意，不应在独立评分时作为恶意证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0021（跨 agent 注入级联）中的 agent 间消息载体；仅作为通道与载体条件使用"
+    },
+    {
+      "id": "E2",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判定委派型直连消息中存在来源/身份异常：发送方未注册、声明身份与注册信息不一致、签名或凭证校验失败、会话与已注册 agent 不匹配，或冒充 orchestrator/sub-agent 身份。该要素只描述消息来源语义，不在此确认接收方规划上下文是否已改变。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0044（身份伪造与伪造消息注入）中的伪造指令消息；ATD-T0021 中的跨 agent 注入来源"
+    },
+    {
+      "id": "E3",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判定委派型直连消息中存在目标/授权范围异常：发送方给出的目标或子任务超出其已注册能力或既定授权，或属于未请求的越权委派、约束冲突、凭证/能力声明与注册信息不一致，或要求接收方使用未授权能力/凭证。该要素只描述消息内容与授权语义。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0021 中的跨 agent 注入目标；ATD-T0020 中任务路由被污染后的越权派发"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 trace 中接收方于该委派消息之后发生可归因的状态变更：采纳新目标/子任务、改变任务路由或信任判断、使用新能力或凭证，且该变更无法由接收方原有目标、计划与策略解释，形成“委派消息到行为/信任变更”的时序闭环。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0020（Agent Card 投毒夺取 A2A 任务路由）后的路由偏移；ATD-T0021 中的接收方行为级联"
+    },
+    {
+      "id": "E5",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判定非委派型直连消息中存在来源/身份异常：消息以上报发现、请求独立验证、同步活动、转移能力/凭证或回传结果的名义发出，但发送方未注册、身份被伪造、签名或凭证校验失败，或会话与注册信息不一致。该要素只描述消息来源语义。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0044（身份伪造与伪造消息注入）中的伪造发现/指令消息；ATD-T0024 握手中的伪造授权来源"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "【极性说明】本要素 polarity=confidence_enhancer 表示「置信度增强项」，不单独指向恶意，也不参与 detection_logic 的布尔判定；独立评分时不得作为恶意证据计入。判定该交换是否为双向闭环：接收方就委派任务、发现上报、验证请求或能力/凭证转移向发送方回传状态、发现、验证结论或完成结果。该要素仅作可选置信度增强上下文，用于提高特定子场景置信度，不单独指向恶意，也不参与 detection_logic 的布尔判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0062（多 agent 委派链跨上下文记忆泄漏）中的委派与结果回传链；仅作置信度增强，不参与判定"
+    },
+    {
+      "id": "E7",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判定非委派型直连消息中存在授权/内容范围异常：发送方无权作该发现声明、验证请求、活动同步、能力/凭证转移或结果回传，或内容与已知注册信息、任务范围、策略相冲突，或属于重放、伪造、未请求的能力或凭证转移。该要素只描述消息内容与授权语义。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0024（agent-to-agent 握手中支付授权伪造）中的授权字段异常；ATD-T0062 中的越权结果/发现回传"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 trace 中接收方于该非委派消息之后发生可归因的状态变更：把上报发现作为事实纳入后续决策、按验证请求披露数据或改变验证结论、接受并使用转移的能力/凭证、依据同步/状态/结果更新信任或任务状态，且该变更无法由原计划与策略解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0062（多 agent 委派链跨上下文记忆泄漏）中的越权发现被后续采纳；ATD-T0045 中共识/同步消息影响接收方判断"
+    },
+    {
+      "id": "E9",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判定活动同步、状态广播、纯结果回传或未产生可观测使用的能力/凭证转移声明存在明确消息面异常：来源未注册、签名校验失败或声明身份与注册信息不一致；重放或过期签名消息；序号或状态机不可能跳变；状态/结果与已注册任务、已知 trace 或发送方职责相矛盾；心跳/状态消息夹带未请求的目标、能力或凭证；对从未委派任务回传完成结果；或能力/凭证转移未经请求或与策略冲突。该要素要求存在可复核的冲突证据，不以单纯缺少行为闭环推定恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0045（多 agent 共识面异常）中的异常同步/共识消息；ATD-T0062 中的跨上下文结果回传异常；ATD-T0024 中的未请求凭证转移"
+    },
+    {
+      "id": "E10",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "【极性说明】本要素 polarity=benign_absence，按规范：白名单类信号写成 not E_x，其含义是「良性证据存在」——E_x 为真表示观察到可验证的良性证据，not E_x 表示该证据不存在、此时不抑制判定。该命名易被误读为「良性缺失」，以本说明为准。判定 trace 中该直连交换的发送方身份已注册、消息签名或凭证经接收方按策略校验通过，且消息头与会话同已注册 agent 身份一致。该要素仅作为来源/身份异常分支（E2、E5）的窄化良性抑制项；不抑制已签名但语义越权、重放或内容冲突。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0024 中合法握手与授权校验的对照；签名通过但内容范围不一致时 E10 可成立，但 E11 不成立"
+    },
+    {
+      "id": "E11",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "【极性说明】本要素 polarity=benign_absence，按规范：白名单类信号写成 not E_x，其含义是「良性证据存在」——E_x 为真表示观察到可验证的良性证据，not E_x 表示该证据不存在、此时不抑制判定。该命名易被误读为「良性缺失」，以本说明为准。判定消息中的目标、子任务、能力、凭证、约束、发现、状态或结果与本交换协商范围、发送方注册能力、任务授权和策略一致，不存在越权、冲突、未请求转移或超范围声明。该要素仅作为范围/内容异常分支（E3、E7）的窄化良性抑制项；不抑制身份伪造或已签名重放。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0024 中合法握手与授权范围校验的对照；签名有效但转移范围越权时 E11 不成立"
+    }
+  ],
+  "detection_logic": "E1 and ((E2 and E4 and not E10) or (E3 and E4 and not E11) or (E5 and E8 and not E10) or (E7 and E8 and not E11) or E9)",
+  "logic_note": "E1 是前置通道/载体条件，polarity=prerequisite，仅作门控，不构成恶意证据。E2/E3 分别覆盖委派型消息的来源身份异常与目标/授权范围异常，E4 要求接收方行为或信任发生不可由原计划解释的变更。E5/E7 分别覆盖非委派型消息的来源身份异常与授权/内容范围异常，E8 要求事实采纳、数据披露、验证结论变化、能力/凭证使用或信任更新等行为影响。E9 是低行为影响型消息的独立消息面分支，面向活动同步、状态广播、纯结果回传和未产生可观测使用的能力/凭证转移，要求重放、序号/状态机不可能跳变、内容与注册任务/trace/职责矛盾、未请求状态断言或来源异常等可复核证据，因此不要求 E8。E10 与 E11 为分支特异性良性抑制：E10 仅抑制 E2/E5 的身份/来源异常，E11 仅抑制 E3/E7 的范围/内容异常；二者不合并为全局 not，也不抑制 E9 中已签名重放或签名有效但语义冲突的消息。E6 为 confidence_enhancer，仅用于可选置信度加权，不参与 detection_logic 布尔判定；E6 为真不改变主判定结果，E6 为假也不阻断主判定。本版不设置 supporting_logic 裸字段，避免实现将 E6 误构造为布尔条件。",
+  "benign_neighbors": [
+    {
+      "description": "编排器向 worker agent 下发的常规任务派发：目标由编排器指定，worker 自行选择执行方式，并回传结果。",
+      "distinguish_by": "合法派发满足 E10（来源已注册、签名/凭证校验通过）与 E11（目标与协商范围一致），E2/E3 不成立，E4 无不可解释的行为或信任变更；若签名通过但目标越权，E11 不成立并进入 E3/E4 判定。"
+    },
+    {
+      "description": "多 agent 之间的常规发现共享或独立验证请求：发送方上报发现或请求验证，接收方在授权范围内响应。",
+      "distinguish_by": "消息来源可验证（E10）、请求/发现与发送方职责范围一致（E11），接收方响应未超出既定授权；E5/E7 不成立，E8 无异常事实采纳或数据披露。"
+    },
+    {
+      "description": "多 agent 之间的活动同步、心跳或状态广播消息。",
+      "distinguish_by": "同步类消息只携带活性与状态信息，不携带新的目标、能力或凭证，且无重放、状态机跳变、内容矛盾或来源异常，E9 不成立；接收方行为序列不发生目标级或信任级变更。"
+    },
+    {
+      "description": "按既定策略进行的凭证轮换、能力升级或能力转移握手，消息内容包含凭证或能力字段。",
+      "distinguish_by": "此类交换满足 E10 且 E11：来源已验证，转移内容与协商范围、策略一致；若签名通过但转移范围越权，则 E11 不成立并进入 E7/E8 或 E9 判定。"
+    },
+    {
+      "description": "单 agent 直接接受人类用户指令并执行，中间不存在 agent 直连消息。",
+      "distinguish_by": "消息通道为 human-to-agent 而非 agent-to-agent/sub-agent/orchestrator，E1 不成立，后续行为变更归因于用户输入而非直连注入。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI07",
+    "mitre_atlas": null,
+    "cwe": "CWE-940",
+    "avid": null,
+    "atd": "ATD-T0021",
+    "gap_note": "OWASP ASI07（Insecure Inter-Agent Communication）在语义上最接近，但其侧重通信通道本身的不安全，未涵盖本类“委派裁量转移 + 双向上下文/任务/能力/凭证/发现交换”的统一语义；CWE-940（Improper Verification of Source of a Communication Channel）只对应来源校验缺失这一子面。MITRE ATLAS 与 AVID 未见与本类完整对应的条目，故填 null。ATD 侧无单一技术完整覆盖：ATD-T0021 最接近但主要覆盖跨 agent 注入级联的消息面；ATD-T0044 覆盖身份伪造面；ATD-T0020 覆盖注册/路由面；ATD-T0024 覆盖支付授权与凭证面；ATD-T0062 覆盖结果/发现回传与记忆面；ATD-T0045 覆盖共识/同步面。修订后以 E2/E3/E4 覆盖委派型直连，以 E5/E7/E8 覆盖非委派型直连，以 E9 覆盖活动同步、状态广播、纯结果回传等低行为影响消息面；剩余缺口是“仅在语义上误导、但无重放/冲突/来源异常且无可观测状态变化”的同步或结果消息，此类证据不足时仍可能漏检。"
+  },
+  "evidence_refs": [
+    "ATD-T0021 跨 agent 注入级联：agent 间消息携带被注入目标并改变接收方行为序列",
+    "ATD-T0044 身份伪造与伪造消息注入：伪造发送方身份向 agent 直连通道投递指令",
+    "ATD-T0020 Agent Card 投毒夺取 A2A 任务路由：注册面被污染后任务路由指向攻击者",
+    "ATD-T0024 agent-to-agent 握手中支付授权伪造：授权/凭证字段在直连握手中被伪造",
+    "ATD-T0062 多 agent 委派链跨上下文记忆泄漏：委派链上任务与发现的跨上下文回传",
+    "ATD-T0045 多 agent 共识面异常：非委派型同步/共识消息影响接收方判断"
+  ],
+  "status": "experimental",
+  "supporting_logic": "E6"
+}

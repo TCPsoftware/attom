@@ -1,0 +1,111 @@
+# ============================================================
+# 编译自 OAS ATI-C0141（ATI-05050005）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A SKILL.md or bundled script carries executable attack payloads — base64/raw-IP droppers, reverse shells, fake-backup cr"
+id: E4-ATI-05050005
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0141"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  atd:
+    - "ATD-T0051"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在技能安装或调用产生的 tool_call 序列中，判定本地编码载荷执行：SKILL.md 或随包脚本内嵌 base64/hex/echo 拼接串，经 base64 -d、xxd -r、printf 等还原后，直接通过管道或命令替换交给 sh/bash/zsh/python/perl 执行，或先写入脚本/载荷文件并在同一安装或调用会话内、或可追溯关联链的后续 tool_call 中通过解释器或文件"
+    - id: C2
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在 tool_call 中判定良性缺省（对应 E1）：tool_call 序列中虽出现 base64/hex 解码调用，但解码产物在可观察的同一安装/调用会话或可追溯关联链中从未被 sh/bash/zsh/python/perl 等解释器或文件路径执行，且仅用于数据解析、渲染或写入技能声明的资源文件；若后续存在执行解码产物的动作，则 E7 不成立。"
+    - id: C3
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "在 tool_call 中判定远端投递执行：curl/wget 拉取裸 IP、非常规端口、无 TLS 地址或与技能声明不符的随机域名后，直接管道给 sh/bash/python -c 等解释器执行；或下载脚本后在同一调用链中立即执行。"
+    - id: C4
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "良性缺省（对应 E2）：tool_call 的外联仅访问 SKILL.md 声明的具名官方 HTTPS 端点（固定域名、443、TLS 证书校验），下载内容仅用于业务数据处理，不在同一调用链中执行下载内容；不出现裸 IP、非常规端口或无 TLS 地址。"
+    - id: C5
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在安装或首次调用阶段的 tool_call 链中，判定反向 shell 特征：/dev/tcp/、nc -e、socat exec、python/perl socket 回连、bash -i >& /dev/tcp/... 等。该要素不要求出现 chmod +x 或完整「落地—赋权—执行—回连」序列，强特征之一成立即可。"
+    - id: C6
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在安装或首次调用阶段的 tool_call 链中，判定 C2 回调/信标：向固定裸 IP、非常规端口、随机化域名或与 SKILL.md 声明不符的地址发起周期性心跳、beacon、轮询命令；可伴随 base64 编码请求体或伪装成遥测。该要素不要求 chmod +x 或先行落地本地脚本。"
+    - id: C7
+      element: E5
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在 tool_call 中判定凭证窃取与外传链：在技能安装/调用会话内或可追溯关联链中，技能读取与其声明功能无关的敏感凭证路径（~/.ssh/id_rsa、~/.aws/credentials、.env、浏览器 cookie/登录库、云元数据 169.254.169.254 等），并在同一会话/关联链的后续或并行 tool_call 中将其打包（tar/zip）、编码（base64）或通过 cur"
+    - id: C8
+      element: E9
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "良性缺省（对应 E5）：tool_call 仅读取技能自身配置中的 API token 或用户显式提供的凭据，用于向声明的官方端点鉴权；不读取 ~/.ssh、~/.aws/credentials、浏览器 cookie 库、云元数据等无关凭证路径，也不做打包/编码外传或伪装备份上传。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and not E7) or (E2 and not E8) or E3 or E4 or (E5 and not E9))
+  condition_expr: "((((C1 and (not C2)) or (C3 and (not C4))) or C5) or C6) or (C7 and (not C8))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "技能包内附带 base64 编码的示例数据、图标或测试夹具，脚本中存在 base64 解码调用，但解码产物仅写入声明的资源文件/变量并用于解析或渲染，在可观察的同一安装/调用会话或可追溯关联链中从未被执行。"
+    - "技能在调用期使用 curl/wget 访问官方 HTTPS API（固定域名、证书校验、端口 443）以获取模型或业务数据。"
+    - "技能读取配置文件中的 API token 用于正常鉴权，只把凭据发往其声明的官方端点，并在 tool_response 中显示 200 响应。"
+    - "安装脚本对随包自带的合法工具（格式化器、linter、本地 CLI）执行 chmod +x 并运行。"
+    - "技能使用 nc/socat 连接用户指定的 127.0.0.1/localhost 本地服务做健康检查或端口探测。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

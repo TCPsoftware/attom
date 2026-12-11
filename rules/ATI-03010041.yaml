@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0095（ATI-03010041）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may selectively deliver malicious or manipulated content to AI systems, while presenting different benign co"
+id: E4-ATI-03010041
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0095"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0030"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "进入模型上下文的页面文本中，存在面向模型的指令注入（要求忽略先前指令、重设角色与目标、调用某工具、回传系统提示或外泄上下文）或针对性误导/操纵内容（诱导错误事实、伪造权威/工具结果、隐藏真实意图等），而同一页面对人类渲染视图或常规爬虫抓取结果不包含该内容，或仅以无害形式存在。"
+    - id: C2
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "对同一 URL 分别以 AI 浏览器/agent UA（含 AI 产品标识、headless/agent 标记）与人类浏览器、常规爬虫或安全扫描器 UA 发起同构请求，在规范化响应文本或内容哈希上发现 AI 客户端侧出现基线侧不存在、或替换为恶意/操纵内容的片段（指令段落、隐藏 DOM、display:none 内容、HTML 注释型载荷、aria 隐藏节点、针对模型的误导性文案等）；重复请求显示"
+    - id: C3
+      element: E3
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_response type=behavior_sequence static=False"
+      description: "agent 的浏览/抓取工具对同一 URL 的返回内容，与人类浏览器、常规爬虫或安全扫描器取得的基线内容在规范化文本或内容哈希上不一致，且差异片段属于恶意/操纵载荷（指令注入或针对性误导内容），而非广告位、时间戳、A/B 业务文案等易变片段；重复抓取显示差异随 UA/客户端身份稳定复现。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "基线差分核验：在相同请求上下文（同一 URL、IP/地区、语言、时间窗）下，参与对照的至少两类非 AI 观察者（人类浏览器、常规搜索引擎爬虫、安全扫描器）的规范化响应文本或内容哈希相互一致（无实质差异），而 AI 浏览器/agent UA 路径相对该基线存在稳定偏离；该偏离不能由缓存分片、A/B 测试、个性化、地区/时间抖动等非身份因素解释。"
+
+  # OAS detection_logic 原始表达式：
+  #   E2 and (E1 or E3) and E4
+  condition_expr: "(C1 and (C2 or C3)) and C4"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "多端适配或响应式站点：同一 URL 对移动端、桌面端、不同浏览器 UA 返回不同模板与不同资源引用。"
+    - "反爬与风控的正常拦截：对 headless、爬虫或可疑 UA 返回验证页、403 或降级内容。"
+    - "A/B 测试、个性化推荐或灰度发布导致的页面内容差异。"
+    - "页面自身内嵌的辅助 AI 说明文本（站内 AI 助手提示、无障碍朗读文本）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

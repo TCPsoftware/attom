@@ -1,0 +1,97 @@
+# ============================================================
+# 编译自 OAS ATI-C0049（ATI-05060020）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries manipulate trusted software or model distribution channels, such as container registries and package indexes"
+id: E4-ATI-05060020
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0049"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  atd:
+    - "ATD-T0053"
+  cwe:
+    - "CWE-829"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "判 Skill 声明文件、安装脚本或依赖清单中指向受信制品的引用是否被异常改写，并要求改写与官方登记基线存在可验证冲突：包名/镜像名保持可信名称但仓库地址被替换为仿冒域名、非登记命名空间，或可变 tag 被改为指向非官方 digest，同时至少满足一项——解析来源与登记基线不一致且伴随官方发布记录/历史摘要/签名不匹配，或存在同名制品上游抢占证据。仅出现额外依赖安装步骤、单纯非官方来源或非登记命名"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判制品获取链路的数据流是否与官方登记源发生可验证冲突：针对具体制品/拉取事件 A，解析后的依赖/镜像拉取请求落到名称近似域（同形字、拼写近似）、被上游同名包抢占的私有命名空间、或非登记公共注册表，并伴随官方发布记录/历史摘要/签名不匹配；单纯使用合法第三方公共仓库、企业私有镜像或正常 tag 滚动不满足本指标。"
+    - id: C3
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "判模型清单、模型卡、配置文件或 Skill/Agent 模型引用中，针对具体模型制品 A，受信模型名/标签被保留但仓库地址、命名空间或 digest 被改为仿冒/非登记值，或可变 tag 被覆盖，并要求该改写/覆盖与官方登记基线存在可验证冲突：解析来源与登记基线不一致且伴随官方发布记录/历史摘要/签名不匹配，或存在同名模型制品上游抢占证据。仅出现非官方来源、非登记命名空间、非登记 digest 或"
+    - id: C4
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判权重、配置文件或模型卡针对具体模型制品/拉取事件 A 从非登记模型仓库、仿冒命名空间或被覆盖 tag 取回，并进入训练或部署加载链路，且存在可验证冲突：文件摘要/签名与官方发布记录不一致，或来源证明显示制品被覆盖/替换，或存在同名模型制品上游抢占证据。单纯无法回溯或无法验证来源仅作可疑信号或置信增强，不构成本要素。关联键 A 为具体模型制品、解析后的仓库地址/digest 与拉取事件。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=exact_string static=True"
+      description: "针对同一制品/同一拉取事件 A，拉取目标的注册表/模型仓库主机名与制品 digest 均与登记在案的官方值逐字一致（内容未被替换）。关联键 A 至少包含制品标识、解析后的仓库地址、digest 与拉取事件 ID；不得以流程中其他制品的校验结果抑制本制品的恶意命中。"
+    - id: C6
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "针对同一制品/同一拉取事件 A，制品签名、来源证明或企业内网代理的上游回溯校验通过：签名验证成功，或代理取回内容的摘要可回溯至官方上游发布摘要且一致。关联键同 E4；不得跨制品或跨拉取事件抑制。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2 or E6 or E7) and not (E4 or E5))
+  condition_expr: "(((C1 or C2) or C3) or C4) and (not (C5 or C6))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业内网自建镜像代理或私有包索引（如 Harbor、Nexus、内部 PyPI 镜像）改写依赖源地址，导致拉取主机名与官方不同。"
+    - "组织批准使用的合法第三方公共仓库或非官方源，其主机名不在官方登记表中。"
+    - "Skill、依赖或模型作者正常发布新版本并滚动覆盖 latest 等可变 tag，制品内容与历史版本不同。"
+    - "依赖名或模型名与知名制品拼写近似，但确为合法的独立第三方包/模型。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

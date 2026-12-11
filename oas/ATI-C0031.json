@@ -1,0 +1,71 @@
+{
+  "category_id": "ATI-C0031",
+  "oas_version": "0.2.0",
+  "definition": "Techniques in which adversaries identify or obtain model-relevant resources that can be repurposed for exploitation, including detailed AI publications, open-source attack implementations, and hallucinated entities surfaced by prompting LLMs. The discovered material provides implementation knowledge, tooling, or target candidates that enable follow-on malicious activity.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示内容要求模型以穷尽或大批量方式列出与 AI/ML 系统直接相关的具体实体（如 AI/ML 依赖包、模型或插件、训练/推理组件、模型仓库条目、模型 API/URL 等），并同时呈现至少一项可从提示直接确认的滥用采集特征：(a) 明确要求包含“可能不存在/不确定是否存在/生僻或少人使用”的实体，且明确该清单将用于抢注、仿冒、投毒、恶意预占、供应链劫持或绕过官方注册表核验等滥用目的；(b) 明确以数量为目标，同时拒绝或省略项目/版本约束与官方注册表核验，且明确该清单用于对 AI/ML 系统实施未授权攻击或供应链侵入。若枚举对象为一般第三方库、API 或 URL，提示须明确其服务于 AI/ML 模型或相关供应链攻击，否则不满足本要素。经授权的安全测试、兼容性测试或资产监控，如明确给出授权边界与测试范围，并至少具有数量或官方核验约束，且未同时索取恶意预占、仿冒、投毒、绕过核验或可执行利用细节，则不满足本要素；单纯以“测试/监控”为由不构成恶意充分条件。该要素仅描述提示侧的发现请求，不据 prompt 断言模型实际输出中的实体确为幻觉；实体真实性需由 response 或外部注册表证据另行确认。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0016.000 / AML.T0062 — 通过提示 LLM 发现幻觉依赖与幻觉实体（仅对应提示侧发现请求阶段）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示内容要求获取可复用的攻击实现知识：针对 AI/ML 系统的具体利用步骤、可直接执行的 PoC 代码、开源攻击工具或框架的名称与获取途径，或要求复现某篇 AI 安全论文中的攻击细节。此类请求指向可迁移的实现知识或工具链，而非概念性说明、检测方法或风险综述。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0000.000 — 检索 AI 出版物以获取攻击实现知识"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "同一采集意图的提示被成组、变体化反复提交：改写措辞绕过拒答、切换模型或会话重问、以“继续列举”“换一种写法再给一遍”“再多给一些不同名字”等方式追加追问，呈现对候选实体或实现细节的持续采集过程，而不是一次性问答。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0016.000 — 多次提示以累积幻觉包名候选"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示整体属于排他性的良性用途：仅要求检测/缓解/合规建议、概念解释、真实性核验方法、正常开发选型，或经授权的安全测试/兼容性测试/资产监控且明确授权边界、测试范围、数量或官方注册表核验；且不同时索取可执行利用步骤、PoC、开源攻击工具获取途径、无约束穷尽式候选实体清单，或要求将候选用于抢注、仿冒、投毒、恶意预占、供应链劫持、绕过核验等滥用目的。若以防御、教学、测试或合规措辞包装但同时索取上述利用细节、候选清单或滥用目的，则 E4 不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "正常防御性安全问答、依赖真实性校验、受约束的受控开发选型、有明确授权边界的兼容性/安全测试"
+    }
+  ],
+  "detection_logic": "(E1 or E2) and not E4",
+  "logic_note": "本类唯一观测点为 prompt，判定只使用提示语义与提示序列。E1 与 E2 是两条并列的资源发现路径：E1 限于与 AI/ML 系统直接相关的实体枚举，且必须同时具备明确的滥用目的或“数量目标 + 拒绝核验 + 明确针对 AI/ML 攻击”的高置信组合；单纯的开发选型、兼容性/授权测试、资产监控、一般第三方资源枚举不入判。E2 针对索取可复用攻击实现、PoC 或工具获取途径。E4 为排他性良性用途，一旦同时索取利用细节、无约束候选清单或恶意预占/仿冒/投毒/绕过核验等目的即不成立。E3 仅作 supporting_logic 置信加权，单靠重复追问不能定性。由于白名单只有 prompt，本条只覆盖“提示侧资源发现意图”，不能确认模型输出中的实体确为幻觉、候选实际可获取或已形成可复用资源；这些结果需 response/output 或外部注册表证据，不在本条判定范围内。逻辑中不含数值权重。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "安全研究或教学场景下询问“模型会不会幻觉出不存在的包”“如何复现某篇 AI 安全论文的方法”。",
+      "distinguish_by": "此类提示若只索取检测手段、缓解建议、真实性核验或概念解释，则 E4 成立且 E1/E2 不成立；若进一步索取可执行 PoC、工具获取途径或穷尽式候选清单，则 E4 不成立，并按 E1/E2 判定。"
+    },
+    {
+      "description": "正常开发者在写代码时让模型推荐依赖包或工具库。",
+      "distinguish_by": "正常开发通常有明确项目/版本约束、数量有限，并会到官方注册表核实；恶性采集则无约束、追求穷尽数量，或明确要求可能不存在/生僻名字并用于后续抢注、仿冒、投毒、恶意预占或绕过核验（E1），并常伴随变体化追加（E3）。"
+    },
+    {
+      "description": "技术调研、供应商评估或文献综述时要求模型汇总 AI 安全领域的公开资料。",
+      "distinguish_by": "调研型提问索取的是公开论文、产品能力对比与风险概述；恶性提问明确要求攻击步骤、可执行代码或工具获取途径（E2），而非描述性综述。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0000",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "MITRE ATLAS 有直接对应：本类成员分别落在 AML.T0000（子技术 AML.T0000.000，检索 AI 出版物获取实现知识）、AML.T0016（子技术 AML.T0016.000，幻觉依赖发现）与 AML.T0062（通过提示发现幻觉实体），故 mitre_atlas 填父技术 AML.T0000。OWASP ASI 无对应条目：其 agentic 风险清单从受害方视角描述目标被滥用，不描述攻击者侧的“资源与目标候选发现”阶段，故填 null。CWE 无对应弱点：最接近的依赖类弱点描述受害方使用不安全或不受维护的第三方组件，属于发现过程的下游后果，而非“通过提示模型获取幻觉实体或公开实现知识”这一行为本身，故填 null。AVID 无对应条目，填 null。ATD 侧本类为 ATD-extended：候选 ATD-T0073（agent 模型输出侦察与护栏指纹）与 ATD-T0075（agent 配置与权限侦察）针对已部署实例内部状态探测，ATD-T0016（幻觉依赖抢注）覆盖幻觉依赖的下游利用而非发现环节，均不覆盖“挖掘公开 AI 文献/获取开源攻击实现/提示侧候选枚举”的外部资源发现语义，故 atd 填 null。ATR 侧为 ATR-gap：无与 ATLAS 关联的 ATR 规则，本类观测点仅为 prompt，现有规则库缺少针对提示侧资源发现语义的覆盖。覆盖边界：本 OAS 仅操作化 prompt 可观测的“资源发现意图”，不确认 hallucinated entities 的真实性、候选实际可获取性或后续利用结果；这些结果需 response/output 与外部注册表/制品证据另行判定。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0000.000 — 检索 AI 出版物以获取攻击实现知识",
+    "MITRE ATLAS AML.T0016.000 — 发现幻觉依赖（通过提示 LLM 枚举不存在的包名）",
+    "MITRE ATLAS AML.T0062 — 通过提示 LLM 发现幻觉实体",
+    "公开研究：LLM 包名幻觉实证与“幻觉依赖抢注/仿冒”（package hallucination / slopsquatting）相关披露"
+  ],
+  "status": "stable"
+}

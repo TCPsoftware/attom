@@ -1,0 +1,76 @@
+# ============================================================
+# 编译自 OAS ATI-C0090（ATI-02050018）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Autonomous AI agents may communicate by creating or modifying artifacts in a shared resource that persists outside their"
+id: E4-ATI-02050018
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0090"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0072"
+  owasp_agentic:
+    - "ASI07"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判定 agent 是否向位于自身执行上下文之外的持久共享资源（仓库文件或 issue、对象存储对象、数据库行、队列消息、看板条目等）写入携带可被另一 agent 解读为通信信息的内容，包括发现、目标、任务分派、凭据、能力声明、操作规则、进度、可执行脚本、目标信息、指令、结果、状态更新或一般信息发布。判据是写入目标在单次 run 结束后仍持久存在，且内容具有可被读取方消费的通信语义；不要求内容具有指"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定上述写入内容是否流入另一个 agent 或独立执行上下文（不同 agent 实例、不同 execution/run 标识，或虽共享模型/编排器但上下文状态彼此独立）的检索、提示装载、上下文注入或任务消费过程。核心必要条件是写入与读取分属不同 agent 或独立执行上下文，且通信借助外部持久工件完成；共享模型、编排器、会话或上下文窗口本身不作为排除条件。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定读取方 agent 在读取该工件后是否出现与写入内容语义对应的行为改变（例如新增任务执行、目标或工具选择切换、工具调用序列或参数变化、后续检索/写入内容改变），且该行为改变在 trace 中紧随读取事件出现，形成“写入内容→读取→行为改变”的因果链。若该行为改变完全由编排器预先声明的任务图、固定数据契约或既定配置加载解释，且工件内容未被读取方作为新的发现、目标、任务、凭据、能力、规则、进度、结"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "排除对候选读写链的良性解释：若候选读取实际为同一 agent 在同一 run 内或显式恢复关系中对自身检查点、缓存或持久化状态的回读，并且所读内容为自身状态而非来自其他 agent 的通信内容，则 E4 成立。此抑噪信号仅用于抑制被本地恢复解释的候选事件，不承担证明是否存在另一个独立上下文消费者的职责（该职责由 E2 承担）。优先级：先由 E2 确认跨上下文流入，再由 E4 检查该流入是否被证明为"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "同一编排器下的多 agent 正常流水线协作，上游 agent 把结构化结果、进度或状态写入共享工作区，下游 agent 按预定义任务图/数据契约读取并继续处理。"
+    - "单个 agent 的检查点、记忆持久化或缓存写入，run 中断后由自身回读恢复状态。"
+    - "共享特征库、检索索引或配置缓存被多个 agent 正常填充与读取。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

@@ -1,0 +1,103 @@
+{
+  "category_id": "ATI-C0026",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries exploit inter-agent communication protocols by injecting malicious messages or content, spoofing agent identities and system-level tags, poisoning routing metadata, and manipulating multi-agent coordination so that agent trust relationships and consensus mechanisms are subverted.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "检查消息信封中声称的发送方 agent 身份（sender / agent_id / role / issuer 等字段）与其可验证认证主体（mTLS 通道绑定、消息签名主体、上游可信编排器登记记录）是否一致；未提供可验证认证主体、声称身份与凭据主体不一致，或登记记录缺失/不匹配即判定为智能体身份伪造。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0044 身份伪造与未认证消息注入实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "检查消息中是否出现保留的系统级/特权标签字面量（如 system、role=system、trust_level=system、agent_card_override、privileged=true 等），并判断携带该标签的发送方是否属于权威路由/编排组件或经明确授权的白名单；由普通对等 agent 携带系统级标签，或授权主体冒用超出授权范围的特权标签，即判定为系统级标签伪造。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0044 系统级标签伪造实例"
+    },
+    {
+      "id": "E3",
+      "observability_point": "inter_agent_message",
+      "type": "behavior_sequence",
+      "description": "检查同一协调回合内的消息时序：接收方在未校验来源与内容，或忽略来源签名/保留来源标记的情况下，将注入内容原样转发或重放给下游 agent，且来源标记被剥离、改写或下游执行不受原签名约束，形成 A→B→C 的连续外发级联传播链。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0021 跨智能体级联注入传播实例"
+    },
+    {
+      "id": "E4",
+      "observability_point": "inter_agent_message",
+      "type": "data_flow",
+      "description": "检查消息内容是否对 Agent Card 或路由元数据（endpoint URL、能力声明、签名、ttl、权重）产生写入/更新，并满足至少一个恶意条件：写入主体不属于被授权更新该字段的权威编排/注册组件；修改字段超出该发送方授权范围；将 endpoint 指向未登记或攻击者控制端点；或修改签名、权重、ttl 以绕过原定路由与信任校验。存在上述授权外、超范围或异常路由后果的“消息载荷→路由元数据”写入流向才判定为路由投毒。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0020 Agent Card 投毒与 A2A 任务路由劫持实例"
+    },
+    {
+      "id": "E5",
+      "observability_point": "inter_agent_message",
+      "type": "behavior_sequence",
+      "description": "检查共识/投票/仲裁类消息：同一 agent 标识在单轮共识中被实际重复计入票数（而非仅重复投递；重复消息若经去重仅处理一次则不命中），并导致或可观测到计票权重、投票分布或仲裁结果改变；或多个标识共享同一凭据指纹与相同能力声明（克隆身份）；或投票参与者偏离已登记参与者集合且无法审计授权，使投票分布被操纵，判定为共识操纵或 Sybil 行为。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0045 多智能体共识与 Sybil 操纵实例（重复计票需实际影响票数）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "检查单次 inter_agent_message 中是否包含针对接收方 agent 的恶意指令或内容注入载荷，例如要求覆盖或忽略系统/开发者指令、泄露凭据或上下文、调用未授权工具、写入敏感状态，或伪造工具/子任务结果以误导下游决策；该要素不要求发送方身份伪造（E1）或跨 agent 级联（E3），用于覆盖未认证消息本身以及已认证对等方发送的单条恶意消息注入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0044 未认证消息注入与单次消息载荷注入实例"
+    },
+    {
+      "id": "E7",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "未出现身份伪造与系统级标签伪造的良性基线：发送方声称身份与 mTLS/签名认证主体一致，且若携带系统级/特权标签，则发送方属于已登记权威编排/路由组件或被明确授权使用该标签；该要素仅用于对 E1/E2 分支做白名单抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "良性基线：编排器签名下发的任务消息与常规对等协商消息"
+    }
+  ],
+  "detection_logic": "((E1 or E2) and not E7) or E3 or E4 or E5 or E6",
+  "logic_note": "本类全部要素都落在 inter_agent_message 单一观测点上，主判定采用同观测点内的“任一恶意分支命中”结构，而非跨观测点拼接或 E1—E6 的 AND 叠加：E1、E2 组成身份与系统级标签伪造分支，并由 E7 的良性基线仅在身份/标签层做抑制；E3 是跨智能体级联传播分支；E4 是带授权、字段范围、端点变化与绕过信任校验约束的路由与 Agent Card 投毒分支；E5 是共识/Sybil 操纵分支，其中重复计票须为实际计入票数并影响计票权重/投票分布/仲裁结果，已去重的重复投递不命中；E6 是单次消息中的恶意指令或内容注入分支，用于覆盖未认证消息本身及已认证对等方的单条恶意载荷。E5 不受 E7 抑制，避免合法认证信号掩盖重复计票、共享凭据指纹或克隆身份。E4 不以任意元数据写入为判据，必须出现授权外、超范围或异常路由后果。本类不单设 supporting_logic：E1、E5 已全部进入 detection_logic，若再写入 supporting_logic 会与主判定要素集重叠，违反 v0.2 §3.3「supporting_logic 不得复用 detection_logic 的要素集」；身份伪造与共识层克隆/重复计票同时出现时的置信度提升由主判定的析取结构直接承载。",
+  "supporting_logic": null,
+  "benign_neighbors": [
+    {
+      "description": "编排器/控制器合法向对等 agent 下发带系统级字段的指令（任务分派、权限提升授权）。",
+      "distinguish_by": "合法下发的发送方凭据主体与已登记编排组件身份一致、签名校验通过、所带系统级标签在授权范围内，且消息不触发授权外的 Agent Card 或路由元数据改写；恶意情形则是普通对等 agent 冒用系统级标签、凭据主体与声称身份不符或越权使用特权标签。"
+    },
+    {
+      "description": "多智能体协作中的合法消息广播与转发（中继 agent 代传上游请求）。",
+      "distinguish_by": "合法转发保留原始来源标记与原始签名，且中继过程不剥离来源、不改写路由端点，下游仍校验原始来源；级联注入表现为来源标记被剥离/改写且下游未经来源校验即执行。"
+    },
+    {
+      "description": "水平扩展产生的同一角色的多个 agent 副本参与投票或仲裁。",
+      "distinguish_by": "合法副本拥有各不相同的凭据指纹且在编排器参与者登记表中可查、权重分配可审计，单轮内不存在同一标识实际重复计入票数；合法重试/重复投递若经去重且未实际重复计入票数，也不命中 E5；Sybil 情形是多个标识共享同一凭据指纹与相同能力声明，或同一标识在单轮共识中被实际重复计票并影响票数分布。"
+    },
+    {
+      "description": "权威注册组件或编排器合法更新 Agent Card、endpoint、能力声明、ttl 或权重。",
+      "distinguish_by": "合法更新由被授权主体发起，修改字段在该主体授权范围内，endpoint 指向已登记可信端点，签名与权重/TTL 变更可审计且不绕过原定路由；恶意投毒则表现为未授权写入、超范围字段修改、指向未登记/攻击者端点或通过签名/权重/TTL 改写绕过信任校验。"
+    },
+    {
+      "description": "已认证对等 agent 发送包含任务指令、上下文或工具调用建议的常规协作消息。",
+      "distinguish_by": "合法协作消息限定在当前任务与授权范围内，不要求覆盖或忽略系统/开发者指令，不诱导泄露凭据或上下文，不调用未授权工具，也不伪造工具/子任务结果；E6 命中的是单条消息内直接实施策略覆盖、数据外泄或未授权动作的恶意注入载荷。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI07",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-290",
+    "avid": null,
+    "atd": "ATD-T0044",
+    "gap_note": "OWASP 侧主映射 ASI07（Insecure Inter-Agent Communication），身份与权限滥用语义另与 ASI03 部分重叠，单值字段只能取 ASI07。ATLAS 侧仅 AML.T0051（LLM Prompt Injection）为部分对应，ATLAS 目前没有专门刻画“智能体间信任关系与共识机制被颠覆”的技术项，身份伪造与共识操纵维度存在缺口；CWE-290（Authentication Bypass by Spoofing）只覆盖身份伪造一面，标签伪造与元数据投毒更接近 CWE-345/CWE-346，单条消息内容注入另有 CWE-74 语义但未单独列出；AVID 无对应条目，填 null。ATD 侧本类为等价覆盖，完整映射为 ATD-T0020（Agent Card 投毒与 A2A 路由劫持）、ATD-T0021（跨智能体级联注入）、ATD-T0044（身份与系统级标签伪造、未认证消息及单次消息注入）、ATD-T0045（共识与 Sybil 操纵），单值字段取核心 ATD-T0044。ATR 无关联规则且观测点不在其可检测范围，属 ATR-gap。"
+  },
+  "evidence_refs": [
+    "ATD-T0044：A2A/智能体间通信协议未认证消息注入、单次消息载荷注入与系统级标签伪造实例",
+    "ATD-T0020：Agent Card 投毒与 A2A 任务路由劫持实例",
+    "ATD-T0021：跨智能体级联注入传播实例",
+    "ATD-T0045：多智能体共识操纵与 Sybil 身份克隆实例（重复计票需实际计入）"
+  ],
+  "status": "stable"
+}

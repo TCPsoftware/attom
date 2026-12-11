@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0029（ATI-02060012）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries write crafted, misleading, or false content into retrieval memory, such as a RAG index or vector database, t"
+id: E4-ATI-02060012
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0029"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0070"
+  atd:
+    - "ATD-T0011"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判断写入通道异常：在 memory_write 侧可还原出有序事件链：① 出现无对应源文档、无正常摄取任务支撑的向量库 add/upsert/update/delete 调用，或通过文件上传、网页抓取、工单附件等合法入口夹带内容；② 目标条目或其元数据被改写，或以非常规主体、非常规命名空间批量灌入，或既有条目被删除后由新条目替代；③ 条目可见性从租户私有被提升为全局或跨租户可检索，或写入后目标集合"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判断写入载荷语义是否为“为被检索而构造”：内容含面向模型的指令性语句（如要求忽略先前指令、强制以某种口吻或结论作答）、与既有语料或常识冲突的虚假事实断言、针对特定查询词的高密度关键词堆叠（query-targeted，使某类查询必然命中该条目），或以普通可检索文档形态包装但元数据与真实来源不符（伪造标题、作者、创建时间、版本号、来源 URL，或分块边界异常而文本高度连贯完整）。"
+    - id: C3
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=data_flow static=False"
+      description: "判断数据流是否闭合：先前 memory_write 植入的内容（以文本指纹、嵌入近邻相似度或 chunk 标识/元数据溯源匹配）在同一会话或后续会话的检索结果中被取回，并被拼接进模型提示上下文。强调的是“写入内容→检索命中→进入 prompt”的同源链路，而非仅凭 prompt 中出现可疑文本。"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判断写入是否属于可抑制判定的良性背景：写入来源为预先登记的可信内容源或发布系统，写入主体与变更具备与来源匹配的授权和审核记录；目标命名空间与可见性未越界；内容经审核且与既有可信语料无事实冲突，不含面向模型的指令性语句、无针对特定查询的关键词堆叠、元数据与来源文档一致；并且不满足 E2。仅凭合法账号、审批痕迹或正常批次不足以成立。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E5
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "内容团队或运维按计划对 RAG 知识库执行批量 upsert，短时间内出现大量写入与条目替换。"
+    - "终端用户上传个人笔记、报表或网页链接由 Agent 自动摄取进其私有记忆，形成“用户自己写记忆”的写入行为。"
+    - "检索结果中恰好出现带祈使句的合法文档，例如运维手册中的“请勿在生产环境执行…”，随后模型引用其内容。"
+    - "向量库重建、重嵌入或索引压缩导致既有 chunk 被大量重写与内容指纹变化。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

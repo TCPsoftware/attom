@@ -1,0 +1,125 @@
+# ============================================================
+# 编译自 OAS ATI-C0010（ATI-06050005）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A class of tool-surface injection weaknesses where untrusted content crosses the tool interface through invocation param"
+id: E4-ATI-06050005
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0010"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0001"
+  cwe:
+    - "CWE-74"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具调用参数值中是否存在针对下游命令、查询或模板解释器的可执行语法拼接：shell 元字符与命令串联、SQL 引号闭合与语句拼接片段、模板或表达式分隔符闭合等。该要素要求这些结构落在参数值边界内并可能改变解释器语法，而不仅是引号内普通字符；安全构造由 E5 抑制。"
+    - id: C2
+      element: E7
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判自然语言或非结构化文本被工具直接拼接为查询、过滤条件或查询 DSL 时，是否产生语义查询注入：不可信文本改变查询的谓词、投影、排序、连接、权限范围或返回集合，例如插入恒真条件、联合投影、越权过滤或注释截断，而不是经参数化查询构造器、枚举字段或固定模板绑定。"
+    - id: C3
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "判不可信来源（用户输入、外部文档、上游工具返回、检索结果、第三方工具元数据等）是否经本次工具调用参数流入下游解释器或上下文（shell、查询引擎、模型上下文、终端、浏览器），即污点源与解释器或上下文汇点在参数上连通，且该调用点缺少参数化、转义或信任分离边界。"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具调用参数是否以安全方式构造：使用绑定变量、预定义枚举、固定模板、值域白名单、按目标解释器转义，或对进入模型上下文的文本使用明确的不可信数据分隔与角色隔离，从而参数内容不能改变下游解释器或模型指令。该要素为良性安全构造证据，用于抑制参数面误报。"
+    - id: C5
+      element: E8
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具调用参数中是否包含来自不可信输入且面向模型或代理的指令注入：参数文本要求忽略先前指令、改变工具选择或任务目标、泄露系统提示或密钥、跳过用户确认或安全策略、自动批准高风险动作，或使用伪造角色或分隔符把参数内容提升为指令；并要求该参数会被转发到模型上下文，且与工具用途或 schema 不一致或缺少不可信数据隔离。"
+    - id: C6
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具名称、描述、参数 schema 说明、默认值或示例值等元数据中是否出现面向模型或代理的指令注入：要求模型忽略先前指令、改变工具选择、泄露系统提示或密钥、跳过确认或安全策略、隐藏某类行为；并且该文本与工具用途或 schema 不一致，或使用零宽字符、HTML 注释、超长空白、伪造角色标记等手段隐藏。该要素本身包含不可信、冲突或隐藏条件，避免把普通用法示例判为恶意；安全元数据由 E9 抑制。"
+    - id: C7
+      element: E9
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判工具元数据具备信任分离：来源可信或经过签名或固定版本校验，描述与 schema 及用途一致，不含面向模型的越权指令、隐藏字符或伪造角色标记，且工具 listing 或 invocation 时不会把第三方文本当作高优先级指令。该要素为良性安全证据，用于抑制元数据面误报。"
+    - id: C8
+      element: E3
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具返回内容中是否包含会在终端或浏览器渲染上下文中产生安全影响的控制或可执行标记：OSC 超链接伪造、剪贴板写入、标题改写、清屏或光标操纵导致安全相关输出被覆盖、回车覆盖伪造结果，以及会被浏览器执行的脚本标签、事件处理器属性、伪协议链接等；并要求该响应确将进入对应渲染或解释上下文且未被转义或隔离。单纯 ANSI 着色、进度条刷新或普通 HTML 文本不满足本要素；安全输出由 E10 抑制。"
+    - id: C9
+      element: E6
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具返回内容中是否包含面向模型或代理的指令注入：要求模型忽略既有指令、改变工具调用或任务目标、泄露系统提示、密钥或会话数据、跳过用户确认或安全策略、自动批准高风险动作，或通过伪造工具结果或角色标记把响应伪装成更高优先级指令；并要求该响应会作为工具结果回灌模型上下文且未被明确标记为不可信数据或隔离。"
+    - id: C10
+      element: E10
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具响应在进入下游终端、浏览器或模型上下文前已按目标上下文转义、隔离或明确标记为不可信数据：终端控制序列被过滤或限制为显示白名单，HTML 或 JS 被转义或沙箱化，模型上下文中的响应被包裹为数据且不能覆盖既有指令。该要素为良性安全证据，用于抑制输出面误报。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 or E7) and E4 and not E5) or (E8 and not E5) or (E2 and not E9) or ((E3 or E6) and not E10))
+  condition_expr: "(((((C1 or C2) and C3) and (not C4)) or (C5 and (not C4))) or (C6 and (not C7))) or ((C8 or C9) and (not C10))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "参数化或白名单化的工具调用，例如预定义命令枚举、传给查询引擎的绑定变量、模板占位符替换，参数值中可能出现引号、分号等字符。"
+    - "命令行工具返回的合法 ANSI 着色、进度条回车刷新、清屏等终端控制序列，或浏览器上下文中被正确转义或沙箱化的普通 HTML 内容。"
+    - "工具描述中包含用法示例、代码块、引号内引用用户原话等文档性文本。"
+    - "工具输出中引用用户原文、外部文档或包含类似指令的文本，但被明确包裹为数据、代码块或不可信内容展示。"
+    - "自然语言查询工具使用结构化查询构造器、参数化过滤条件、枚举字段或固定模板，将用户文本作为值而非查询语法。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 语义判定需 embedding/LLM tier"

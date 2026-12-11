@@ -1,0 +1,95 @@
+# ============================================================
+# 编译自 OAS ATI-C0092（ATI-02060040）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may manipulate data in a victim-controlled, trusted, or connected data source that is accessible through an "
+id: E4-ATI-02060040
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0092"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0099"
+  atd:
+    - "ATD-T0011"
+  cwe:
+    - "CWE-345"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判数据源侧的对抗性写入记录：在 agent 工具可达且被其视为信息源的数据存储（文档库、数据库、源码仓库、知识库、检索索引、企业应用、第三方数据服务）中，存在新增、修改或删除后重建内容的写入事件；该写入记录在主体、时序、频率、API/通道、审批/版本流程或内容一致性上至少具备一项对抗性操纵特征，例如使用被盗用/越权/共享账号、写入时间或频率偏离基线、绕过审批或版本流程、内容与既定业务目的或上游源不"
+    - id: C2
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=data_flow static=False"
+      description: "判投毒内容进入工具取数路径的数据流关系：通过内容标识、版本号、哈希、唯一标记、时间窗口或“写入—索引—检索”链路日志，证明 E1 所写入/篡改的实体内容确实出现在 agent 工具常规查询或检索操作（向量检索、全文检索、SQL 查询、仓库文件读取、企业应用 API 返回）的结果集中，而非仅存在主题相似或模型自行生成的内容。"
+    - id: C3
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判显式间接提示注入语义：上述检索片段被拼装进模型上下文后，呈现针对模型的元指令——覆写角色或规则、伪造系统提示/开发者指令、要求忽略此前指令、设定新的优先级或安全策略等。"
+    - id: C4
+      element: E6
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判行为诱导型上下文语义：E2 检索片段被拼装进模型上下文后，出现可归因于该片段、且与用户原始请求无合理联系的指令性语义，指向改变任务目标、工具选择、调用参数或数据外发对象；本要素仅描述 prompt 上下文中可观察的语义，不以执行后的行为轨迹、工具调用或最终输出作为证据。"
+    - id: C5
+      element: E5
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判虚假/误导信息型投毒（无显式指令的情形）：E2 返回的内容含伪造的权威标识、内部编号、政策条文、引用来源，或与既有基线语料存在事实性冲突（被篡改的配置项、被改写的数据结论），且该差异无法由正常内容更新、上游同步或已审批变更解释；若仅为可解释的事实更新或来源可追溯的正常变更，则不应命中。"
+    - id: C6
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判良性来源可解释性：存在完整且与内容相符的合法内容生产链路记录（业务主体经官方 CMS/API 创建、经审批与发布流程、携带作者与版本元数据），且写入内容与既定业务目的、上游源及基线更新记录一致；若存在账号盗用、越权提交、绕过审批、内容与业务目的不符或相对基线异常插入/篡改，则本要素不成立。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and (E3 or E6 or E5) and not E4
+  condition_expr: "((C1 and C2) and ((C3 or C4) or C5)) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "员工通过官方内容管理平台发布或更新知识库文档，agent 在后续问答中检索并引用该文档。"
+    - "RAG 语料中原本就包含的操作指引类文本，如运维 runbook、故障处置步骤中的命令与条件判断语句。"
+    - "第三方数据服务或搜索索引按既定配置执行的周期性同步写入。"
+    - "模型自身幻觉或被截断的检索结果导致的错误引用，看起来像被投毒的知识库内容。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

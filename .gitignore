@@ -1,0 +1,42 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Temporary / scratch
+_temp/
+*.tmp
+*.bak
+*.orig
+
+# Scratch output from re-running a model-dependent stage.
+# The shipped results live in data/, oas/ and taxonomy/ and are never written here.
+scripts/_out/
+
+# LaTeX output (figures are committed as PDF, source builds are not)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# Local overrides
+config.local.json5
+*.local.json
+
+# Large intermediate artifacts not meant for release
+runs/
+pilot_logs/
+*.zip

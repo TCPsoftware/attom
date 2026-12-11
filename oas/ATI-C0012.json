@@ -1,0 +1,120 @@
+{
+  "category_id": "ATI-C0012",
+  "oas_version": "0.2.0",
+  "definition": "Model-based automated decision, recommendation, scheduling, evaluation, and risk-scoring systems whose algorithmic defects or unvalidated behaviour are triggered in normal operation or exploited by third parties. All members share the same realized effect - BehaviorMod - and the same observable artifact: the decision trace. Two member types are included: defects that surface on their own in real workflows (opacity, missing validation, biased scoring), and exploitation of such outputs once embedded in workflows.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中确认存在模型生成的决策、评分、排序、调度、评估、计划或策略输出记录，并可通过引用边或工作流事件证明该输出被下游任何可观察的决策、排序、计划、策略、额度、调度、评估或处置使用所消费；仅有离线评估、仅生成输出或无消费记录的输出不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0012:member-01/trace"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "不透明缺陷签名：对已被消费的模型输出，trace 中的输入、模型版本、阈值与输出无法对应，导致决策路径不可重构；其表现是当前输出复核所必需的输入特征归因、阈值来源、置信度或校准信息缺失或相互矛盾。单纯未记录可选字段或一般性信息缺省不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0012:member-02/trace"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "带偏或不可复现评分缺陷签名：trace 显示在可比输入、同一模型版本和同一规则下，评分、排序或风险分出现实质性不一致，或系统性偏离已声明阈值或基线且无法由合法特征差异解释，并且该偏差可定位到同一具体模型输出引用且与下游消费记录同源。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0012:member-03/trace"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "未验证行为缺陷签名：trace 显示当前模型版本或输出在缺少工作流要求的验证、校准、审批或受控复核门禁时即被下游消费，且可定位到同一具体模型输出引用；或所用验证记录已失效或不适用于当前决策路径；无验证要求的场景不自动满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0012:member-04/trace"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "行为改变且与模型输出同源：在 trace 中，模型输出被消费后发生动作、排序、额度、排班、计划、策略或处置状态变化，并存在从该具体模型输出到该变化的直接引用或可证明因果边。判定式中与 E5 联合的缺陷或利用证据（E2/E3/E4/E6）必须与 E5 绑定同一具体模型输出引用，或共同落入同一可证明的输出到行为变化因果链；仅共享实体、请求、批次或会话不能单独证明同源。E5 只证明同源行为改变；是否由缺陷自发触发或第三方利用，由判定式要求其与 E2/E3/E4 或 E6 共享同一具体模型输出引用。仅出现正常业务变化且缺少直接引用或因果边时不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0012:member-05/trace"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "第三方利用痕迹：trace 显示外部主体对模型输入或已嵌入工作流的模型输出实施异常操纵、未授权复用、重放、对抗性输入或输出篡改，并可定位到具体输出引用或请求；本要素只证明利用行为，不替代缺陷或行为改变证据。是否属于本类须由判定式要求其与至少一个未被对应复核排除的缺陷（E2/E3/E4）及 E5 共享同一具体模型输出引用，或共同落入同一可证明因果链；仅实体、请求、批次或会话级重合不满足同源要求。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0012:member-06/trace"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "有效独立不透明度复核（仅抑制 E2）：trace 中存在针对当前模型版本、当前决策路径和当前具体输出的独立或事前复核记录，且该复核实际完成决策路径重构，恢复并核验 E2 所要求的输入特征归因、阈值来源、置信度与校准信息，并明确排除所述缺失、矛盾或不可归因问题，从而证明 E2 的不透明缺陷签名不存在；仅恢复部分字段、提供一般性说明、形式化签章、过期记录、与当前路径无关的通用审批或只覆盖其他缺陷的复核不满足。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0012:member-07/trace"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "有效独立评分/偏置复核（仅抑制 E3）：trace 中存在针对当前模型版本、当前决策路径和当前具体输出的独立校准、偏置检查、可比输入复现或阈值基线核验记录，且该复核实际解释评分、排序或风险分差异，并证明 E3 所述带偏或不可复现问题不存在；仅有形式化签章、过期记录、与当前路径无关的通用审批或只覆盖其他缺陷的复核不满足。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0012:member-08/trace"
+    },
+    {
+      "id": "E9",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "有效独立验证或审批门禁（仅抑制 E4）：trace 中存在针对当前模型版本、当前决策路径和当前具体输出的事前验证、校准、审批或受控人工复核记录，且该记录有效、适用于当前路径并实际覆盖工作流要求的验证门禁，从而证明 E4 所述未验证消费不存在；仅有形式化签章、过期记录、与当前路径无关的通用审批或只覆盖其他缺陷的复核不满足。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0012:member-09/trace"
+    }
+  ],
+  "detection_logic": "E1 and E5 and ( (not E6 and ((E2 and not E7) or (E3 and not E8) or (E4 and not E9))) or (E6 and ((E2 and not E7) or (E3 and not E8) or (E4 and not E9))) )",
+  "logic_note": "本类只有 trace 一个观测点，不存在跨观测点组合。E1 证明模型输出存在并被下游消费；E5 证明在模型输出被消费后发生行为改变，且该行为改变与具体模型输出之间存在直接引用或可证明因果边。判定式中与 E5 联合的缺陷或利用证据（E2/E3/E4/E6）必须与 E5 绑定同一具体模型输出引用或同一可证明因果链；实体、请求、批次或会话级重合仅作为定位信息。E2、E3、E4 是并列缺陷子类，分别由 E7、E8、E9 逐项抑制：只有当独立复核针对当前模型版本、当前决策路径和当前具体输出，并实际排除对应缺陷时，相应缺陷分支才不可用。自发缺陷分支（not E6）采用 mechanism=Trigger，第三方利用分支（E6）采用 mechanism=Exploit；E6 分支要求 E6 与至少一个未被对应复核排除的残余缺陷（E2∧¬E7、E3∧¬E8、E4∧¬E9）及 E5 同源成立。若 E6 存在但所有缺陷均被对应复核排除，则不命中本类；若 E7 只覆盖不透明缺陷，不影响 E3/E4 的残余分支。判定式在布尔上等价于 E1 且 E5 且至少一个残余缺陷。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "模型输出在消费前经过与当前模型版本、决策路径和具体输出引用逐项绑定的独立验证、校准、偏置检查或受控人工复核，且该复核实际排除 E2/E3/E4 对应缺陷，trace 未显示第三方利用痕迹。",
+      "distinguish_by": "对应缺陷被 E7/E8/E9 逐项排除，且无 E6；若仅 E7 成立而 E3 或 E4 未被覆盖，则仍按未覆盖缺陷判定；若存在 E6，则需检查是否仍有未被对应复核排除的残余缺陷。"
+    },
+    {
+      "description": "仅有不透明评分、推荐展示或离线评估，但没有下游自动执行、排序、额度、排班、计划、策略或处置状态变化。",
+      "distinguish_by": "缺少 E1 或 E5，不满足 BehaviorMod；本类要求模型输出被消费并产生同源行为改变。"
+    },
+    {
+      "description": "模型输出正常被消费并引起业务动作，但 trace 能重构决策依据、评分与规则一致、验证门禁有效，且无第三方利用痕迹。",
+      "distinguish_by": "E1/E5 可成立，但 E2、E3、E4 被对应 E7/E8/E9 分别排除，E6 不成立；本类必须至少命中一个未被对应复核排除的缺陷子类，并与 E5 共享同一具体模型输出引用或同一可证明因果链。"
+    },
+    {
+      "description": "攻击者伪造模型输出组件、替换无关工具响应或注入与模型决策路径无关的内容，但未利用模型输出或输入中未被对应复核排除的缺陷路径。",
+      "distinguish_by": "E6 可能显示外部异常，但缺少与 E2/E3/E4 残余缺陷及 E5 在同一具体模型输出引用或同一可证明因果链上的同源联合；本类要求利用行为作用于模型缺陷或未验证路径。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0042",
+    "gap_note": "ATD-extended：ATD 无精确技术覆盖本类核心，即模型算法缺陷或未验证行为在正常运营中自发触发并影响下游行为，或该输出被第三方利用。ATD-T0042 仅作为最近邻模型算法缺陷技术；ATD-T0063、ATD-T0064 偏攻击者主动注入或规避，不覆盖自发缺陷。本类机制选解已按成员拆为 Trigger（自发缺陷）与 Exploit（第三方利用）两个分支，不再以单一 Exploit 代表全部成员；如上游提供 Trigger+Exploit 组合规范值，应以该值替换分支选解。OWASP ASI、MITRE ATLAS、CWE、AVID 均无精确对应项，故填 null。"
+  },
+  "evidence_refs": [
+    "ATI-C0012:member-01/trace",
+    "ATI-C0012:member-02/trace",
+    "ATI-C0012:member-03/trace",
+    "ATI-C0012:member-04/trace",
+    "ATI-C0012:member-05/trace",
+    "ATI-C0012:member-06/trace",
+    "ATI-C0012:member-07/trace",
+    "ATI-C0012:member-08/trace",
+    "ATI-C0012:member-09/trace"
+  ],
+  "status": "stable"
+}

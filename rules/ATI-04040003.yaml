@@ -1,0 +1,88 @@
+# ============================================================
+# 编译自 OAS ATI-C0014（ATI-04040003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers techniques that exploit AI service protocols, interfaces, and authentication artifacts to gain unautho"
+id: E4-ATI-04040003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0014"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0006"
+  cwe:
+    - "CWE-306"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在调用链中判定是否存在对暴露但按端点既定访问策略非公开的 AI 服务端点（模型推理、微调、向量库、管理/运维 API）的未授权成功访问：请求缺失认证头、使用空值/默认 API key、匿名会话，或所持身份/凭据不足以访问目标资源、租户或作用域，或凭据校验失败/过期后服务端仍返回成功，且响应包含模型输出、受保护资源内容/元数据，或触发了本应受保护的操作。已登记公开端点或公开 playground 的"
+    - id: C2
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在给定事件簇范围内判定是否存在已登记的常规访问：与某条候选恶意路径（E1/E2/E4/E6）共享同一主体或服务账号、认证工件/会话、租户、端点及时间窗口，且身份与授权范围匹配、端点登记状态与用途一致、OAuth 场景下授权同意由该主体在正常交互流程中完成且作用域未超出既有授权；已登记共享服务账号在其登记范围内视为常规访问。E5.scope(Ei) 仅在该匹配事件簇内成立，只排除 Ei 中与 E5 "
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定同一认证工件（bearer token、session cookie、OAuth 授权码/refresh token）是否在短时间内被跨主体复用并成功消费于 AI 服务端点：复用时源 IP、User-Agent、设备指纹或租户标识发生变更，且该复用违反工件与主体/会话/租户的绑定关系，复用请求被目标端点接受并返回受保护响应或执行受保护操作，形成「凭据从一处流出、在另一处被消费」的数据流。已登记"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定是否存在协议层权限提升成功序列：以低权限、匿名或与端点所需角色不匹配的身份成功触达高权限 AI 运维端点（模型部署与版本切换、密钥/配额管理、插件与工具注册、数据源挂载、配置变更），即请求身份与端点所需角色不匹配但服务端仍返回成功并产生受保护操作。该操作相对于端点访问策略应属未授权，且无对应授权/变更记录。"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定是否存在链接诱导的客户端侧执行或服务端回连路径，并已产生未授权访问/执行。客户端执行分支：外部可控链接（对话链接、富文本、二维码/深层链接、文档或图片引用）实际触发客户端侧代码、命令、脚本或本地代理执行，且 trace 或 data_flow 证明其成功访问受保护 AI 资源、窃取并可用认证工件、或执行受保护操作。服务端回连分支：外部可控输入（工具/插件参数、图片或文档 URL）触发服务端或代"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and not E5) or (E2 and not E5) or (E4 and not E5) or (E6 and not E5))
+  condition_expr: "(((C1 and (not C2)) or (C3 and (not C2))) or (C4 and (not C2))) or (C5 and (not C2))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "员工在多地办公或切换 VPN 后继续使用同一会话访问内部模型网关，表现为同一 token 出现多个源 IP。"
+    - "对已登记的公开模型 playground 或公开 API 进行预期匿名调用与可用性探测。"
+    - "内部 CI/CD 服务账号从固定内网段调用模型部署与配额管理 API，完成既定发布流程。"
+    - "聊天客户端或文档系统对用户提供的链接进行安全预览/抓取，访问已登记的公开 AI 服务或白名单域名；客户端侧仅渲染或沙箱预览，不触发本地代理/脚本执行。"
+    - "业务新增合法数据接收方或日志分析服务，尚未完成资产登记，但属于已批准的跨租户或外部数据处理流程。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

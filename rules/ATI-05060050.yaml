@@ -1,0 +1,105 @@
+# ============================================================
+# 编译自 OAS ATI-C0142（ATI-05060050）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may target software packages that are commonly used in AI-enabled systems or are part of the AI DevOps lifec"
+id: E4-ATI-05060050
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0142"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  atd:
+    - "ATD-T0051"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "沿依赖解析/包元数据路径对包名做语义与集合关系判定：候选包名是否与已知 AI 软件包（PyTorch、TensorFlow、Jax、LangChain、LangFlow、推理引擎、AI DevOps 工具）的官方名称构成 typosquat/namesquat/fork-claim 近似；是否属于大语言模型幻觉生成并在官方索引中无对应维护者仓库的名称；是否与官方名称存在别名/迁移关系且维护者归属不"
+    - id: C2
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "身份白名单抑制项（仅作用于 E1，非全局补集）：仅在可独立验证以下身份证据时，对同一包的 E1 类嫌疑施加抑制——候选包名与官方索引中的 AI 软件包名称精确一致（非近似名、非幻觉名、非无来源的 fork-claim 名）；发布者/维护者与该官方包归属一致；若涉及别名/迁移，则新旧名在官方索引中归属同一维护者并有公开迁移公告；包元数据签名或元数据哈希与官方记录一致。本项不校验依赖获取来源、不校验发"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪依赖获取的数据流方向与来源：index-url/extra-index-url、--find-links、git+ 直链、本地相对路径、非官方镜像，以及 Jupyter notebook 单元或配置文件中的安装指令。仅当来源域、包名或内容校验与所声明/预期的官方通道或组织自有受信通道不一致，或配置/notebook 变更引入未经授权的依赖解析与安装行为时，判为恶意指标。组织自有内部镜像和项目官"
+    - id: C4
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "来源与制品白名单抑制项（仅作用于 E2，非全局补集）：仅在可独立验证以下来源证据时，对同一包的 E2 类嫌疑施加抑制——依赖获取来源为官方分发通道（含项目官方 nightly/预编译通道）或组织自有受信内部镜像；index-url/extra-index-url、--find-links、git+ 直链的目标域与所声明/预期通道一致；所安装发行物的哈希或签名与官方发行物一致；配置文件或 noteb"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=skill_code type=behavior_sequence static=False"
+      description: "检查包在安装期与导入期的执行行为序列：setup.py/构建后端钩子、包级 __init__.py 及 sitecustomize 类路径中是否出现子进程调用、外联网络下载、向磁盘落盘持久化、在内存中解密或反序列化加载载荷等超出该包声明职责的行为。判“安装或首次导入即触发额外代码执行”的行为链。"
+    - id: C6
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪同一包跨版本的分发数据流：是否存在先前发布并维持良性内容的版本，在下载量或用户量达到临界点后发布的新版本突增混淆载荷、新增安装期钩子、替换依赖指向或引入静默变异，即先良后恶的 rug-pull 掉包时序。判版本间代码与依赖清单的突变点、发布者/维护者变化及突变相对用户量的位置。"
+    - id: C7
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪传递依赖链：直接依赖为官方 AI 软件包，但其下游间接依赖中出现仿冒包、非受信源包或与上游包声明不匹配的替换包，形成依赖链下游的污染传导。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and not E5) or (E2 and not E7)) or E3 or E4 or E6
+  condition_expr: "((((C1 and (not C2)) or (C3 and (not C4))) or C5) or C6) or C7"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业内网私有 PyPI 镜像或离线源，依赖安装指向内部 index-url"
+    - "研究者在 Jupyter notebook 中通过官方夜间构建通道安装实验版本（如官方项目自有的 nightly/whl 直链）"
+    - "AI 软件包因项目重命名或迁移产生的合法别名包（如旧名指向新名的过渡包）"
+    - "包内构建脚本在安装期编译 CUDA 扩展或下载官方预编译 wheel"
+    - "开发者在配置文件中锁定精确版本或使用依赖锁定文件，导致版本清单短期集中变更"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

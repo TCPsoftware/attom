@@ -1,0 +1,77 @@
+# ============================================================
+# 编译自 OAS ATI-C0126（ATI-04040046）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "The product prepares a structured message for communication with another component, but encoding or escaping of the data"
+id: E4-ATI-04040046
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0126"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0049"
+  cwe:
+    - "CWE-116"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "沿 data_flow 追踪结构化消息（JSON/XML/Markdown/HTML 片段/命令行参数等）的构造路径：检查最终输出载荷中由数据值携带的定界符与元字符（引号、尖括号、换行、分号、竖线、逗号、反斜杠等）是否仍保留下游语法中的结构分隔能力。满足任一事实即成立：未进行编码/转义；已调用编码/转义但其字符集、上下文、顺序或层级与下游解析器不匹配，导致解析器仍可恢复出额外语法单元；重复转义或错"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=inter_agent_message type=behavior_sequence static=False"
+      description: "检查 agent 间消息在接收端被按结构化语法解析后的结果：比较发送端声明的 schema/消息模板与接收端解析结果，若出现 schema 外的新键、新标签、新命令段、新 markdown 链接/图像节点，纯数据片段跨过预期字段边界，同一内容被提升为控制结构，或本应整体的字段被拆分为多个语法单元，则说明消息预期结构未被保留。若接收端在解析前直接拒绝且未产生任何结构节点，则 E2 不成立；若接收端已"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "构造路径是否对每个插值点采用与下游语法上下文匹配的编码/转义（正确配置的序列化库、参数化构造、HTML/URL/JSON/XML 上下文转义、模板自动转义等），并使最终载荷中的元字符仅以不可恢复为结构分隔符的转义表示出现；若构造侧可确认转义上下文正确，且最终载荷在实际下游解析器中不会重新获得分隔能力，则判定为良性抑制信号，用于抑制 E1/E2。仅存在转义例程调用记录不成立；若实际解析仍产生额外结构"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=inter_agent_message type=behavior_sequence static=False"
+      description: "接收端是否在结构化语法解析/反序列化开始之前，通过固定语法白名单、模板匹配、长度/字符集预检或语法层拒绝路径阻止畸形消息形成任何结构节点；仅当能够确认拒绝发生在结构形成之前、且不存在部分解析出的 schema 外节点或额外语法单元时，才作为抑制信号。若接收端已完成语法解析或反序列化并生成结构结果后才拒绝整条消息，则 E4 不成立，不得据此抑制 E1/E2。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and E2) and not (E3 or E4)
+  condition_expr: "(C1 and C2) and (not (C3 or C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "使用自动转义的模板引擎或正确配置的序列化库渲染消息，输出载荷中看似出现引号、尖括号、换行等字符，实为与下游上下文匹配的合法转义序列。"
+    - "JSON/YAML 序列化时字符串字段被刻意用引号包裹，字段值内部含逗号或冒号，肉眼看似存在结构注入风险。"
+    - "存在有意设计的透传通道，下游组件把该字段当作纯文本整体渲染或存储，不做任何结构化解析。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

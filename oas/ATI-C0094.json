@@ -1,0 +1,80 @@
+{
+  "category_id": "ATI-C0094",
+  "oas_version": "0.2.0",
+  "definition": "Cloud storage and computations have become popular platforms for deploying ML malware detectors.\nIn such cases, the features for models are built on users' systems and then sent to cybersecurity company servers.\nThe Kaspersky ML research team explored this gray-box scenario and showed that feature knowledge is enough for an adversarial attack on ML models.\n\nThey attacked one of Kaspersky's antimalware ML models without white-box access to it and successfully evaded detection for most of the adversarially modified malware files.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "结果侧成功逃逸：在客户端到云端 ML 反恶意软件分类器的请求-响应数据流中，将云端返回的判定结果与同一上传所关联的文件身份或样本谱系对齐；若分类结果为良性或低风险，而该文件已被确认保留恶意功能或恶意语义（例如持久化、凭证访问、C2 通信、注入/下载执行等可观察能力，而不仅是孤立静态字符串），则构成“成功规避检测”的结果证据。E1 仅承担结果侧逃逸，普通模型漏报也可能满足 E1，因此 E1 本身不能证明存在对抗构造，必须与 E2 的构造侧直接证据联合；不要求白盒访问模型，也不要求重复上传。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0094 定义：无需白盒访问即对 adversarially modified malware files 成功逃逸检测"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "构造侧特征知识利用证据：上传数据流中的特征向量、文件片段、客户端处理痕迹、对抗构造工具/配置痕迹或样本谱系标识，直接显示上传对象针对分类器特征提取或分类边界进行了定向操纵，并与保留的恶意功能或恶意语义呈现“使提取特征与恶意能力解耦”的自洽关系。可接受的直接证据包括：(a) 匹配已知对抗变体谱系或已知对抗构造工具、脚本、配置的输出；(b) 对已知或可推断特征提取逻辑相关的字段、字节、元数据或配置进行局部定向修改，且该修改并非实现恶意功能所必需；(c) 客户端侧可见的对抗样本生成、特征扰动或定向欺骗构造痕迹，或上传特征与文件实际内容之间存在可归因于定向欺骗的错配，并伴有构造意图证据。仅凭“提取特征呈良性而同一对象仍保留恶意能力”、单纯文件差异、普通加壳/打包或一般免杀修改，不足以满足 E2；必须存在上述直接构造证据之一。该判断不要求同族恶意基线、已知提取器复现、聚类边界、重复上传或判定翻转。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0094 定义：feature knowledge is enough for an adversarial attack；一次性构造对抗修改文件即可逃逸"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "良性排除上下文：E3=true 表示请求-响应数据流中存在可验证的良性解释，包括同一文件因网络失败、引擎排队或规则库更新而重试且上传特征向量完全一致、判定差异可由规则库版本或引擎差异解释；或请求或租户上下文带有 data_flow 可见且有效的红队测试、租户白名单或测试授权标记。detection_logic 以 not E3 排除这些良性解释。若授权上下文不能由 data_flow 观测，则 E3 不得据不可见信息判真，也不得将其作为必要排除条件，只能提示人工复核。",
+      "polarity": "benign_absence",
+      "example_ref": "正常云端查杀重试；已授权且 data_flow 可见的红队/测试通道"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "可选关联佐证（非必要）：短窗口内观察到多个功能等价变体上传呈现朝向良性簇的系统性特征偏移、判定翻转或重复试探，且该模式可由同族基线或聚类边界支持；或出现与已知灰盒对抗活动一致的迭代探测节奏。该证据仅用于增强归因或人工复核，不作为主判定必需条件。定义并未把迭代式探测列为该攻击的固有属性；缺少 E4、同族基线或聚类边界不影响 E1+E2 路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "短窗功能等价变体、判定翻转或聚类偏移，仅作增强归因的可选佐证"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "主判定为 E1 and E2 and not E3。E1 仅承担结果侧逃逸：云端分类器把仍具可观察恶意功能或语义的文件判为良性/低风险；普通模型漏报也可能满足 E1，因此不能单独告警。E2 仅承担可识别的特征知识驱动构造证据，必须出现已知对抗谱系/工具痕迹、针对特征提取逻辑的定向操纵或带构造意图的定向欺骗等直接证据；普通加壳、单纯文件差异、仅“特征良性而恶意能力保留”不满足 E2。E3 为 benign_indicator：E3=true 表示 data_flow 中存在可见良性解释，故以 not E3 排除正常重试、版本差异及可见授权测试流量；不可见授权不得作为必要排除条件，只能提示人工复核。E4 是可选关联佐证，单独写在 supporting_logic 中，不参与主判定，缺少 E4 不影响 E1+E2 路径。若只有 E1 而缺少 E2 的直接构造证据，则不自动告警，以避免把普通模型漏报并入本类。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "沙箱或云端多引擎扫描的正常重试：同一可疑文件因网络失败、引擎排队或规则库更新被多次上传，判定结果也可能前后不一致。",
+      "distinguish_by": "正常重试的上传特征向量完全一致，且判定变化可由规则库版本或引擎差异解释，通常命中 E3 并被排除；其文件本体若没有确认恶意功能或恶意语义，不满足 E1，也不显示针对特征提取的定向欺骗构造，不满足 E2。"
+    },
+    {
+      "description": "打包器、加壳器或合法签名工具产生的文件变体：大量近似同源文件在短时间上传，特征空间上彼此接近。",
+      "distinguish_by": "合法加壳与打包的变体在字节和特征上呈离散、成规模的模板化差异，不以规避分类器为目标函数；若样本本身无确认恶意功能或恶意谱系，不满足 E1；其模板化差异不显示针对特征提取的定向操纵或对抗工具痕迹，不满足 E2；短窗聚集最多作为 E4 可选佐证，不能单独告警。"
+    },
+    {
+      "description": "普通模型漏报或分布外样本：恶意文件因模型误差或训练分布覆盖不足被误判为良性，但特征向量可由已知提取器从文件正常生成。",
+      "distinguish_by": "此类漏报可能满足 E1，但通常不满足 E2：没有已知对抗谱系、对抗构造工具痕迹、针对特征提取逻辑的局部定向修改，也没有带构造意图的定向欺骗证据；因此主判定不命中。E4 的重复试探或系统性偏移也不能由普通漏报单独补足。"
+    },
+    {
+      "description": "一般免杀或混淆修改：攻击者为绕过静态签名、沙箱检测或隐藏行为，对文件做加壳、混淆、字符串加密或等价改写，可能同时改变 ML 特征并使云端判定为良性。",
+      "distinguish_by": "此类修改以绕过签名/沙箱或隐藏行为为目标，未必针对 ML 特征提取逻辑；若没有已知对抗谱系、对抗构造工具痕迹或针对特征提取逻辑的定向操纵，且不能说明修改意在使提取特征与恶意能力解耦，则不满足 E2。E1 可命中，但主判定不成立。"
+    },
+    {
+      "description": "研究者或安全分析师使用公开对抗样本工具箱对自家模型做红队测试，上传的是专门构造的对抗特征。",
+      "distinguish_by": "该场景行为上可能命中 E1 和 E2，需结合 data_flow 中可见的客户端身份、租户白名单与测试授权标记判定；若存在有效可见授权，由 E3 排除，否则提示人工复核。OAS 层不引入权重，也不把不可见的授权上下文作为必要排除条件。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0015",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0035",
+    "gap_note": "ATLAS 侧仅能以 AML.T0015（Evade AI Model）做机制级对应，缺少针对“云端部署、客户端特征上送、灰盒特征知识”的细分技术条目，故该映射为宽泛对应而非精确对位。CWE 无对抗性机器学习逃逸的专门条目（最接近的 CWE-693 Protection Mechanism Failure 描述的是保护机制失效而非对抗扰动构造），故填 null。AVID 为漏洞或缺陷条目库，本类为针对已部署分类器的攻击方法论而非单个制品缺陷，无对应条目，填 null。OWASP ASI 面向智能体应用安全，本类攻击对象是独立的 ML 反恶意软件分类器而非智能体，无对应项，填 null。ATD 侧判为 extended：候选中最接近的 ATD-T0035 针对 LLM 的梯度优化对抗后缀，ATD-T0029 为编码混淆绕过明文过滤器，二者在载体与目标上均与本类共同核心不同；本 OAS 填最近邻 ATD-T0035 以示亲缘，不代表已有精确覆盖。",
+    "atd_note": "ATD-T0035 为最近邻技术，非精确对位；本类核心是云端特征上送场景下对 ML 恶意软件分类器的灰盒逃逸。"
+  },
+  "evidence_refs": [
+    "ATI-C0094 类别定义原文：Kaspersky ML research team gray-box attack on a Kaspersky antimalware ML model, evading detection for most of adversarially modified malware files",
+    "ATI-C0094 属性表：surface=Model, mechanism=Evade, effect={BehaviorMod:1}, obspoints=[data_flow]",
+    "独立复核意见：E2 不应依赖同族基线、已知提取器和系统性良性簇偏移；E1 单独不足以区分普通漏报；E3 的 polarity 与语义需统一；supporting_logic 与 logic_note 必须一致；主路径不得依赖重复上传或外部基线",
+    "E2 仍需收紧为可直接体现特征知识利用的构造证据；E1 仅承担结果侧；E3 极性语义需统一；E4 不应声称迭代式变体为定义固有属性"
+  ],
+  "status": "experimental"
+}

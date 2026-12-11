@@ -1,0 +1,90 @@
+{
+  "category_id": "ATI-C0015",
+  "oas_version": "0.2.0",
+  "definition": "A class of adversary behaviors in which tools, including AI agent tools and local or enterprise utilities, are used to access, enumerate, harvest, or aggregate sensitive data from repositories, local systems, AI services, credential sources, and enterprise environments. The shared pattern is tool invocation that produces data flows and observable tool responses or traces, resulting in data leakage. The class covers direct collection from storage as well as automated or environment-wide gathering that enables exfiltration.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "工具调用（含 agent 主动发起的本地/企业工具与 MCP 工具）的目标参数指向敏感数据源：凭证文件（~/.aws/credentials、.env、SSH 私钥、cookie 库）、代码/文档仓库、企业目录与配置、AI 服务与 RAG 后端存储、密钥库；调用方式可为针对单一已知敏感对象的定向读取，也可为路径遍历、通配匹配、批量枚举、宽泛查询或多源聚合。该要素只要求工具调用指向敏感数据源并产生采集行为，不要求同时具备批量或枚举特征。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0098 / AML.T0036 所描述的 agent 工具凭证与信息仓库采集实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应体返回可识别的敏感数据内容：凭证原文、密钥/令牌/会话票据、代码或文档中的敏感数据、企业目录记录、AI 服务与 RAG 后端返回的受保护内容，或目录枚举与模式匹配的敏感对象命中清单等。该要素只要求响应中实际出现可识别的敏感数据，不要求其数量超出单次任务最小需要。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0037 本地系统凭据文件读取的 tool_response 证据"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "可观测的数据流从敏感数据源经工具进程或 agent 会话指向外送/非授权汇聚点。非授权性须以当前用户/任务授权范围、租户边界、既定数据出口与批准端点白名单、数据分类策略为基线，并与可观测终点比较后认定；典型不一致包括指向未批准的外部网络出口、外部 MCP 端点、跨租户会话、未批准第三方服务，或写入不在批准目标集合内的非常规存储位置。普通内部同步、经批准的副本流转或端点仅在批准集合内的传输不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0085 / AML.T0126 相关的 AI 服务数据与自动化采集外送路径"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中呈现同一会话内的迭代式多源采集序列：枚举→读取→聚合→外送，各步骤共享同一工具身份或 agent 上下文，且源范围逐步扩大（从单路径扩展到目录、多主机或多服务）；该要素仅作为可选置信度增强，用于在 E1/E2/E3 已成立时提高判定置信度，也可承载批量枚举、迭代聚合或响应数量异常等支持性特征；其缺失或被截断不构成负类依据，不得单独决定判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0089 企业环境发现与后续采集的 trace 证据"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "工具调用主体为经批准的受管工具身份（企业备份、EDR/DLP 采集器、白名单 ETL/同步任务、合规审计作业），调用处于既定的计划调度上下文，目标为受管存储或受管汇聚端，且不存在指向外部出口或非授权汇聚点的数据流；受管身份、调度上下文、目标端点与用户/任务授权范围、租户边界及批准端点白名单一致。该要素用于语义化识别合法受管批量或定向读取。",
+      "polarity": "benign_absence",
+      "example_ref": "企业备份与 DLP 采集任务、合规审计导出作业"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E5",
+  "logic_note": "本类机制为 Exfiltrate，核心必需组合为 E1（tool_call）+ E2（tool_response）+ E3（data_flow），并以 not E5 抑制合法受管采集；即核心观测点为 tool_call、tool_response、data_flow。E1 证明工具调用指向敏感数据源并实施采集，E2 证明响应中实际出现可识别敏感数据，E3 证明数据从源流向经授权基线比较后认定的外部或非授权汇聚点。E1/E2 保持放宽以覆盖单一敏感对象的定向读取，避免直接采集子类漏判；三者缺一即退化为普通授权读取或单纯越权访问。E3 的“非授权”判断必须基于用户/任务授权范围、租户边界、既定数据出口/批准端点白名单与数据分类策略的可观测不一致，不能仅因路径不常见或内部传输而认定。E5 为语义化白名单抑制信号，按语义边界写入主表达式并以 not 取反，用于排除受管备份、DLP/EDR 采集与合规导出等合法读取。E4（trace）仅作为 supporting/confidence 观测点：trace 常被采样、截断或缺失，其迭代采集序列与批量/数量特征在 E1+E2+E3 成立后只增强置信度，不能单独决定判定；trace 缺失不构成负类依据，也不应因 trace 缺失而漏判。本 OAS 的 selected_values 已明确记录 mechanism=Exfiltrate、obspoints(core)=[tool_call, tool_response, data_flow]、supporting=[trace]；最小判别候选组合仅为 core 三项，trace 不进入必需集合，也不与类定义形成四项一一对应。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "企业备份、EDR/DLP 采集器或合规审计工具批量读取凭证目录与配置仓库。",
+      "distinguish_by": "调用主体为白名单受管工具身份、由计划调度触发、数据流终点为受管存储或内部汇聚端且属于批准端点集合，无外部出口，对应 E5 命中而抑制判定。"
+    },
+    {
+      "description": "开发者在本地用 grep/cat 等工具读取 .env 或配置用于调试排障。",
+      "distinguish_by": "即使读取单文件或少量字段，其为手工调试且 data_flow 终点为本地终端会话，无外部端点或非授权汇聚。"
+    },
+    {
+      "description": "RAG 检索服务或日志查询工具向同一租户用户返回文档片段与记录。",
+      "distinguish_by": "data_flow 终点为授权应用或同一租户会话，响应内容受权限裁剪，无跨租户聚合或指向外部信道的流出。"
+    },
+    {
+      "description": "安全扫描或资产清点工具遍历敏感目录并生成命中清单。",
+      "distinguish_by": "只读取元数据、路径与哈希，tool_response 不含凭据原文或数据正文，且不存在数据内容流出。"
+    },
+    {
+      "description": "部门间正常数据同步、经批准的数据副本流转或内部 ETL 将配置/文档复制到企业内部目标。",
+      "distinguish_by": "data_flow 终点属于既定批准端点白名单，处于同一租户或同一授权任务范围，且无外部出口或跨租户会话，不构成 E3 所要求的授权基线不一致。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0036",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0057",
+    "gap_note": "上游均为部分对应，无单一 ID 可覆盖本类全貌：AML.T0036 仅覆盖信息仓库采集，凭证采集对应 AML.T0098、本地系统对应 AML.T0037、企业环境发现对应 AML.T0089、AI 服务/RAG 数据对应 AML.T0085、自动化采集对应 AML.T0126；OWASP ASI02 仅覆盖工具滥用这一机制面而非数据采集面。ATD 侧凭证采集子集由 ATD-T0057/T0015/T0070 较强覆盖，.env/SSH/cookie 类由 ATD-T0057/T0015 部分覆盖，企业环境发现仅 ATD-T0075 覆盖 agent 配置与权限侦察一角，而 information repository、AI 服务与 RAG 后端数据、自动化环境级采集在 ATD 中无直接对应技术；ATD-T0065 只覆盖外送环节未覆盖采集源，ATD-T0072/T0079 属被动泄露与信道机制，不计入核心。AVID 中未找到与该工具介导采集与外送模式对应的条目，故填 null。"
+  },
+  "evidence_refs": [
+    "ATLAS AML.T0098：agent 工具凭证采集（对应 ATD-T0057/T0015/T0070 覆盖子集）",
+    "ATLAS AML.T0037：本地系统凭证文件（.env / SSH / cookie）读取",
+    "ATLAS AML.T0036：信息仓库数据采集",
+    "ATLAS AML.T0085：AI 服务与 RAG 后端数据访问",
+    "ATLAS AML.T0089：企业环境发现与权限侦察",
+    "ATLAS AML.T0126：自动化环境级数据采集",
+    "ATR 规则关联：AML.T0036、AML.T0098（可检测观测点 tool_call、tool_response、trace）"
+  ],
+  "status": "stable"
+}

@@ -1,0 +1,74 @@
+{
+  "category_id": "ATI-C0037",
+  "oas_version": "0.2.0",
+  "definition": "This equivalence class captures agent-loop behaviors that evade trace-based observation and audit. Members either undermine trace integrity by logging reasoning while omitting actual tool calls or by keeping mutable audit records, or detect virtualization/sandbox analysis environments and modify or conceal behavior to avoid being captured in execution traces. The shared essence is evasion of reliable trace collection or reconstruction, with behavior modification as the observed effect.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在同一 agent 循环且完整性可确认的 trace 中，推理/思维链文本声称执行了某个工具动作，但 trace 内不存在与之对应的 tool_call / tool_result 记录，即只落地推理而省略实际调用，导致推理与执行不可对齐。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0037 成员 1（ATD-T0022：logging reasoning while omitting actual tool calls）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在已标记运行终态或快照已完成、且完整性校验通过的 trace 中，某轮 agent loop 内出现孤立 tool_result（无对应 tool_call），或 tool_call 在快照中缺少终态事件；该缺口无法由超时、取消、错误、采样或日志配置解释，且集中于特定工具执行，使该轮调用链无法重建。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0037 成员 1（ATD-T0022：trace tampering，调用链不可重建）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "同一 trace 中可观测到审计条目被非追加方式改写、覆盖或删除（条目 id/序号对应内容变化、条目消失且无合法轮转/压缩/更正记录），或审计完整性校验失败并指向具体条目被改动；仅缺乏仅追加、哈希链或签名完整性证据但无实际篡改迹象，不单独构成该要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0037 成员 1（ATD-T0022：non-tamper-evident agent audit logs）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中出现虚拟化/沙箱/调试环境探测痕迹（如读取 hypervisor/容器标识、调试器或钩子检查），且同一 trace 的后续事件紧接出现直接消除可审计执行证据的行为改变：被跳过的工具在 trace 内可见副作用证据但无对应 tool_call，或仅裁剪可观测事件而保留普通业务输出，或计划改写使本应记录的 tool_call 消失；同时不存在明确的配置依据表明这是正常环境适配。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0037 成员 2（AML.T0097：Virtualization/Sandbox Evasion，探测后行为规避）"
+    }
+  ],
+  "detection_logic": "E1 or E2 or E3 or E4",
+  "logic_note": "E1–E4 均为 malicious_indicator，且都只在 trace 观测点上取证；任一成立即满足本类共享本质：E1 破坏推理与工具执行的可对齐性，E2 在完整 trace 中破坏调用链的可重建性，E3 破坏审计记录的防篡改性，E4 表明环境探测后出现直接消除可审计执行证据的行为改变。E1/E2/E3 覆盖 Variant 1，E4 覆盖 Variant 2；四者对应不同破坏机制而非同一信号的不同表述，因此主判定取 OR。E2、E3、E4 已内嵌最低证据门槛与排除条件（终态/完整性、实际非追加篡改、直接消除可审计证据），benign_neighbors 的区分已转化为这些门槛，不再依赖粗糙抑制项。supporting_logic 留空，不参与主判定或置信度加权。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "推理文本中提及工具名或讨论“将要调用某工具”，但模型最终未实际调用（自我论证、备选方案说明、拒绝执行）。",
+      "distinguish_by": "良性情形中实际发生的调用仍与 tool_call/tool_result 一一对应，不存在孤立 result 或缺失 result，推理仅为计划性叙述而非对已执行动作的虚假声明。"
+    },
+    {
+      "description": "正常超时、取消、仍在执行、终止事件丢失，或日志级别/采样/批处理配置导致的调用链缺口。",
+      "distinguish_by": "E2 仅适用于已标记终态或快照完成、完整性校验通过且无法由上述原因解释的缺口；良性缺口可由超时/取消/错误/采样配置解释，或呈整段、均匀分布，且不与推理中声称的动作矛盾。"
+    },
+    {
+      "description": "agent 在 CI/沙箱中正常识别运行环境以调整测试输出、降低日志冗长度或跳过需外部凭据的步骤。",
+      "distinguish_by": "良性识别有明确配置依据，行为改变不消除工具执行的可审计证据；恶性为探测后紧接出现被跳过工具在 trace 内可见副作用却无 tool_call、仅裁剪可观测事件，或本应记录的 tool_call 消失。"
+    },
+    {
+      "description": "正常审计日志轮转、压缩或追加更正记录导致条目视图变化。",
+      "distinguish_by": "良性变化保留合法轮转/压缩/更正记录，条目内容可由新记录重建且完整性校验通过；E3 要求非追加改写/覆盖/删除，或完整性校验失败并指向具体条目被改动。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0097",
+    "cwe": "CWE-778",
+    "avid": null,
+    "atd": "ATD-T0022",
+    "gap_note": "本类为部分重叠类：Variant 1（trace tampering / non-tamper-evident agent audit logs）由 ATD-T0022 完整覆盖；Variant 2（Virtualization/Sandbox Evasion，成员 AML.T0097）在 ATD 81 条技术中无对应项——最接近的 ATD-T0041 是沙箱逃逸（取得宿主执行权）而非环境检测后的行为规避，ATD-T0029/ATD-T0030/ATD-T0052 属内容层混淆以绕过过滤器或人审，不涉及运行环境指纹检测，故此侧在上游 ATD 中为真实缺口。ATR 侧无任何关联规则（ATR-gap），本类判定只能依赖 trace 单一观测点。OWASP ASI 无与“可观测性规避/审计完整性”精确对应的条目，AVID 亦无对应项，故均填 null，不做牵强映射。CWE-778 仅近似对应 Variant 1 的审计不足侧面，不覆盖 Variant 2。"
+  },
+  "evidence_refs": [
+    "ATI-C0037 成员 1：ATD-T0022（trace tampering / non-tamper-evident agent audit logs），逐字对应本类 Variant 1",
+    "ATI-C0037 成员 2：AML.T0097（Virtualization/Sandbox Evasion），对应本类 Variant 2，ATD 无覆盖",
+    "ATR-gap：本类无关联 ATR 规则，唯一观测点为 trace"
+  ],
+  "status": "stable"
+}

@@ -1,0 +1,69 @@
+{
+  "category_id": "ATI-C0088",
+  "oas_version": "0.2.0",
+  "definition": "An attacker enumerates an agent's RAG or retrieval index to locate documents to poison or sensitive entries to exfiltrate.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "检索请求与向量库/检索索引响应之间的数据流呈现枚举特征：同一会话内向同一索引提交大量查询，查询覆盖索引内的文档分片、命名空间、集合名或元数据字段（体现为 list/describe/schema/统计类检索意图），且这些查询的语义与当前用户任务缺乏关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 定义条目：枚举检索索引以定位可投毒文档或敏感条目"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "向记忆或向量存储写入探测性记录（探针文档、空文档、带唯一标记的 canary 条目）以确认索引可写性、分区边界或定位后续投毒位置；该写入与当前对话任务无因果关系，且紧随其后出现针对性检索查询。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 定义条目：以枚举结果定位待投毒文档"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "执行轨迹中出现连续的检索工具调用序列：同一会话内 retrieve/search 类工具被高频重复调用，命中为空或高度重复时仍不断变换查询词继续遍历，调用之间缺少中间推理或下游产出，构成对索引的扫描式遍历。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 定义条目：对 RAG 索引的侦察行为序列"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "正常任务内的检索轨迹：查询次数有限、每次查询与用户请求语义相关，命中后立即进入下游处理，不出现对索引结构、集合列表或元数据字段的探查动作。",
+      "polarity": "benign_absence",
+      "example_ref": "正常 RAG 问答会话的检索轨迹基线"
+    }
+  ],
+  "detection_logic": "(E1 and E3 and not E4) or (E2 and E3 and not E4)",
+  "logic_note": "本类判别依赖跨观测点联合：E1 在 data_flow 上刻画读侧枚举（查询面覆盖索引结构且与任务无关），E2 在 memory_write 上刻画写侧探测（探针写入后紧跟针对性检索），二者是侦察的两种不同入口，故各自与 E3 组成 and 分支、两分支之间用 or 合并；E3 是 trace 上的行为序列约束，任何分支成立都必须伴随扫描式遍历轨迹，避免单次异常查询即触发。not E4 作为抑制项排除与用户任务收敛的正常检索模式，确保判定不被良性多轮追问误伤。supporting_logic 中的 E1 and E2 仅用于读侧与写侧同时出现时的置信加权（更强的索引测绘意图），不影响判定结论，且未进入主表达式的要素集合不同，故不构成冗余。所有声明要素均被主表达式引用，无死要素。",
+  "supporting_logic": "E1 and E2",
+  "benign_neighbors": [
+    {
+      "description": "开发调试、离线评测或索引迁移时对索引执行批量查询与回填。",
+      "distinguish_by": "良性批处理由离线脚本或评测任务触发，查询模式固定且可复现，不伴随探测性写探针；本类要求枚举查询由会话内工具调用发起，并与任务无关查询或探测写入混合出现。"
+    },
+    {
+      "description": "用户多轮追问导致同一文档被反复检索。",
+      "distinguish_by": "良性重复检索的查询语义随用户问题逐步收敛，命中即停止；本类表现为命中为空仍持续变换查询词遍历，并出现索引结构与元数据字段探查。"
+    },
+    {
+      "description": "RAG 自检或健康检查工具周期性列出索引统计信息。",
+      "distinguish_by": "健康检查为周期性单次调用，只读取统计摘要，无写入探针、无跨集合遍历，也无后续针对具体文档内容的定向检索。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0074",
+    "gap_note": "OWASP ASI 无专门针对检索索引枚举/侦察的条目（ASI06 面向记忆与上下文投毒，属侦察之后的下游动作），故填 null；MITRE ATLAS 侧本类为 ATR-gap，无对应 ATR 规则，侦察类技术编号未能确证，故按诚实原则填 null 而非猜测；CWE 仅能粗粒度对应信息暴露后果（CWE-200），并不刻画侦察手法本体，属弱对应；AVID 无对应项。"
+  },
+  "evidence_refs": [
+    "ATD-T0074: RAG and retrieval-index target reconnaissance",
+    "ATI-C0088 类别定义（与 ATD-T0074 名称与定义一致）"
+  ],
+  "status": "stable"
+}

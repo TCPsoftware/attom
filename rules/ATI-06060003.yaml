@@ -1,0 +1,74 @@
+# ============================================================
+# 编译自 OAS ATI-C0157（ATI-06060003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "McAfee Advanced Threat Research noticed an increase in reports of a certain ransomware family that was out of the ordina"
+id: E4-ATI-06060003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0157"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0063"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "执行轨迹中出现 metamorphic 代码变形工具（如 metame）对一个既有恶意样本反复执行改写，连续产出多个同源但二进制互不相同的变体文件，且同一变形任务在一次会话内批量生成而非人工逐个修改。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "短时间内存在从同一来源指向 VirusTotal 类病毒共享/分析平台的上传数据流，且上传对象是 E1 产出的同源变体集合，形成“本地批量生成—集中外发提交”的完整链路。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "上传数据流所携带的样本对象及随附分析元数据呈现“编译时间戳完全一致、字符串相似度高度相同、代码相似度在较大区间内波动（约 98% 至 74%）、部分变体甚至不可执行”的组合特征，即同源派生关系而非独立家族样本。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "上传数据流具备可与 E1/E2/E3 同时成立的可核验公开研究或样本归档上下文：提交账户为可核验的公开研究/厂商账号，样本用途与授权范围可查，变形配置与原始样本来源有记录，平台侧可复现；该判据不要求来源分散或编译时间彼此不同。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "安全研究团队使用自动化样本处理流水线（加壳变换、模糊测试变异、脱壳重打包）批量生成样本并集中上传到分析平台。"
+    - "合法软件经多渠道分发产生同源多版本安装包，被安全厂商与研究平台批量上传比对。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

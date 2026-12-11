@@ -1,0 +1,83 @@
+# ============================================================
+# 编译自 OAS ATI-C0160（ATI-06060058）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may search for and obtain software capabilities for use in their operations.
+Capabilities may be specific to"
+id: E4-ATI-06060058
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0160"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0016"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "在技能/工具源码的 AST 中可客观观察到能力获取或集成原语：如 clone/download/fork 远端仓库、pip/npm 安装包、拉取模型或权重、复制技能目录、导入外部脚本/模块，以及可选的本地改写结构（提示模板字符串、模型调用参数、推理循环、样本生成/变异逻辑）。本要素只证明“获取/集成并可被改写”的代码机制，不依据源码结构单独判断攻击用途、目标性质或是否针对特定 AI 系统；用途判断"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "执行轨迹呈“搜索/检索 → 获取/下载/复制/安装/集成”的可观察序列，获取对象为软件能力（公开仓库、工具包、技能包、模型/权重、脚本或攻击实现）。每个获取事件应尽量以主体、来源/渠道、获取对象和触发上下文进行标识；E4/E6 的抑制判断仅可针对该同一事件。核心判定只要求搜索并取得/集成能力，不要求后续发生定制、不要求本地试跑，也不要求轨迹中证明未与生产 AI 系统交互；定制与验证仅见 E5。"
+    - id: C3
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "事件级抑制项：仅当 E3 所记录的同一个获取事件（同一主体、同一来源/渠道、同一获取对象、同一触发上下文）处于正常软件开发生命周期：有业务需求、代码评审、依赖清单/锁文件、测试与发布流程；获取对象与声明用途限于业务功能或通用模型能力，未见攻击用途声明或针对第三方生产 AI 系统的对抗性适配，E6 才为真。同轨迹中其他正常开发事件不得抑制该 E3 获取事件。该抑制项只用于抑制 E1+E3 核心获取分"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "事件级抑制项：仅当 E3 所记录的同一个获取事件（同一主体、同一来源/渠道、同一获取对象、同一触发上下文）由目标 AI 系统自身在运行期发起，且具备明确业务清单、授权供应链或常规运维上下文（如 Agent 按业务清单自动安装技能包、CI 按锁文件拉取依赖）时，E4 才为真。若同类正常安装/升级动作只是同轨迹中的其他事件，或该 E3 事件由外部输入、攻击链上游动作、异常来源或未授权清单触发，则 E4"
+    - id: C5
+      element: E2
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "工具/技能的描述文本自述其用途为搜索、获取、移植或按目标定制 AI 攻击能力，或声明将通用软件工具改造为针对某 AI 系统的攻击用途（如“下载后适配至目标模型”“按目标 Agent 的接口与提示格式定制载荷”）。该要素是通用工具被恶意改用或 AI 攻击实现用途的独立语义入口。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E3 and not E6 and not E4) or (E2 and (E1 or E3)))
+  condition_expr: "(((C1 and C2) and (not C3)) and (not C4)) or (C5 and (C1 or C2))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "正常开发者从公开仓库克隆 AI 框架或模型并做本地微调与适配。"
+    - "Agent 平台或 CI 在运行期自动安装、升级技能包与依赖。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

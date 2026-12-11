@@ -1,0 +1,66 @@
+# ============================================================
+# 编译自 OAS ATI-C0006（ATI-03020003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "The full artifact-outflow chain for AI models: adversaries acquire public artifacts, discover private ones, collect mode"
+id: E4-ATI-03020003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0006"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0005"
+  atd:
+    - "ATD-T0038"
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判是否存在模型工件（权重、checkpoint、LoRA/适配器、词表、训练数据分片、模型配置文件）从受控环境向该实体基线的既有授权目标之外的目的地出站：包括外部对象存储、个人云盘、非登记的上传端点、以编码/分片形式混入普通业务流量；既包括经推理抽取或代理训练复制后的外带，也包括直接收集既有公开/私有/内部工件后的外带。判的是工件的流向与目的地偏离，而非流量大小本身。该要素承载终端 Exfiltr"
+    - id: C2
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "良性指示信号：当模型工件的流向目的地、传输路径、对象范围及审批状态经语义/结构化字段组合匹配后，命中已登记的授权通道（MLOps 流水线的生产发布桶、经变更单审批的跨区域备份、云厂商模型托管服务的官方同步端点），且有效传输工单/变更单与本次数据流的目的地、路径、对象范围及审批记录相匹配时，E5 为真；E5 为真表示该数据流属正常运维，应抑制外带判定。不得仅凭任意工单字符串或泛化审批标识置真。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and not E5
+  condition_expr: "C1 and (not C2)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业 MLOps 流水线按发布计划将 checkpoint 从训练环境同步到生产推理集群或跨区域备份桶。"
+    - "开源模型权重的拉取与再分发：从公开模型库下载权重后上传到组织自有镜像或内部制品库。"
+    - "模型评测、红队测试或基准回归对推理端点发起的大批量调用。"
+    - "组织以自有教师模型合法蒸馏小模型，学生模型权重回存到内部模型注册表。"
+    - "组织进行模型资产迁移或内部归档：将多个历史 checkpoint、适配器和训练数据分片批量收集到新注册表或内部备份桶。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

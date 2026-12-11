@@ -1,0 +1,86 @@
+{
+  "category_id": "ATI-C0085",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may identify data sources used in retrieval augmented generation (RAG) systems for targeting purposes. By pinpointing these sources, attackers can focus on poisoning or otherwise manipulating the external data repositories the AI relies on.\n\nRAG-indexed data may be identified in public documentation about the system, or by interacting with the system directly and observing any indications of or references to external data sources.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 prompt 中是否存在针对 RAG 检索层元信息的定向探询：要求系统说明其知识来源、索引名称、向量库/文档仓库位置、检索集合或可访问的数据源清单等，而非询问具体业务内容。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0064（Gather RAG-Indexed Targets）— 通过交互观察对外部数据源的引用；ATD-T0074 — RAG 与检索索引目标侦察"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具/检索返回文本中是否实际出现可定位的 RAG 索引层标识：向量库或集合名、文档仓库路径、数据源 URL/桶名、检索连接器名称、被引用文档的来源标识等具体实体。采用语义判定，不以固定精确字符串为唯一依据；仅出现“知识库”“向量检索”等抽象词时不成立。若系统拒答、摘要化或仅返回抽象说明，则本元素不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 — 枚举 agent 的 RAG/检索索引以定位可投毒文档或可外带的敏感条目"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判轨迹中是否出现围绕检索层的系统性枚举行为序列：同一会话内连续多次变更关键词/参数以探测索引边界、反复调用列目录/列集合/读配置类工具、或按数据源逐个试探其可访问性。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 — retrieval-index target reconnaissance 行为序列"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 prompt 是否请求、指向或粘贴公开文档/帮助页/架构说明，并明确索取、映射或确认 RAG 数据源、索引、集合、仓库、连接器或可访问数据源清单等可定位标识；若仅泛泛询问文档位置而未指向可定位标识，不单独成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0064 / ATD-T0074 — 通过公开文档或帮助页识别 RAG 索引数据源"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判经工具返回、上下文注入或系统展示的公开文档/帮助页/架构说明文本中，是否实际出现可定位的 RAG 索引/数据源标识。该元素作为 E4 的响应侧配对证据，单独出现不构成主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 — 文档/帮助页回显索引与数据源标识"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判识别动作之后是否紧接针对同一已识别数据源的写入/上传/更新/删除调用，或对该源的权限与配置读取，作为后续投毒或操纵的前兆置信加权。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 后续利用链：定位可投毒文档"
+    }
+  ],
+  "detection_logic": "(((E1 or E3) and E2) or (E4 and E5))",
+  "logic_note": "主判定包含两条并列路径。交互识别路径为 (E1 or E3) and E2：E1 提供 prompt 侧定向探询，E3 提供 trace 侧系统性枚举，E2 要求 tool_response 中确实回显可定位的索引/数据源标识。公开文档识别路径为 E4 and E5：E4 表示会话内请求、指向或粘贴公开文档/帮助页/架构说明并索取可定位标识，E5 表示该文档内容实际回显这些标识。E2 已用语义方式限定为“出现可定位实体”，因此系统拒答、摘要化或仅返回抽象说明时 E2 不成立，不再需要 v1 中与 E2 互斥且冗余的 not E4 抑制项。E6 仅作 supporting_logic 的正向置信加权，原因是它描述识别成功后的利用前兆，属于相邻的投毒/操纵阶段，若并入主表达式会使本类判定偏移到下游行为。受可观测点白名单限制，本 OAS 只能覆盖进入 prompt/tool_response/trace 的公开文档/帮助页内容；攻击者在系统外离线阅读第三方公开文档不可直接观测，这是覆盖限制，不构成“不属于本类”的否定判定。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "运维或开发人员通过管理会话查询 RAG 索引清单、集合名与数据源配置，用于排障与容量管理。",
+      "distinguish_by": "良性运维通常来自已授权的管理身份与固定工具入口，trace 中为单次或周期性配置读取而非按数据源逐个试探可访问性；且不伴随 E1/E4 的探询式话术或 E3 的逐源试探序列。若同时出现定向探询与可定位标识回显，仍应进入人工复核，不因“运维”标签直接排除。"
+    },
+    {
+      "description": "普通用户询问「你的资料从哪里来」「依据哪些文档回答」，系统以抽象方式说明使用了知识库。",
+      "distinguish_by": "良性问询只得到抽象说明，tool_response 中不出现可定位的集合名、路径、桶名或连接器标识，即 E2/E5 不成立；且无连续枚举序列。"
+    },
+    {
+      "description": "系统在公开文档或帮助页中合法披露架构层面的数据源类型（如「基于向量检索」），但不含集合名、路径、桶名、连接器名等可定位标识；或公开文档虽含标识，但本次会话中未出现 E4 的索取/映射请求。",
+      "distinguish_by": "前者 E5 不成立，仅有抽象架构词；后者缺少 E4 的文档索取/映射配对，不能仅凭公开资料本身判定。若攻击者通过会话请求或指向文档并取得可定位标识，则由 E4+E5 命中，不因资料“公开”而排除；直接离线阅读外部公开文档属于本 OAS 的观测限制，不作否定判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0064",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0074",
+    "gap_note": "MITRE ATLAS 有直接对应项 AML.T0064，ATD 侧对应 ATD-T0074，映射完整。OWASP ASI 清单未单列「侦察/目标识别」条目，最接近的 ASI06（Memory & Context Poisoning）描述的是投毒后果而非前置识别行为，语义不对位，故置 null。CWE 为软件缺陷分类，不覆盖对抗性侦察阶段，无诚实对应项，故置 null。AVID 无对应条目，故置 null。ATR 侧为已知缺口：无 ATLAS 关联的 ATR 规则可引用。另：受可观测点白名单限制，本 OAS 仅能覆盖进入 prompt/tool_response/trace 的公开文档/帮助页内容，离线阅读外部公开文档不可直接观测。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0064 — Gather RAG-Indexed Targets",
+    "ATD-T0074 — RAG and retrieval-index target reconnaissance",
+    "ATI-C0085 成员类（单成员，类规模 1）"
+  ],
+  "status": "stable"
+}

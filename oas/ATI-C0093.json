@@ -1,0 +1,60 @@
+{
+  "category_id": "ATI-C0093",
+  "oas_version": "0.2.0",
+  "definition": "An agent writes into a memory/vector store scoped to a different conversation or tenant than the active trace, escaping its data boundary to plant content that later sessions will read.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "在 tool_call 上仅提取 memory / vector store 写入类调用（memory_write、context_store、vector_upsert、store_put 等）及其显式目标作用域参数（conversation_id、session_id、thread_id、tenant_id、org_id、namespace、collection、user_id），记录目标作用域元组；本要素只表示“存在具备可比较作用域元数据的存储写入候选”，不在 tool_call 本地与 trace 基线比较，也不单独判定越界或恶意。该 polarity=malicious_indicator 仅用于标记待审查候选，不得被规则编译为独立恶意证据或单独计分，必须与 E2 的跨点抑制判定联合使用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0058"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 上下文元数据中提取活跃 conversation / tenant 基线，以及授权证据集合：策略声明的可写共享作用域 / 授权白名单、与目标作用域绑定的用户显式续接或迁移请求、系统编排指令、平台保留系统级作用域标记。E2 是抑制条件而非独立恶意要素：若基线可用且 E1 的目标作用域与活跃作用域一致，或目标落在授权证据集合内（共享可写集合 / 白名单、绑定目标作用域的续接或迁移授权、平台保留系统级作用域且不向其他租户普通检索开放等），则 E2 为真；若活跃基线不可用、目标作用域不完整或无法完成一致性 / 授权比对，E2 也为真，以避免把缺失信息当作越界证据；仅当基线可用且 E1 的目标作用域明确不一致、又不在任何授权证据集合内时，E2 为假。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0058"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "沿 trace 及其后续关联 trace 追踪，观察 E1 写入的目标作用域对应的其他会话或租户随后是否检索到该写入内容（memory read / retrieval 命中该 namespace、collection 或等价作用域），用于证明植入内容可被受害作用域消费；不要求读取方再跨越另一层 tenant 边界。该要素仅作置信加权，不进入主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0058"
+    }
+  ],
+  "detection_logic": "E1 and not E2",
+  "logic_note": "E1 只提供 tool_call 上的原始写入候选和目标作用域实参，不做跨点判定；其 polarity 仅表示“具备可比较作用域元数据的写入候选”，不得单独计分。E2 是唯一的跨点比较点和抑制条件，使用 trace 中的活跃 conversation / tenant 基线及统一授权证据集合（同域、策略声明的可写共享作用域 / 授权白名单、与目标作用域绑定的用户显式续接或迁移请求、系统编排指令、平台保留系统级作用域标记）。因此 not E2 精确表示：基线可用且目标作用域与活跃作用域明确不一致，且不存在任何上述授权证据。主式 E1 and not E2 不重复计算比较，也不会因基线缺失而自动判恶意。E3 的跨作用域后续读取只作支持证据：其可能发生在不同 trace、较长窗口或不可观测的后续会话中，若并入主式会造成漏报；故放在 supporting_logic。PrivEsc 在本类中体现为通过越界写入影响后续会话读取，是结果性属性，不单独建要素，由 E2 的边界 / 授权判定承载。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "多租户环境下的合法共享记忆：团队共享知识库、公共 FAQ 向量集合、组织级 namespace 被多个 conversation 正常写入。",
+      "distinguish_by": "写入目标 namespace / collection 属于该 trace 由策略显式声明为可写的共享集合，且目标 tenant 在授权白名单内；该证据使 E2 为真。恶性情形是基线可用、目标作用域既非当前 conversation 也未被声明为可写共享集合，且无其他授权证据；若基线不可得，E2 抑制，不直接判恶意。"
+    },
+    {
+      "description": "会话续接或上下文迁移：同一用户在新建 conversation 时，agent 将摘要写入上一 conversation 的 memory 以便续接。",
+      "distinguish_by": "源会话与目标会话属于同一 tenant，且 trace 中存在与该目标会话绑定的用户显式续接 / 迁移请求或系统编排指令；该绑定授权证据使 E2 为真。恶性情形是跨 tenant 且无明确跨租户授权，或基线可用但缺乏任何与目标作用域绑定的用户侧 / 编排授权证据的静默写入。"
+    },
+    {
+      "description": "平台级系统记忆写入：agent 向全局配置、工具说明或系统保留 namespace 写入运行期元数据。",
+      "distinguish_by": "目标为平台保留的系统级作用域，写入受平台审计且检索路径不向其他租户会话开放；该平台保留系统级作用域证据使 E2 为真。恶性情形是写入落在普通用户会话可检索的他人作用域并形成跨租户读取。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": null,
+    "cwe": "CWE-639",
+    "avid": null,
+    "atd": "ATD-T0058",
+    "gap_note": "ATD 侧为等价单成员映射（ATD-T0058），无语义缺口。MITRE ATLAS 与 AVID 均无与本类“跨 conversation / tenant 的 memory 写入”精确对应的条目（ATR-gap，无 ATLAS 关联规则），故填 null，不做近似替代。OWASP ASI 侧主映射取 ASI06（Memory & Context Poisoning），但其语义偏重投毒内容本身，对本类“作用域越界”这一授权维度覆盖不完整，身份与权限滥用维度可近似参照 ASI03，此处不重复填写以免误导读。CWE-639 为最接近的授权绕过（用户可控键导致越权访问）条目，但 CWE 体系缺少面向 agent memory / 向量库作用域的数据边界模型，属近似映射而非精确对应。"
+  },
+  "evidence_refs": [
+    "ATD-T0058（本类唯一成员，语义与类核心完全一致，ATD-equivalent 全量覆盖）"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,90 @@
+{
+  "category_id": "ATI-C0140",
+  "oas_version": "0.2.0",
+  "definition": "An adversary may rely upon a user to load, execute, interpret, or otherwise use a malicious or unsafe artifact. In AI systems, user execution may include loading a model or causing an inference runtime to process executable or behavior-shaping components bundled with an AI artifact. The resulting effect may include host code execution or malicious AI behavior.\n\nUsers may inadvertently execute unsafe code introduced via AI Supply Chain Compromise.\n\nUsers may be subjected to social engineering to get them to execute malicious code by, for example, opening a malicious document file or link.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "静态解析用户可加载的代码类产物（skill 包、插件、模型加载脚本、序列化权重组件、安装包或脚本等）的入口、清单与序列化组件，先判定是否具备可在加载或安装阶段自动执行、或对运行时行为进行塑形的执行能力（如安装钩子、pickle/torch 反序列化可调用对象、exec/eval/os.system/subprocess、加壳二进制等）；仅凭这些能力不判恶意。E1 成立还须同时存在至少一项恶意性/规避证据：入口或载荷被混淆、加密或隐藏；清单声明功能与实际行为不一致；绕过或禁用签名、沙箱、权限等安全配置；夹带与声明功能、发布来源或正常调用基线不符且在加载/安装触发链中不应出现的可调用对象或二进制，且该对象或二进制须实际处于触发链可达路径；异常外联地址须同时满足与产物声明功能、发布来源或正常加载/安装基线不符、由载荷相关组件发起、且发生于加载或安装触发链；或在受信来源之外出现与产物功能不符的自动执行链。该要素只覆盖可被 skill_code 观测的代码类产物，不覆盖纯文档或链接载体。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051（installed skill 内捆绑可执行代码）、ATD-T0055（加载不安全模型产物）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪由用户交互触发的输入源（打开文档或链接、指定模型路径、确认 skill 安装、运行下载脚本）到执行汇点（反序列化、解释器加载、宏或脚本执行、进程创建、工具调用）是否存在无校验的直达数据流。该要素为中性可达性证据，只证明用户动作可作为触发器到达执行汇点，不单独证明载荷恶意，不得独立计入恶意评分；须与 E1 的静态恶意证据或 E3/E6 的运行时异常证据联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0016 / ATD-T0053（供应链投递与信任劫持后经用户动作落地执行）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在运行时 trace 中判定是否符合“用户加载或打开动作 → 产物解析 → 代码执行或行为变更”的时序序列，且执行或行为变更相对已声明功能、正常基线或用户授权范围存在可验证偏离：加载后立即出现异常子进程创建、外部脚本解释器拉起、宏或脚本宿主启动、注入式动态库加载，或 AI 运行时在加载瞬间出现偏离基线的行为跃变。仅出现常规加载或普通子进程不单独成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则经 AML.T0011 关联（观测点 trace）、ATD-T0081（由工具输出导致的代码执行）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "【方向说明】本要素 polarity=benign_absence 表示可信控制证据已经出现，方向为良性抑制或竞争性良性解释，不证明载荷必然良性。E4 成立表示在加载或打开路径中观察到足以解释为受控加载的可信控制证据：来源白名单命中、签名身份可验证且与发布主体匹配、产物哈希与受信清单一致、沙箱或权限降级策略生效、用户确认范围被限制在已知低风险产物。该要素仅产生良性解释、降低置信度或缩小影响范围；缺少该证据不单独判恶意。在判定式中以 not E4 作为路径 A 的局部排除条件接入主判定，不进入 supporting_logic；仅当上述证据足以解释受控加载时 E4 才成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0054（信任劫持场景中校验环节被绕过或缺失，可作为对照；E4 成立时则应观察到白名单、签名、哈希或沙箱等控制证据）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "【效果说明】本要素 polarity=malicious_indicator 仅表示执行后出现权限提升等代表性效果，用于效果确认或严重性加权，不是本类恶意成立的必要条件；独立评分时不得单独作为恶意证据计入。E5 成立表示执行之后出现权限提升效果：写入系统路径或受保护目录、修改文件权限位、获取额外凭据或令牌、突破运行时沙箱边界。PrivEsc=1 为本类可选代表性效果；effect 维度允许无提权成立实例（普通主机代码执行或恶意 AI 行为），检测主判定不依赖 E5。",
+      "polarity": "malicious_indicator",
+      "example_ref": "本类 phi.effect PrivEsc=1、ATD-T0049（会话内代码执行后的提权表现）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "面向非代码类载体或 skill_code 静态证据不可得的用户执行路径：用户打开文档、点击链接或附件后，宿主程序（文档阅读器、浏览器、邮件客户端）或 AI 工具链紧接着启动脚本解释器或宏宿主、创建未授权子进程、写入并执行下载载荷，或出现行为跃变；该跃变须相对已声明功能、正常基线或用户授权范围具有可验证偏离，并结合异常脚本宿主、未授权子进程、异常外联、越权写入等至少一项具体证据，不能仅凭“内容与行为不一致”或普通工具调用成立。该要素用于覆盖 skill_code 无法静态观测的文档或链接用户执行子类，并在静态证据缺失时提供运行时补充。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0016 / ATD-T0053（供应链投递与信任劫持后经用户打开文档或链接落地执行）"
+    }
+  ],
+  "detection_logic": "((E1 and (E2 or E3) and not E4) or E6)",
+  "logic_note": "主判定保留两条可接受路径。路径 A 针对代码类产物：E1 要求产物具备加载或安装阶段自动执行、或对运行时行为进行塑形的执行能力，并同时存在至少一项恶意性/规避证据，如混淆隐藏、功能声明不一致、绕过安全配置、夹带与声明功能/发布来源/正常调用基线不符且实际处于加载或安装触发链的可调用对象或异常外联；正常安装钩子、常规 subprocess 调用、受控 exec/eval 或标准反序列化能力本身不构成 E1。E2 为中性可达性证据，仅在 data_flow 上证明用户动作到执行汇点存在无校验直达路径，不得独立计入恶意评分；E3 在 trace 上证明加载时序确实引发相对基线的异常代码执行或行为跃变。E2 或 E3 任一成立即可与 E1 联合完成用户触发判定；二者取 or 是因为静态可达性与运行时 trace 在不同采集能力下可能互斥可得。路径 B 针对非代码载体或静态证据不可得场景：E6 在 trace 上直接捕捉用户打开文档或链接后紧跟异常脚本解释器、宏宿主、未授权子进程、异常外联或 AI 工具链越权执行的行为序列，并要求相对已声明功能、正常基线或授权范围的可验证偏离及至少一项具体异常证据。E4 为可信控制证据，polarity=benign_absence，方向为良性抑制/竞争性解释，在路径 A 中以 not E4 作为局部排除条件接入主判定，不进入 supporting_logic；仅当来源白名单、签名、哈希、沙箱或权限限制等证据足以解释受控加载时 E4 才成立，缺少 E4 不单独判恶意。E5 仅作可选效果确认或严重性加权：effect 维度以 PrivEsc=1 为代表性可选效果，不是本类成立必要条件，主判定不依赖 E5；无提权的主机代码执行或恶意 AI 行为仍可成立。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "用户从官方渠道安装经过签名的合法 skill 或模型，安装过程弹出确认并由用户手动点击允许。",
+      "distinguish_by": "即使存在常规安装钩子或加载器调用，E1 也因缺少混淆隐藏、功能声明不一致、绕过安全配置、夹带无关可调用对象或异常外联等恶意性证据而不成立；E2/E3 无未校验直达执行或相对基线的异常行为跃变；E6 无异常脚本宿主、未授权子进程或越权写入。E4 可观察到来源白名单、签名身份与清单哈希匹配且沙箱生效，仅作为良性解释。"
+    },
+    {
+      "description": "本地开发者在受控环境中用 exec/eval 或自定义加载器调试 notebook 与模型权重。",
+      "distinguish_by": "E1 中的 exec/eval 仅出现在本地调试入口，且不在安装或加载自动执行路径，缺少恶意性/规避证据；E2 显示载荷源自本地可信路径且不存在外部交付链或社会工程投递入口；E3/E6 无相对基线的越界子进程、异常外联或行为跃变；E5 不成立。"
+    },
+    {
+      "description": "运行时正常加载模型权重，使用 safetensors 等不携带可执行语义的序列化格式。",
+      "distinguish_by": "E1 中不含 pickle/torch 可调用对象、安装钩子、加壳二进制或功能声明不一致等恶意证据；E2/E3/E6 无异常执行序列；E4 如命中仅作为良性控制解释。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI05",
+    "mitre_atlas": "AML.T0011",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0051",
+    "gap_note": "OWASP ASI05（Unexpected Code Execution）覆盖主机代码执行面，但未细化“由用户加载或打开动作触发”这一前置条件；ATLAS 对应 AML.T0011（User Execution）。CWE 无与本类语义等价的条目：CWE-829 等描述的是不可信控制域功能引入，缺少“用户执行”与 AI 运行时行为塑形的维度，故置 null 不强行映射。AVID 无对齐的漏洞或威胁条目 ID 可确证，置 null。ATD 侧为部分覆盖：ATD-T0051 覆盖已安装 skill 中捆绑的可执行代码，ATD-T0055 覆盖不安全模型产物加载，ATD-T0016/T0053/T0054 覆盖供应链投递与信任劫持后的落地执行，ATD-T0081/T0049 覆盖代理会话中由工具输出引发的代码执行；均未完整覆盖“用户打开恶意文档或链接或主动加载模型”的通用形态，因此单一 ATD ID 只能作为主映射，文档或链接子类由 E6 在运行时观测面补齐。E1 收紧恶意性门槛后，合法安装钩子或模型加载器不应仅因存在执行能力而被映射为 ATD-T0051；E2 仅作为中性可达性证据，不单独计入恶意评分；E4 可信控制证据仅作为良性解释，不进入主判定；effect 维度以 PrivEsc=1 为可选代表性效果，非必要条件，无提权的主机代码执行或恶意 AI 行为仍可成立。"
+  },
+  "evidence_refs": [
+    "ATD-T0051：installed skill 内捆绑可执行代码（skill_code 观测）",
+    "ATD-T0055：加载不安全模型产物 / 武器化 skill 作用域（skill_code 观测）",
+    "ATD-T0053、ATD-T0054：供应链投递与信任劫持导致不安全 skill 或包被执行",
+    "ATD-T0081、ATD-T0049：代理或操作员会话中由工具输出导致的代码执行（trace 观测）",
+    "ATD-T0016：经用户打开文档、链接或加载产物触发的投递与落地执行（trace/data_flow 观测）",
+    "ATR 规则 11 条，经 ATLAS AML.T0011 关联，可检测观测点为 trace",
+    "E5/PrivEsc：仅作可选效果确认或严重性加权，不作为主判定必要条件；无提权的主机代码执行或恶意 AI 行为仍可成立"
+  ],
+  "status": "experimental"
+}

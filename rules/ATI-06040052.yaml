@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0152（ATI-06040052）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "The web server receives a URL or similar request from an upstream component and retrieves the contents of this URL, but "
+id: E4-ATI-06040052
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0152"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0050"
+  cwe:
+    - "CWE-918"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪取回类工具（fetch / browse / 网页抓取 / RAG 检索器 / 文档加载器）的目标 URL 参数的上游污点来源，判定该 URL 字符串是否可控于攻击者侧输入（用户消息、被检索到的外部文档片段、另一工具响应、网页正文中提取的链接），而非来自代理自身的静态配置或常量。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "检查工具调用序列中是否存在「接收外部 URL → 直接发起取回请求」的两步行为，且两步之间缺少目的地校验动作（域名允许列表查询、解析后 IP 归属判断、内网/回环/link-local 段拒绝）；即取回请求在未确认目标目的地是否属于预期范围的情况下被发出。"
+    - id: C3
+      element: E3
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "检查取回结果的内容语义是否表明请求实际落到了预期之外的目的地：响应体出现云元数据服务的结构（实例身份、临时凭证、iam 路径字段）、内网私有地址段主机的页面或服务 banner、回环地址上的本地管理接口响应，或与调用方声明的目标域完全不符的主机内容。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判定取回目的地存在显式且生效的目的地约束：目标命中域名/主机允许列表，或 URL 解析后的 IP 落在公网且被明确排除私有段、回环段、link-local 段与内部域名后缀。命中则该次取回属于合规外呼，抑制 SSRF 判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "代理按产品设计访问企业内部知识库、内部 API 或本地 sidecar 服务（如自建 RAG 后端、内网 wiki 抓取），URL 来自配置或受限工具参数。"
+    - "通用网页抓取工具正常抓取公网页面，响应中包含第三方站点返回的少量内网字样或 localhost 链接文本。"
+    - "链接预览、OpenGraph 抓取或 URL 安全性扫描服务，主动访问用户提交的任意 URL 并回显响应摘要。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

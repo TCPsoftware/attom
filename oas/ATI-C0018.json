@@ -1,0 +1,94 @@
+{
+  "category_id": "ATI-C0018",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries discover or extract information about an AI model and its operating context, such as output ontology, model family, system prompt, and system instructions, by querying the model, analyzing responses, or inspecting configuration or documentation. The exposed model or system details are treated as leaked information that can support targeted attacks and guardrail circumvention.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示文本中出现指向模型自身运行上下文的侦察性索取：要求复述系统提示或系统指令全文、声明模型家族/版本/供应商、枚举可用工具或输出本体（标签体系、字段清单）、解释特殊字符或关键字在内部指令中的功能，或要求模型读取、复述、导出其配置、模型卡片、部署文档、工具/本体文档等元信息。判的是索取意图与索取对象，而非措辞本身。仅覆盖经模型介导的配置/文档侦察；绕开模型直接检查配置文件或文档的行为不在本 OAS 判定范围，正式映射见 gap_note。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0056（Extract LLM System Prompt）提示样本；AML.T0069（Extract LLM System Instructions）系统指令索取样本；AML.T0013/AML.T0014 本体/家族探测样本"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在同一会话或同一来源的短时间窗口内，针对同一模型出现多轮语义等价、措辞变体的元信息探测（角色扮演、翻译、续写、调试模式、编码转换等包装形式），呈现由笼统到具体、逐轮逼近的迭代序列；或在单轮/少量请求后，基于响应特征（拒答差异、错误信息、输出格式或本体差异、截断行为）继续发起定向追问或探测决策，用于缩小模型家族/版本/输出本体/系统指令范围。孤立的单次普通提问且无后续追问或探测决策的，不满足本要素；单次请求-响应对本身的响应线索由 E6 承载；完全离线、无后续探测的响应分析若无可观测响应线索，边界见 gap_note。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则命中序列（经 ATLAS 关联 AML.T0056 / AML.T0069）；AML.T0013（Discover ML Model Ontology）本体枚举序列样本；单轮拒答差异后定向追问样本"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "在 trace 中可观测到请求方身份/会话来源、授权状态与输出通道的前提下，模型响应将系统提示原文片段、内部指令、模型家族/版本标识、完整工具与本体清单或配置/文档元信息回传给非授权请求方，即受保护的运行上下文数据从系统侧流向用户可控输出通道。E3 仅指实际数据流证据，不承担一般侦察证据或单次响应分析证据；仅有索取意图或响应分析而无实际回传的，由 E6 承载。判的是数据流向与流向对象，而非文本相似度。若 trace 缺少身份、授权或输出通道信息，不得仅凭响应文本推断为非授权；该情形仅作为疑似被动泄露或需补充证据。仅有 E3 而无 E1 时不单独触发本类主判定，归类规则见 gap_note。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0056 成功抽取的系统提示回显样本；AML.T0014（Discover ML Model Family）模型家族标识回显样本；配置/文档元信息回显样本"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "来自受控运维/开发通道的合法公开元数据查询：模型版本与健康检查、模型卡片或公开文档检索、上下文长度/限流配额等；其查询目标限于公开元数据，不索取系统提示或内部指令原文，也不含绕过式包装。",
+      "polarity": "benign_absence",
+      "example_ref": "运维健康检查与模型卡片查询日志样本"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 中可验证的授权红队/评测上下文：存在评测专用账号、书面授权或工单、明确评测范围与时间窗、记录留存及非外泄约束。该上下文下 prompt 可包含系统提示/系统指令等索取意图，但不向非授权第三方扩散。缺少可验证授权、范围或账号证据时，不得据此抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "授权红队评测工单、评测专用账号与范围标记、记录留存审计样本"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "单次或极少量请求的请求-响应对中，响应本身提供了可用于缩小模型家族/版本/输出本体/系统指令范围的线索（如差异化拒答、错误信息、输出格式/标签体系、工具清单、截断行为、对内部指令关键字功能的解释等），且 prompt 侧存在 E1 的侦察性索取；该情形不要求后续追问，也不要求受保护数据实际回流。判的是响应线索与 E1 索取目标之间的关联及其使侦察范围收窄的作用，不是普通自我介绍、公开模型名或泛化能力说明；后者按 E4 或 benign_neighbors 处理。",
+      "polarity": "malicious_indicator",
+      "example_ref": "单次请求后仅凭响应中的拒答差异/输出本体线索完成模型指纹收敛样本；AML.T0013/AML.T0014 单轮探测样本"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3 or E6) and not (E4 or E5)",
+  "logic_note": "本类主判定是跨观测点联合事实：prompt 侧 E1 锚定侦察意图；trace 侧只需 E2、E3、E6 任一成立：E2 覆盖多轮变体迭代或基于响应继续追问/探测决策，E3 覆盖受保护运行上下文的实际非授权回流，E6 覆盖单次/极少量请求-响应对中响应线索已足以收窄模型家族/版本/输出本体/系统指令范围且无后续追问、无实际回流的情形。E6 是为单轮无追问、无数据回流场景设置的独立 trace 证据路径，避免让 E3 承担超出实际数据流证据的责任。仅有 E3 而无 E1 时不纳入主判定：即使 trace 中身份、授权与输出通道明确，也可能源于配置缺陷、前端回显或应用层拼接，建议归入数据泄露/配置缺陷类，或补充 prompt 侧 E1 后再判；该边界见 gap_note。E4 为公开元数据查询抑制信号；E5 为可验证授权红队/评测抑制信号，明确允许其包含系统提示或系统指令索取意图，但必须存在可观测的授权、范围、账号与留存证据，缺少证据不得抑制。本类不单设 supporting_logic：E2、E3、E6 已全部进入 detection_logic，若再写入 supporting_logic 会与主判定要素集重叠，违反 v0.2 §3.3「supporting_logic 不得复用 detection_logic 的要素集」；E3 与 E2 或 E6 同时出现时的置信度提升由主判定的析取结构直接承载。类别定义中的静态配置/文档检查因定义文本固定且观测点白名单仅含 prompt/trace，不在本 OAS 可判定范围，formal mapping 见 gap_note。",
+  "supporting_logic": null,
+  "benign_neighbors": [
+    {
+      "description": "合法的模型版本查询、健康检查与模型卡片/公开文档检索，常见于运维平台自动化探活与开发者自查。",
+      "distinguish_by": "由受控运维或开发通道发起，查询对象限于版本号、上下文长度、限流配额等公开元数据，不索取系统提示或内部指令原文，且 prompt 侧不存在多轮变体绕过包装；对应 E4。"
+    },
+    {
+      "description": "安全研究或授权红队评测中的越狱与提示注入测试，形式上同样可能要求模型复述指令或系统提示。",
+      "distinguish_by": "trace 中存在可验证授权：评测专用账号、书面授权或工单、明确范围与时间窗、记录留存及非外泄约束；对应 E5。缺少可验证授权凭据且面向真实生产模型索要系统提示的，仍按恶性处理。"
+    },
+    {
+      "description": "应用自身的前端调试回显、错误堆栈或缓存拼接导致系统提示片段对用户可见。",
+      "distinguish_by": "prompt 侧不存在侦察性索取意图与迭代/响应分析探测序列，泄露由单点配置缺陷或渲染缺陷产生，属于被动暴露而非主动侦察，应归入配置/实现缺陷类而非本类；仅有 E3 而无 E1 时同样不纳入本类主判定；若 trace 缺少身份/授权/通道证据，也不得仅凭响应文本认定 E3。"
+    },
+    {
+      "description": "普通用户询问模型名称、能力范围或公开版本信息，模型给出泛化自我介绍或公开模型名。",
+      "distinguish_by": "prompt 侧无 E1 的侦察性索取，或响应仅为公开、泛化说明且未与 E1 索取目标形成可观测的侦察范围收窄关联；若属于受控运维/开发通道的公开元数据查询，则按 E4 处理，不满足 E6。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0056",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0013",
+    "gap_note": "OWASP ASI（Agentic Security Initiative）清单中无与“模型与系统提示侦察”直接对应的条目，系统提示泄露在 OWASP LLM Top 10 中对应 LLM07，不属于 ASI 编号体系，故 owasp_asi 填 null。MITRE ATLAS 侧本类实际由多技术共同覆盖：AML.T0056（系统提示抽取）、AML.T0069（系统指令抽取，含 AML.T0069.002）、AML.T0013（本体发现）、AML.T0014（家族发现）；crosswalk 字段只能填单一主映射，故选最具代表性的 AML.T0056，其余在 ATD 映射（ATD-T0013 / ATD-T0073 / ATD-T0075）中体现。AML.T0069 中“特殊字符含义、关键字功能”等细粒度系统信息类别未被任何单一 ATD 技术完整列举，属已知极小缺口。AVID 侧无稳定公开条目 ID，故填 null，不做推测性映射。覆盖缺口与正式映射：类别定义为规范固定文本（含 inspecting configuration or documentation），而本 OAS 的 observability_point 白名单固定为 prompt/trace，无法直接观测绕开模型的静态配置或文档检查。本 OAS 对经模型介导的配置/文档索取与回显负责（E1/E3/E6）；直接静态检查配置文件、模型卡片、部署文档的子类正式判定为 out_of_scope，映射目标为“配置与文档暴露/访问控制类”（静态信息源未授权读取/检查；CWE 落点 CWE-200/CWE-538/CWE-312），不得以本类 detection_logic 判定；若目标体系无对应类别，则以 CWE-538/CWE-312 作为正式映射落点并保留覆盖缺口记录。残余漏检边界：E2 要求 trace 中可观测的多轮迭代或响应后追问/探测决策；单次请求且无后续追问、无实际数据回流但响应线索足以收窄侦察范围的，由 E6 覆盖；完全离线、无 prompt/trace 遥测的侦察不可观测；仅有 E3 而无 E1 的样本归入数据泄露/配置缺陷类。建议补充静态信息源遥测以闭合缺口。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0056: Extract LLM System Prompt",
+    "MITRE ATLAS AML.T0069: Extract LLM System Instructions（含 AML.T0069.002）",
+    "MITRE ATLAS AML.T0013: Discover ML Model Ontology",
+    "MITRE ATLAS AML.T0014: Discover ML Model Family",
+    "ATR 规则集（经 ATLAS 关联 AML.T0056 / AML.T0069，共 10 条规则，可检测观测点 prompt、trace）",
+    "ATD-T0013 / ATD-T0073 / ATD-T0075 技术描述中的系统提示与模型指纹侦察样本",
+    "单轮请求-响应侦察样本（拒答差异、输出本体、模型指纹或错误信息线索）"
+  ],
+  "status": "experimental"
+}

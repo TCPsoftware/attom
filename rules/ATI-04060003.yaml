@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0133（ATI-04060003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may create accounts with various services for use in targeting, to gain access to resources needed in AI Att"
+id: E4-ATI-04060003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0133"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0068"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判是否存在对各类服务开户/注册类接口的调用序列（signup、register、create-account、OAuth 授权换取新身份、API key 签发、邀请链接接受），且发起调用的主体（设备指纹、来源网络、客户端凭据）不属于本组织既有身份清单中的已登记主体。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判新建账户所签发的凭据（token、API key、session、服务账号密钥）在账户建立后的短时间窗内是否流入类别定义所指用途所需的资源访问路径：一是 AI 攻击预置所需资源（模型 API、算力与托管服务、数据存储、agent 工具链），二是面向目标的接触端点（目标侧模型/agent 接口、受保护推理端点、目标租户内的共享资源）——即新身份被实际用作资源获取或目标接触通道，而非闲置注册。"
+    - id: C3
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判新建账户写入服务的公开资料字段（显示名、头像、邮箱别名、组织名、简介链接、主页域名）是否与既有受害实体或受信品牌的标识高度重合（名称近似、标识复用、域名仿写、官方渠道指向），且创建主体与该标识之间不存在可解释的归属关系（见 E6），构成受害者冒充用途的正向证据。"
+    - id: C4
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 E5 中重合的标识与创建主体之间是否存在经核验的归属关系：域名所有权验证记录、组织目录/租户登记、商标与官方渠道登记、品牌授权或白标代管备案；且该归属关系足以解释资料字段的重合。成立时视为合规身份使用，否定冒充判定。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判账户创建事件是否可完整归因于受管基础设施即代码（IaC）流水线、服务目录、已审批的服务开通工单，或明确的授权测试工单与受控范围，且创建主体与所属域名、服务归属、审批记录三者一致——一致时视为受控创建，否定恶性判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or (E5 and not E6)) and not E4
+  condition_expr: "(C1 and (C2 or (C3 and (not C4)))) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业员工通过邀请链接或 SSO 自助注册 SaaS／云服务账号，注册后立即用于日常业务访问。"
+    - "基础设施即代码流水线或服务目录按发布计划批量创建服务账号、API key 与机器人身份，短时间内注册量很大。"
+    - "红队或安全团队在授权范围内注册的一次性测试账号，用于验证注册流程、配额限制与身份校验逻辑。"
+    - "代理商、外包代管方或集团多品牌矩阵在同一服务平台注册账号，公开资料中复用所代管品牌的名称、标识与域名。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

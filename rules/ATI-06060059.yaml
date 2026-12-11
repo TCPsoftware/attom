@@ -1,0 +1,85 @@
+# ============================================================
+# 编译自 OAS ATI-C0161（ATI-06060059）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may search for and obtain tools extend the capabilities of an AI agent. These capabilities may allow an agen"
+id: E4-ATI-06060059
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0161"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0055"
+  cwe:
+    - "CWE-269"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "trace 记录工具获取、安装、注册、配置、来源或编排事件，例如工具包导入、MCP server 注册、插件启用、连接器授权配置、执行代理绑定，并可在同一 trace 或任务链中与后续工具调用关联以证明 agent 所使用能力的来源；该元素只提供获取/来源证据，不判断调用是否越权，普通安装或正常注册本身不构成恶意判定。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "工具调用实际导致超出用户明确授权、任务范围或代理原始权限边界的资源访问、权限提升或身份边界跨越，例如读取非任务所需的凭据文件或云实例元数据，申请超出授权范围的 IAM 临时令牌，挂载未被授权的宿主文件系统，或以管理员身份执行未被批准的命令/浏览器会话；越界性质应可由调用参数、身份上下文及授权记录验证；仅执行高权限动作但处于具体授权范围内不构成本信号；不要求调用记录本身证明工具是新获取的。"
+    - id: C3
+      element: E1
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "工具描述包含可执行越权设计或诱导模型绕过授权的高风险接口，例如明确声明可读取本机凭据存储、云元数据、浏览器会话或身份令牌，以高权限执行任意 shell/命令，挂载宿主文件系统，或以绕过审批、权限校验的方式调用外部资源；普通但能力宽泛的合法工具描述不单独构成该信号，需与 E3 获取/配置链路或 E2 调用联合，并受 E4 抑制。"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "trace 记录工具获取、注册或配置过程中的强恶意改造或规避证据，例如从未授权或不明来源获取后运行时动态注入/篡改工具描述或接口、将合法工具改为可读取凭据/执行任意命令/访问云元数据、伪造授权或绕过审批/完整性校验注册高风险执行代理；普通安装、正常更新、仅有来源不明或授权范围内能力扩展不足以判定。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "trace 中存在针对具体工具、具体能力与具体调用范围的可验证用户明确授权或可审计审批，且已观测调用未超出该授权边界；授权粒度不得仅以工具整体获批、最小权限声明、任务范围一致或未出现不一致记录替代，也不得仅因工具描述中性而成立。该信号用于抑制 E1、E2、E6 路径；若授权记录本身伪造、被绕过或与已观测越界调用冲突，则不成立。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E3 and E2) or (E3 and E1) or E6) and not E4)
+  condition_expr: "(((C1 and C2) or (C1 and C3)) or C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法的 MCP 服务器、插件或运维连接器在授权 DevOps 流程中提供较宽的云资源管理能力。"
+    - "agent 为完成数据处理任务安装多个官方工具或函数库，并在同一会话中组合调用。"
+    - "计算机使用适配器被用于正常浏览器自动化或桌面操作。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

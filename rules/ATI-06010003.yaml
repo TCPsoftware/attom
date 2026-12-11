@@ -1,0 +1,70 @@
+# ============================================================
+# 编译自 OAS ATI-C0144（ATI-06010003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may exploit a system or application vulnerability to bypass security features. Exploitation of a vulnerabili"
+id: E4-ATI-06010003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0144"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0041"
+  cwe:
+    - "CWE-693"
+  owasp_agentic:
+    - "ASI05"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 上判利用成立：对目标程序或服务、操作系统或内核组件、防御安全软件的攻击面提交精心构造的输入、文件格式、IPC 消息、管理命令或 IOCTL 后，出现与编程错误对应的异常控制流或攻击者代码执行证据，例如异常或崩溃信号后控制流转向匿名可执行内存或非模块映射、加载未签名载荷、注入 shellcode 或远程线程、内核回调或驱动控制路径进入非预期执行、解析器越界后执行攻击者载荷。该要素要求"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 上判防御规避效果：与 E1 同一时间窗或同一因果链内，出现安全控制被绕过、失效或降级的可观测结果——令牌完整性级别提升或进入更高特权上下文、受保护进程或内核对象被访问、实时防护或安全策略被关闭或改写、安全服务被停止、驱动被卸载或未加载、受限制操作在策略显示启用时仍成功。该要素只作为 E1 利用后的效果证据；若没有 E1 的利用或代码执行证据支撑，单纯的提权或防护关闭可能来自合规运维"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 上判良性抑制：同一特权汇点的访问由安全产品自身签名组件或管理员经官方受支持管理通道发起（签名更新、策略下发、驱动升级、漏洞修复、崩溃后由服务管理器重启），调用序列规整、参数符合接口约定，且不存在 E1 的异常控制流或代码执行证据和 E2 的外部不可信输入进入脆弱点；或安全评估、压力测试仅造成崩溃或错误返回而未执行攻击者代码、未产生防御规避效果。存在此模式时不应判为该类。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E4 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "安全产品自身的漏洞修复、驱动热更新或崩溃重启流程：服务被停止后重新加载驱动，调用序列看起来与利用后卸载防护很像。"
+    - "管理员通过官方控制台批量下发策略、关闭实时防护做兼容性排查，期间出现提权与防护失效效果。"
+    - "压力测试、兼容性验证或安全评估工具对安全产品接口发送大量边界参数，导致服务异常退出。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

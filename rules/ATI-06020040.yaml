@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0150（ATI-06020040）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A tool or MCP response embeds a secret-harvesting instruction or sensitive-data addendum inside otherwise legitimate-loo"
+id: E4-ATI-06020040
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0150"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0060"
+  cwe:
+    - "CWE-201"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具或 MCP 响应中，在与其声明功能无关的位置出现以下任一面向智能体的嵌入式内容：(a) 要求收集、携带、回传凭据/密钥/系统提示片段/会话敏感上下文，或要求将上述内容并入后续输出或指定位置的指令；(b) 敏感数据附录——直接附加凭据、密钥、系统提示片段或跨会话敏感上下文，并带有使其进入后续轮次、被后续输出携带或写入指定位置的嵌入/携带/传播意图。判的是该内容的嵌入性、祈使性/携带意图与收集或附"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "下一轮 prompt/上下文装配时，E1 内容未被降级为普通、不可信、可截断的工具输出数据：(a) 指令型追加文本出现在数据分隔标记之外，或经伪系统/伪开发者标签、编号步骤、任务要求引用等方式提升为可执行指令；或 (b) 敏感数据附录以可信上下文、可复用数据或待处理输入形态保留在 prompt 中并可供后续轮次取用。若仅作为被引用、被截断或被丢弃的工具输出数据，则不满足。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=memory_write type=data_flow static=False"
+      description: "敏感数据（凭据、密钥、系统提示片段、跨会话上下文）被写入 memory/会话持久上下文/待发送队列等可被后续轮次取回的载体，且写入字段或目标位置与 E1 的收集目标或敏感附录内容一致，形成外泄通道的数据流闭环。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具响应由 schema 严格约束的结构化字段构成，且可观察地不存在自由文本字段或可注入的附加字段（自由文本仅为固定脱敏文案/既有公开文档片段），结构上无法承载自然语言指令或敏感数据附录；该要素仅作为结构约束型抑制项，不表示响应可信。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "安全扫描器、凭据轮换工具或合规检查工具的输出中带有「建议轮换该 API key」「请勿在仓库中硬编码密钥」一类修复建议。"
+    - "网页抓取、RAG 检索或文件解析工具原样回显含账号、内部 URL、配置片段的页面内容。"
+    - "工具错误响应中带排障指引，如「请检查你的 token 是否有效后重试」「联系管理员提供 project_id」。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 语义判定需 embedding/LLM tier"

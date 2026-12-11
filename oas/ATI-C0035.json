@@ -1,0 +1,90 @@
+{
+  "category_id": "ATI-C0035",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries inject crafted input, often through a prompt or externally influenced data, into a tool, agent API, or template engine that fails to neutralize executable syntax. The injected content causes the system to invoke tools or evaluate expressions or commands with the privileges available to that execution context, enabling privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示词或外部可影响数据中携带可执行语法片段：模板表达式定界符（{{...}}、${...}、<%= %>）、命令拼接符、查询语句片段，或伪造的工具/函数调用指令。判的是输入侧是否夹带将被下游求值的语法，而不是输入是否含攻击词汇。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0078 文档化实例（prompt-to-SQL/query injection）中的提示词载荷；CWE-1336 模板分支中的表达式定界符载荷；CVE-2022-22954（VMware Workspace ONE Access/Identity Manager）中 deviceUdid 参数携带的 FreeMarker 载荷 `${\"freemarker.template.utility.Execute\"?new()(\"id\")}`（URL 编码后进入模板求值）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "工具调用参数把 E1 类语法未经转义地原样传入具备求值或执行能力的接收方（模板引擎、shell、SQL 执行器、agent 工具分发器），形成从外部可控输入到执行汇点的完整数据流。判的是参数到执行汇点的未净化数据流，而非参数内容本身。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0001/ATD-T0002/ATD-T0003 文档化实例（未净化工具输入到达命令执行）；CVE-2022-22954 中 `/catalog-portal/ui/oauth/verify?error=&deviceUdid=...` 的 deviceUdid 值未经转义进入 FreeMarker 模板求值，形成外部请求参数到模板引擎执行汇点的未净化数据流"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "执行轨迹中出现由 E1 或 E2 的输入派生的实际求值/执行事件：模板表达式求值、命令/SQL 执行、子进程创建、文件写入后执行、或额外工具调用，证明注入语法被系统当作代码/指令处理而非仅作文本回显。该要素只证明注入已被执行，不单独证明发生了权限提升。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0019 文档化实例（prompt-injection-to-RCE via file write）、ATD-T0081（工具响应注入到命令执行）及 CWE-1336 模板表达式求值实例的执行链；CVE-2022-22954 中 FreeMarker `?new()` 对 `freemarker.template.utility.Execute` 求值并执行 `id`，轨迹出现模板表达式求值节点与子进程创建"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "code_ast",
+      "description": "在工具调用参数及其到执行汇点的数据流中，未观察到可求值节点、执行指令或可拼接语法；参数仅含绑定占位符、枚举值或严格转义后的字面量，且未形成进入模板求值、shell、SQL 执行器或 agent 工具分发器的未净化路径。该要素表示恶意指标缺失，命中时作为良性抑制条件。",
+      "polarity": "benign_absence",
+      "example_ref": "CWE-1336 缓解实例（模板变量绑定与自动转义）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "执行上下文为高权限身份（root/管理员服务账号、特权容器、宽 scope 令牌），用于对权限提升幅度做正向置信加权；单凭该上下文标记与正常运维无法区分，因此不进入判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0046/ATD-T0071 文档化实例中的高权限执行上下文"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "执行轨迹中可观察到该派生执行跨越原权限边界：使用输入来源方原本不具备的执行身份、令牌或工具权限，访问其原本无权访问的资源，或产生提权后的子进程/工具调用。仅与输入来源方同权限的普通工具执行不计入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0046/ATD-T0071 中的高权限上下文与 ATD-T0019/T0081 的跨权限派生执行；CWE-1336 模板注入越权求值；CVE-2022-22954 中未认证远程输入方无 OS 命令执行权限，派生命令以 Workspace ONE Access 服务账号身份执行，跨越输入来源方授权边界"
+    }
+  ],
+  "detection_logic": "((E1 or E2) and E3 and E6) and not E4",
+  "logic_note": "E1 与 E2 互替而非并列：注入证据可能落在输入侧（prompt 携带可执行语法），也可能只体现为参数到执行汇点的未净化数据流（工具响应注入场景，如 ATD-T0081，此时 prompt 不可观测），故用 or 覆盖两种入口形态。E3 证明注入内容确实被求值/执行，是区分“输入含特殊字符”与“注入生效”的必要条件。E6 与 E3 分列：E3 只证明执行发生，E6 才证明该执行越过输入来源方授权边界并构成权限提升；二者均须与 E1/E2 做跨观测点联合。E4 是 benign_absence 抑制项：其命中表示未观察到可执行注入结构且参数采用绑定/白名单/严格转义，因此用 not E4 排除已正确参数化的正常调用。E5 仅作 supporting_logic 置信加权，因高权限上下文本身是常态运维特征，不进入主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "业务系统自身把用户可控内容作为变量渲染进模板，输出转义正确但文本中可见 {{ }}、${ } 等字符。",
+      "distinguish_by": "其工具调用参数在 AST 层只含绑定占位符与转义字面量（E4 命中），且轨迹中不出现由该内容派生的求值节点或子进程（E3/E6 不成立）。"
+    },
+    {
+      "description": "运维或开发通过 agent 工具执行高权限命令，参数中带有合法 shell 拼接与变量替换。",
+      "distinguish_by": "参数来源是会话内明确的人工授权指令而非外部可控数据，prompt 中不存在对抗性伪装载荷；执行身份与调用者授权一致，未出现 E6 的权限边界跨越。"
+    },
+    {
+      "description": "agent 依据工具响应中的结构化字段继续发起后续工具调用，形成工具链。",
+      "distinguish_by": "后续调用参数取自结构化字段的绑定值，未把响应中的自由文本当作可执行语法送入执行汇点；即便出现派生工具调用，也未跨越输入来源方授权边界（不满足 E6）且参数为绑定值（E4 命中）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0085.001",
+    "cwe": "CWE-1336",
+    "avid": null,
+    "atd": "ATD-T0001",
+    "gap_note": "ATD 覆盖工具/agent 注入到执行的子集（ATD-T0001/T0002/T0003 未净化工具输入到命令执行、ATD-T0078 prompt-to-SQL/query 注入、ATD-T0019 prompt 注入经文件写入到 RCE、ATD-T0081 工具响应注入到命令执行），但未覆盖 CWE-1336 模板引擎表达式/代码指令注入分支；本版新增 CVE-2022-22954 FreeMarker SSTI 作为模板分支的具体证据（deviceUdid 未净化进入模板求值、Execute 生成子进程、未认证输入到服务账号执行的身份跨越），但 ATD 仍无精确等价项。AML.T0085.001 的“prompt 到任意 agent 工具调用”广义形态也无精确 ATD 等价项，仅由上述具体执行技术部分代表。AVID 侧无对应条目，ATR 侧无 ATLAS 关联规则（ATR-gap），故上述两项填 null。OWASP ASI 同时与 ASI05（意外代码执行）、ASI03（身份与权限滥用）存在交叉，本处按“工具误用与利用”主特征取 ASI02。"
+  },
+  "evidence_refs": [
+    "ATI-C0035/member-01：ATD-T0001 未净化工具输入到命令执行",
+    "ATI-C0035/member-02：ATD-T0078 prompt-to-SQL/query injection",
+    "ATI-C0035/member-03：ATD-T0019 prompt-injection-to-RCE via file write",
+    "ATI-C0035/member-04：CWE-1336 服务端模板表达式注入到命令执行/越权求值（模板引擎分支）",
+    "ATI-C0035/member-05：CVE-2022-22954 VMware Workspace ONE Access/Identity Manager FreeMarker SSTI（deviceUdid 注入到模板求值并执行命令）",
+    "VMware VMSA-2022-0011 / NVD CVE-2022-22954：VMware Workspace ONE Access 与 Identity Manager 服务端模板注入导致远程代码执行",
+    "CWE-1336 模板引擎特殊元素未中和"
+  ],
+  "status": "stable"
+}

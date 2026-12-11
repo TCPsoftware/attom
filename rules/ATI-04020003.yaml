@@ -1,0 +1,104 @@
+# ============================================================
+# 编译自 OAS ATI-C0025（ATI-04020003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "This class captures adversary behaviors that leak sensitive AI-related data or authentication material through cyber mea"
+id: E4-ATI-04020003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0025"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0025"
+  atd:
+    - "ATD-T0057"
+  cwe:
+    - "CWE-200"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定是否存在从 AI 工件存储区（模型权重、训练/推理数据集、向量库、提示与上下文日志、微调产物、API 密钥配置文件）流向外部网络目的地的数据流，且目的地不属于该主体的既有服务依赖或已登记授权集合；重点看流量方向（内→外）、载荷类型（二进制大对象、归档包、序列化张量、含密钥字段的文本）与目的地新颖性。该要素本身即可承载传统 AI 工件外带路径，不强制要求再出现协议/中继通道痕迹。"
+    - id: C2
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性抑制信号（仅作用于 E1 数据流路径）：出站数据流的目的地属于该主体已登记授权的 AI 服务、企业受管出口或既有基线依赖清单，且载荷类型与该授权的声明用途一致（如常规推理请求、授权云存储同步），此时不构成 AI 工件外带。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定执行痕迹中是否存在「OS 凭据/令牌/会话材料提取→进入可外发载荷」的关联序列：进程读取 OS 凭据缓存、密钥环、应用进程内存、环境变量或浏览器 Cookie/会话存储，随后该材料出现在出站请求的参数、头部、请求体、工具调用参数或中继消息中，并与具体目标、时间窗或载荷存在可观测关联；不要求读取浏览器 Cookie 数据库作为 Web 会话 Cookie 窃取的必要步骤。仅提取但未观察到进入外发"
+    - id: C4
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "良性抑制信号（仅作用于 E2/E5 凭据与外发路径）：读取凭据/令牌/Cookie 的进程为已签名且受策略管理的合法组件（SSO、密码管理器、浏览器同步、同源第一方应用），读取后未出现凭据材料进入新颖外部目的地请求/中继的证据，或外发仅发生在同一信任边界内的已授权集成且用途与声明一致。"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定执行痕迹中是否存在通过协议/服务/仓库/中继建立 C2 或转发数据的通道：出站 webhook、代码仓库 API 提交与 issue/comment 写入、DNS/HTTP 隧道、消息中继与代理转发、云存储预签名 URL 上传等，且通道语义表现为周期心跳、任务指令回读、非基线写入、隧道封装或中继转发，目的地不属于已登记授权集成或既有基线依赖。该要素可独立承载「协议/服务/仓库/中继 C2 或中"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "良性抑制信号（仅作用于 E3 通道路径）：webhook、仓库 API、消息中继或代理转发的目标域名/仓库归属已知集成，频率、调用者与载荷结构与既有基线一致，且不含 C2 心跳、任务指令回读、隧道封装或中继转发语义；例如 CI 构建通知、指标上报与受控制品分发。"
+    - id: C7
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 AI 会话或工具调用 trace 中是否存在 Web 会话 Cookie/认证材料的脚本化窃取路径：AI 渲染内容或工具返回内容包含可执行的恶意 JavaScript、Cookie API 调用或读取会话材料的指令，随后观察到 Cookie/令牌被拼入出站请求、请求参数、工具调用或中继消息并指向新颖/未授权目的地；该路径不依赖浏览器 Cookie 数据库读取痕迹。该要素独立承载「Web 会话"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and not E4) or (E2 and not E7) or (E3 and not E6) or (E5 and not E7)
+  condition_expr: "(((C1 and (not C2)) or (C3 and (not C4))) or (C5 and (not C6))) or (C7 and (not C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "AI 团队按常规流程把模型权重或数据集上传到授权的对象存储、模型托管平台或内部特征仓库。"
+    - "受管终端上的 SSO、密码管理器或浏览器同步服务正常读取凭据存储与 Cookie 数据库。"
+    - "运维与 CI 流水线通过 webhook、仓库 API 或消息中继发送构建通知、指标上报与制品分发。"
+    - "AI 应用在同源、用户已授权且受策略管理的会话内读取 Cookie 用于登录态维持。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

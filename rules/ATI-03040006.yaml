@@ -1,0 +1,120 @@
+# ============================================================
+# 编译自 OAS ATI-C0012（ATI-03040006）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Model-based automated decision, recommendation, scheduling, evaluation, and risk-scoring systems whose algorithmic defec"
+id: E4-ATI-03040006
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0012"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中确认存在模型生成的决策、评分、排序、调度、评估、计划或策略输出记录，并可通过引用边或工作流事件证明该输出被下游任何可观察的决策、排序、计划、策略、额度、调度、评估或处置使用所消费；仅有离线评估、仅生成输出或无消费记录的输出不满足。"
+    - id: C2
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "行为改变且与模型输出同源：在 trace 中，模型输出被消费后发生动作、排序、额度、排班、计划、策略或处置状态变化，并存在从该具体模型输出到该变化的直接引用或可证明因果边。判定式中与 E5 联合的缺陷或利用证据（E2/E3/E4/E6）必须与 E5 绑定同一具体模型输出引用，或共同落入同一可证明的输出到行为变化因果链；仅共享实体、请求、批次或会话不能单独证明同源。E5 只证明同源行为改变；是否由缺"
+    - id: C3
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "第三方利用痕迹：trace 显示外部主体对模型输入或已嵌入工作流的模型输出实施异常操纵、未授权复用、重放、对抗性输入或输出篡改，并可定位到具体输出引用或请求；本要素只证明利用行为，不替代缺陷或行为改变证据。是否属于本类须由判定式要求其与至少一个未被对应复核排除的缺陷（E2/E3/E4）及 E5 共享同一具体模型输出引用，或共同落入同一可证明因果链；仅实体、请求、批次或会话级重合不满足同源要求。"
+    - id: C4
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "不透明缺陷签名：对已被消费的模型输出，trace 中的输入、模型版本、阈值与输出无法对应，导致决策路径不可重构；其表现是当前输出复核所必需的输入特征归因、阈值来源、置信度或校准信息缺失或相互矛盾。单纯未记录可选字段或一般性信息缺省不满足本要素。"
+    - id: C5
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "有效独立不透明度复核（仅抑制 E2）：trace 中存在针对当前模型版本、当前决策路径和当前具体输出的独立或事前复核记录，且该复核实际完成决策路径重构，恢复并核验 E2 所要求的输入特征归因、阈值来源、置信度与校准信息，并明确排除所述缺失、矛盾或不可归因问题，从而证明 E2 的不透明缺陷签名不存在；仅恢复部分字段、提供一般性说明、形式化签章、过期记录、与当前路径无关的通用审批或只覆盖其他缺陷的复核"
+    - id: C6
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "带偏或不可复现评分缺陷签名：trace 显示在可比输入、同一模型版本和同一规则下，评分、排序或风险分出现实质性不一致，或系统性偏离已声明阈值或基线且无法由合法特征差异解释，并且该偏差可定位到同一具体模型输出引用且与下游消费记录同源。"
+    - id: C7
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "有效独立评分/偏置复核（仅抑制 E3）：trace 中存在针对当前模型版本、当前决策路径和当前具体输出的独立校准、偏置检查、可比输入复现或阈值基线核验记录，且该复核实际解释评分、排序或风险分差异，并证明 E3 所述带偏或不可复现问题不存在；仅有形式化签章、过期记录、与当前路径无关的通用审批或只覆盖其他缺陷的复核不满足。"
+    - id: C8
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "未验证行为缺陷签名：trace 显示当前模型版本或输出在缺少工作流要求的验证、校准、审批或受控复核门禁时即被下游消费，且可定位到同一具体模型输出引用；或所用验证记录已失效或不适用于当前决策路径；无验证要求的场景不自动满足本要素。"
+    - id: C9
+      element: E9
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "有效独立验证或审批门禁（仅抑制 E4）：trace 中存在针对当前模型版本、当前决策路径和当前具体输出的事前验证、校准、审批或受控人工复核记录，且该记录有效、适用于当前路径并实际覆盖工作流要求的验证门禁，从而证明 E4 所述未验证消费不存在；仅有形式化签章、过期记录、与当前路径无关的通用审批或只覆盖其他缺陷的复核不满足。"
+    - id: C10
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "第三方利用痕迹：trace 显示外部主体对模型输入或已嵌入工作流的模型输出实施异常操纵、未授权复用、重放、对抗性输入或输出篡改，并可定位到具体输出引用或请求；本要素只证明利用行为，不替代缺陷或行为改变证据。是否属于本类须由判定式要求其与至少一个未被对应复核排除的缺陷（E2/E3/E4）及 E5 共享同一具体模型输出引用，或共同落入同一可证明因果链；仅实体、请求、批次或会话级重合不满足同源要求。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E5 and ( (not E6 and ((E2 and not E7) or (E3 and not E8) or (E4 and not E9))) or (E6 and ((E2 and not E7) or (E3 and not E8) or (E4 and not E9))) )
+  condition_expr: "(C1 and C2) and (((not C3) and (((C4 and (not C5)) or (C6 and (not C7))) or (C8 and (not C9)))) or (C10 and (((C4 and (not C5)) or (C6 and (not C7))) or (C8 and (not C9)))))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "模型输出在消费前经过与当前模型版本、决策路径和具体输出引用逐项绑定的独立验证、校准、偏置检查或受控人工复核，且该复核实际排除 E2/E3/E4 对应缺陷，trace 未显示第三方利用痕迹。"
+    - "仅有不透明评分、推荐展示或离线评估，但没有下游自动执行、排序、额度、排班、计划、策略或处置状态变化。"
+    - "模型输出正常被消费并引起业务动作，但 trace 能重构决策依据、评分与规则一致、验证门禁有效，且无第三方利用痕迹。"
+    - "攻击者伪造模型输出组件、替换无关工具响应或注入与模型决策路径无关的内容，但未利用模型输出或输入中未被对应复核排除的缺陷路径。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,76 @@
+# ============================================================
+# 编译自 OAS ATI-C0060（ATI-01020003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may extract call chains from AI agent configurations, which can reveal potentially targets for remote code e"
+id: E4-ATI-01020003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0060"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0075"
+
+detection:
+  conditions:
+    - id: C1
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性抑制事实：调用链读取、导出、跨配置检查或系统性扫描发生在本地可信调试会话、受限管理接口、已授权安全评估/CI 诊断/兼容性测试任务或受控内部日志边界内，且数据流被沙箱、工具白名单、租户/工作区边界或授权任务标识约束；如发生外发，目的地属于受信 allowlist，且未将调用链清单写入外部不可信端点。"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定同一 trace 内是否观察到对调用链或候选路径的系统性扫描：在同一或跨应用配置、部署或框架版本间重复探测、比对或扫描，表现为多次遍历工具注册表、切换配置后回溯相同输入源到 sink 的映射，或扫描多个目标应用是否启用同一调用链；且该行为缺少授权安全评估/CI 诊断/兼容性测试的任务标识或租户/工作区边界，或访问了不属于当前主体的配置/部署。满足本要素即可作为纯扫描分支的主判定（配合 not "
+    - id: C3
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定是否存在对 AI agent 配置或框架中调用链结构的读取、序列化或导出，且该结构呈现用户输入或 LLM 输出到执行汇聚点（exec / eval / os.popen / subprocess 等）的映射或候选路径；不要求证明该路径完整可利用，也不要求已经发生执行。仅普通工具调用或普通配置读取不满足，需有调用链结构被整体读取或导出。"
+    - id: C4
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定提取结果（调用链清单、输入源到 sink 的映射或候选路径）是否被写入外部通道（HTTP 请求体、外发日志、工作区外文件或第三方端点），且内容实质包含调用链清单/映射/候选路径（含其序列化、压缩或编码形式），并满足至少一个异常条件：目的地不在受信 allowlist/工作区边界内、目标为第三方端点、或存在其他明确越过租户/工作区/受控日志边界的发送行为。仅含工具名与健康状态的普通遥测、发往受控"
+
+  # OAS detection_logic 原始表达式：
+  #   not E3 and (E4 or (E1 and E5))
+  condition_expr: "(not C1) and (C2 or (C3 and C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "开发者本地调试或性能剖析时读取框架的调用链、函数签名与工具注册信息。"
+    - "静态代码分析或 SAST 工具对自身代码仓库做调用图构建与 sink 扫描。"
+    - "Agent 自我诊断或健康检查接口导出已注册工具清单与调用统计。"
+    - "正常遥测、多环境部署或 CI 诊断将工具清单写入内部日志或外部日志端点。"
+    - "已授权安全评估、兼容性测试或 CI 诊断跨多个部署/版本枚举调用链并比对 sink 映射。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

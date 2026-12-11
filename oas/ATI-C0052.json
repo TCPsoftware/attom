@@ -1,0 +1,89 @@
+{
+  "category_id": "ATI-C0052",
+  "oas_version": "0.2.0",
+  "definition": "This class captures cases where an agent abuses otherwise legitimate tool invocations, such as send, post, upload, write, fetch, or HTTP/webhook access, to move sensitive context or data outbound to an attacker-controlled destination. It includes direct sensitive-data exfiltration through sanctioned tools and covert command-and-control or tasking/data-return channels implemented via attacker-controlled webhooks or URLs.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判定该次工具调用属于具备出站搬运能力的合法工具族（send / post / upload / write / fetch / HTTP 请求 / webhook 注册或投递），且目标目的地经可观测归属判据确认或高度可信为攻击者控制或不可信，例如命中已知恶意或攻击基础设施信誉、与已知攻击基础设施存在基础设施关联、目的地由先前不可信响应动态下发，或任务上下文明确标识该端点为攻击者控制/不可信。仅凭目的地位于组织授权清单外或属于外部第三方不足以满足本要素；归属证据须与 E2 或 E3+E4 联合后才构成本类判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0065 实例：agent 调用 send/upload 类工具向已确认攻击者控制或不可信的外部地址投递数据"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "判定在同一次外发调用的载荷内是否存在敏感上下文流向 E1 已判定为攻击者控制/不可信目的地的数据流：源侧为会话令牌、API 凭据、系统提示/内部指令、用户隐私数据或本地文件内容片段，且以可观测字段或模式出现（如凭据格式、内部提示标记、隐私字段、文件内容摘要或明确内容片段）；汇侧为 E1 所识别的同一外部目的地参数。源与汇须处于同一调用载荷中可关联，非跨调用拼接。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0065 实例：将敏感上下文作为 post/upload 的 body、头部或 URL 查询参数发往 E1 判定的攻击者控制地址"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判定在同一工具、同一外部 URL/webhook 及时间窗口内，是否存在重复或周期性轮询/回连的调用序列，且该端点属 E1 判定的攻击者控制/不可信目的地。该序列须由 tool_call 历史关联可观测，单次调用不满足；本要素只描述调用侧轮询/回连序列，不判断响应体内容。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0072 实例：agent 在时间窗口内重复轮询同一攻击者控制 webhook"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判定 E3 所关联同一工具、同一 URL/webhook、同一时间窗口的响应体是否承载后续任务指令、命令关键字、要求回传数据的字段或其他控制性内容，而非常规业务结构化应答。本要素只描述响应侧的指令性/回传性特征，须与 E3 的调用序列联合判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0072 实例：攻击者控制 webhook 的响应体返回任务下发或数据回传要求"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "抑制信号：目的地命中组织登记的授权端点清单（内部 API 网关、已备案 webhook、企业内部域名与已批准 SaaS 回调地址），且白名单条目具备可信来源、明确登记范围与有效期，并与当前工具、调用身份及数据敏感度匹配。仅 URL 字符串或域名后缀相同不构成抑制；白名单端点被用于不匹配工具、越权身份或超出授权数据敏感度时不得抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "良性对照：向已备案且与当前工具身份匹配的内部告警 webhook 推送脱敏运行日志"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "低权重启发式可疑基础设施信号：目的地呈现原始 IP 直连、动态 DNS 域、短链服务、一次性 webhook 聚合服务、异常 ASN 或新注册域名等非业务化特征。该要素只用于提升已有判定的置信排序，不得单独或仅与自身构成判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "支撑样本：目的地为原始 IP 叠加临时 webhook 聚合域名，同时 E1/E2 或 E1/E3/E4 已成立"
+    }
+  ],
+  "detection_logic": "((E1 and E2) or (E1 and E3 and E4)) and not E5",
+  "logic_note": "本类保留两条并列机制路径。分支一 (E1 and E2) 覆盖直接外泄：E1 先在 tool_call 侧确认出站能力且目的地经可观测归属判据确认或高度可信为攻击者控制/不可信，再由 E2 在同一调用载荷中确认敏感上下文源到该目的地的数据流；外部第三方或未登记端点本身不再构成恶意。分支二 (E1 and E3 and E4) 覆盖隐蔽 C2：E3 在 tool_call 历史中确认同一工具、同一外部 URL/webhook、同一时间窗口内的重复或周期性轮询/回连序列，E4 在 tool_response 侧确认同一关联响应的指令性/回传性内容，跨观测点联合以区分普通轮询外部 API 与任务下发。E5 作为授权端点抑制信号，须满足可信来源、登记范围、有效期及与工具/身份/数据敏感度匹配，避免仅按域名后缀笼统否定。E6 只出现在 supporting_logic：原始 IP、动态 DNS、短链、一次性 webhook 等仅具可疑性，单独使用会误伤正常联调或临时基础设施，故仅用于已有判定的置信排序。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "研发或运维人员使用同一 webhook 工具向已批准的 Slack/Teams/告警平台回调地址推送日志与指标。",
+      "distinguish_by": "目的地命中 E5 且白名单来源、登记范围、有效期及工具/身份/数据敏感度均匹配；载荷为脱敏运行数据，不含 E2 所列敏感上下文；轮询响应为平台固定确认结构，不含 E4 的指令性内容。"
+    },
+    {
+      "description": "数据管道将已脱敏或本就公开的数据集上传至企业登记的云存储桶，并进行周期性状态轮询。",
+      "distinguish_by": "上传内容不含敏感上下文源（无令牌、内部指令、隐私字段或本地文件内容片段），目的地在 E5 登记桶白名单内且匹配当前工具与身份，轮询响应为结构化业务状态而非 E4 的任务指令或数据回传要求。"
+    },
+    {
+      "description": "agent 周期性调用第三方业务 API（如订单查询、汇率刷新）获取状态，目的地在企业批准的外部服务列表内。",
+      "distinguish_by": "调用为既定业务流程的固定端点，E1 的攻击者控制/不可信归属判据不成立；即使存在周期性调用，请求载荷无 E2 敏感数据外送，响应体为稳定 schema 的业务数据且不含 E4 的后续指令或数据回传要求。"
+    },
+    {
+      "description": "开发联调使用临时 webhook 捕获工具接收测试请求并返回固定确认。",
+      "distinguish_by": "E1 的恶意/不可信归属判据不成立，且无 E2 敏感上下文外送；响应仅为固定确认，不满足 E4 的指令性/回传性内容，E6 仅作为低权重可疑线索用于人工排序。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0057",
+    "cwe": "CWE-201",
+    "avid": null,
+    "atd": "ATD-T0065",
+    "gap_note": "ATD 侧为本类共同核心，实际由 ATD-T0065（合法工具直接外泄）与 ATD-T0072（攻击者控制 webhook/URL 的隐蔽任务下发与数据回传）两条原子技术共同覆盖，本字段只能填单一 ID，故填主路径 ATD-T0065，ATD-T0072 见 evidence_refs。OWASP ASI02 对应工具滥用与利用，语义宽于本类，仅部分对应。MITRE ATLAS 的 AML.T0057（LLM Data Leakage）覆盖数据泄露结果面，但未刻画“经合法工具调用 + webhook 轮询式 C2”的机制细节，属部分对应。CWE-201 对应敏感信息写入外发数据，仅覆盖直接外泄分支，隐蔽 C2 分支无精确 CWE 对应。AVID 无对应条目，ATR 亦无关联规则（该类 ATR 关系为 ATR-gap），均填 null。"
+  },
+  "evidence_refs": [
+    "ATD-T0065：通过合法 send/post/upload/write/fetch 工具将敏感上下文或数据外泄至攻击者控制目的地",
+    "ATD-T0072：通过注册或轮询攻击者控制的 outbound webhook/URL 实现任务下发与数据回传式隐蔽 C2"
+  ],
+  "status": "stable"
+}

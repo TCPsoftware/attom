@@ -1,0 +1,76 @@
+# ============================================================
+# 编译自 OAS ATI-C0083（ATI-02020018）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may stage collected data in a central location before exfiltration. Staging consolidates, organizes, or prep"
+id: E4-ATI-02020018
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0083"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定是否出现“为后续外传、检索或处理而集中暂存”的数据流：至少一个来源（允许单来源）的数据被写入、创建、合并、整理或复制到同一集中目标；目标可为受损本地系统、受害环境内另一系统、云实例、共享存储、应用仓库、数据库、结构化文档、清单或其他远程基础设施；形态可为独立文件集合、归档、数据库、结构化文档、清单或其他集合。E1 成立还需至少一个上下文增强信号，例如目标为攻击者相关基础设施、目标路径/存储与主"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判定进程内存中是否出现“为后续外传、检索或处理而集中暂存”的写入：包括（a）至少一个来源（允许单来源）的数据被连续或分批写入同一集中缓冲区/容器（连续缓冲区、动态数组、内存表、归档流缓冲、字典/清单对象等）；（b）一次性组装完整内存集合并整体写入集中内存容器；（c）已写入对象在内存中被合并、整理或转换为可后续传输、检索或处理的集合。E2 成立还需至少一个上下文增强信号，例如非正常任务/请求触发、容"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 trace 时序上是否存在可独立识别的“采集/预备→集中暂存”窗口：数据访问、读取、检索、工具返回或上下文获取等采集/预备动作之后，出现向集中目标写入、创建、整理或一次性整体写入的行为；关联窗口长度可配置，允许跨进程、跨主机、跨存储服务或存在等待周期，不要求采集、暂存、外发三段紧邻，也不要求已经外发。E3 成立需同时满足至少一个上下文增强信号，例如非正常调度、目标与主机角色或任务不符、跨业务"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定是否存在足以抑制告警的肯定性良性业务解释：集中暂存行为同时可由明确业务功能解释（如日志/遥测轮转、备份/归档、ORM 二级缓存、HTTP 响应缓冲、序列化/导出、正常构建或包管理缓存），目标为已注册/受管业务端点或受管存储路径，触发方式符合正常任务调度或用户显式操作，且数据范围限于该功能自身产生的数据或已授权数据；以上四项必须同时成立。E4 是肯定性良性证据，不是“未知/未证实”：若关键良性上"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E3) and not E4
+  condition_expr: "((C1 or C2) or C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "日志/遥测聚合缓冲：进程把多源日志写入单一内存环形缓冲区，再批量写入本地文件或发送给本地日志代理。"
+    - "正常采集后缓存、导出或归档（trace-only 场景）：采集/读取与后续写入缓存或归档在时序上邻近，但由正常业务任务、备份、日志轮转或用户导出驱动。"
+    - "序列化、ORM 二级缓存、HTTP 响应缓冲等框架级聚合：多个字段/实体被写入同一内存对象后整体输出。"
+    - "备份、归档或内存转储类工具的正常使用：把内存中的多个对象打包成归档。"
+    - "压缩、编码、加密、拆分或重命名中间件：如 gzip 中间件、Base64 编解码、图片压缩、分卷打包等正常处理。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

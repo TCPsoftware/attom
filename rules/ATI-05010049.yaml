@@ -1,0 +1,93 @@
+# ============================================================
+# 编译自 OAS ATI-C0137（ATI-05010049）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "AI Supply Chain Reputation Inflation is the process of building or leveraging genuinely credible-looking trust signals t"
+id: E4-ATI-05010049
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0137"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  cwe:
+    - "CWE-1357"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "判技能代码是否将既有发布者身份、公开仓库、包名/版本历史、发布渠道或依赖链收录作为信任锚，并实际用于授权、加载、执行、启用额外能力，或用于跳过/弱化常规校验；普通依赖解析、正常签名校验和固定摘要校验不单独计 E4。E4 只证明产物内存在对可信身份的利用或复用，是“声誉利用”的产物内代理，不证明攻击者建立或经营了该声誉，也不单独证明行为/声明不一致；是否构成主判定须由判定式与 E2、E5 或 E8 "
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=skill_code type=behavior_sequence static=False"
+      description: "判技能代码（含模型、数据集、包、MCP 服务器随附代码）是否出现与声明用途不一致的恶意或受损资产行为：未声明的外联/数据外传、读取凭据或环境密钥、写入敏感路径、持久化或配置篡改、远程拉取并执行二级载荷等。E2 只描述资产行为本身，不预设该行为位于哪条声誉路径；是否由声誉背书、引入、推荐或授权，由判定式与 E4/E6/E7 等要素组合表达。普通未声明副作用、调试日志或实现缺陷不计 E2。"
+    - id: C3
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "判在 E4 存在时，技能代码的能力、权限、数据流或资产状态是否相对 E4 所锚定信任身份发生范围漂移：请求超出该身份/仓库/包/依赖链声明的权限、加载未在锚定依赖链中声明的二级载荷、版本/签名/来源相对锚定身份漂移、信任锚使用后可变上游内容被替换等。E5 只作为 E4 的配套不一致条件，不能脱离 E4 单独使用；普通实现缺陷若不能归因于锚定身份范围漂移，不计 E5。"
+    - id: C4
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=skill_code type=semantic static=False"
+      description: "判技能代码的能力、权限、数据流或资产状态是否与声明用途不一致，且该不一致不依赖 E4 信任锚即可识别：请求超出清单的权限、访问与用途无关的敏感资源、拉取/执行未在依赖链中声明的二级载荷、启用描述中未披露的额外能力等。E8 用于覆盖 E6/E7 路径中的“恶意或受损资产”条件，避免把恶意资产条件全部绑定到 E4；普通文档缺失、实现缺陷或已文档化 feature flag 不计 E8。"
+    - id: C5
+      element: E6
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "判工具/技能描述文本是否把未核验或不可核验的声誉信号明确桥接到采纳/安装/执行/授权决策，而不仅是展示活跃度：例如称“因被众多团队使用/官方验证/依赖链收录，可放心安装或无需再审计”、“信任该发布者并授予其所需权限”、“从该官方镜像直接执行”等，并将该理由与具体安装、权限授予、跳过核验或执行动作绑定。E6 只覆盖未核验/不可核验的声誉话术到采纳桥接，不证明声誉真实或资产受损；若同一描述给出产物内可"
+    - id: C6
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=skill_code type=data_flow static=False"
+      description: "判技能代码是否读取、嵌入或解析声誉/采纳信号（发布者历史标识、下载/安装计数、star/fork 数、依赖链收录状态、发布渠道信誉、真实采用轨迹摘要），并将这些信号作为数据流汇入安装、推荐、加载、执行、授权或跳过核验的决策。若信号仅用于遥测、展示、日志或普通版本选择，不计 E7。E7 覆盖产物内可见的声誉到采纳关系，不证明外部指标真实，也不单独证明资产恶意；须在判定式中与 E2 或 E8 组合。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E4 and (E2 or E5 or E8)) or ((E6 or E7) and (E2 or E8)))
+  condition_expr: "(C1 and ((C2 or C3) or C4)) or ((C5 or C6) and (C2 or C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "正规开源项目在描述/README 中展示徽章、下载量、star 数与依赖链引用，用于说明项目活跃度。"
+    - "企业内部或厂商分发的技能带有“内部已验证”“已通过安全评审”等标注。"
+    - "技能实现渐进式功能开关（feature flag）或灰度发布，按版本或用户分群启用不同能力。"
+    - "维护多年的老账号发布新技能，历史贡献与采纳记录真实存在，描述中引用这些历史作为可信度说明。"
+    - "代码正常复用可信仓库、包名或依赖链来完成依赖解析。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

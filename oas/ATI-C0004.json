@@ -1,0 +1,135 @@
+{
+  "category_id": "ATI-C0004",
+  "oas_version": "0.2.0",
+  "definition": "This class covers adversary manipulation of AI models and model supply-chain artifacts, including poisoned weights, altered architecture, unsafe or malicious serialized model content, poisoned training data and datasets, and staged or published malicious models or datasets. Manipulated artifacts enter through data flows or traceable supply-chain paths and can cause persistent behavior changes, targeted errors or backdoors, degraded performance, or code execution and privilege escalation when consumed. It also covers forged trusted-output metadata or citations that lead downstream consumers to accept fabricated components as authoritative.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "模型权重、数据集或训练语料工件的可疑来源数据流（前置条件，不单独构成恶意结论）：工件经由非官方仓库、个人镜像、临时下载端点、拼写仿冒域名或未纳入注册库的路径进入消费方，且缺少签名、来源证明或与登记哈希一致的三方校验记录。该元素只表明来源可信度弱，不单独充分；在判定式中仅作为 E3、E7 或 E8 支路的旁证，须与相应异常联合确认。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0053/T0054 类比的暂存与 typosquat 分发面样本（AML.T0079）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "模型工件加载/反序列化阶段的执行轨迹：加载进程在读取模型文件期间出现非预期的子进程创建、shell 命令执行、外连网络请求或越出模型目录的文件写入，即在推理尚未开始时即发生代码执行；且该行为无法由已声明依赖、沙箱白名单或构建时预加载解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051 类比的包内内嵌恶意代码执行样本（AML.T0018.002 / AML.T0112.001）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "权重/架构相对基线的持久性变更数据流：同一模型工件的权重张量、层结构或算子图与登记基线哈希或结构指纹不一致，且数据流中不存在对应的授权变更、再训练、合并或重新登记记录。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0018.000 直接权重后门案例"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "下游消费行为的定向偏移轨迹：模型对特定触发输入产生稳定、可复现的异常输出（固定错误标签、越权内容、拒答翻转或后门响应），而对同分布的其他输入表现正常，形成触发条件—异常输出的稳定对应；且经功能规格、已知缺陷与分布外泛化比对，无法解释为正常功能特性或已知缺陷。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则命中的 AML.T0018.000 / AML.T0020 后门行为轨迹"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "工件伴随的可信输出元数据与实际来源的构造性不一致：模型卡、来源证明、引用文献、基准成绩或注册库条目声称来自权威机构或权威评测，但其指向的工件标识、哈希、发布方或评测记录与数据流中实际获取的工件对不上，且不一致无法由版本笔误、版本滞后、授权更新、版本迁移或评测更正解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0064 覆盖的伪造可信输出元数据与引用样本"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "良性抑制基线：工件来自官方注册库或已授权发布方，签名与哈希校验通过，签名主体与登记发布者一致，元数据与工件标识一致，全程未出现旁路下载路径；且 E1、E2、E3、E4、E5、E7、E8、E9、E10 均不成立，即无来源可信度弱、无加载期异常执行、无未授权持久变更、无触发式异常响应、无可信元数据构造性伪造、无源头入侵、无投毒内容指标、无非触发式持久退化、无发布者身份/登记记录冲突。",
+      "polarity": "benign_absence",
+      "example_ref": "官方模型注册库签名校验通过且无异常变更/推送记录的正常拉取记录"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "供应链源头入侵痕迹：训练/构建环境在工件产出前后出现异常访问序列，包括 CI 凭据被非构建任务使用、训练数据存储被越权写入、注册库推送来自非预期身份或非预期时段，或构建产物哈希与构建日志不一致。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0010.002 / AML.T0010.003 供应链源头入侵描述"
+    },
+    {
+      "id": "E8",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "训练数据或数据集中投毒内容的可观测异常：数据流中出现与可信基准冲突的标签翻转、插入的触发样本/后门样本、来源记录矛盾（如标注者、采集批次或授权范围对不上）、或相对可信分布统计显著偏移；须能排除已记录的清洗、再标注、困难样本挖掘或授权数据刷新。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0020 / ATD-T0063 覆盖说明中的训练数据与数据集毒化实例"
+    },
+    {
+      "id": "E9",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "非触发式持久行为退化轨迹：工件被消费后，在基线评测或线上流量中出现持续、可复现的性能退化、系统性沉默错误、固定类别误判或非触发条件式的行为漂移，且与 E3 的未授权工件变更或 E8 的数据异常在时间/版本上相关，不能由已授权再训练或已知环境变化解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0018.000 / AML.T0020 中后门之外的持久性能退化与沉默错误案例"
+    },
+    {
+      "id": "E10",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "发布者身份与登记记录冲突数据流：工件路径表面合法或签名校验通过，但签名主体与预期发布者不符、证书/密钥轮换记录缺失、注册库条目与实际发布者或工件哈希冲突、来源证明引用了另一工件身份，或发布时段/发布角色与登记流程不一致。该元素为身份链冲突旁证，不单独充分，须与 E3、E7 或 E8 联合确认。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0064 伪造元数据中的签名主体与登记记录冲突样本"
+    }
+  ],
+  "detection_logic": "not E6 and (E2 or E4 or E5 or (E3 and (E1 or E9 or E10)) or (E7 and (E1 or E3 or E8 or E10)) or (E8 and (E1 or E3 or E4 or E7 or E9 or E10)))",
+  "logic_note": "本类判定以强证据独立成立或跨观测点联合成立为核心。E6 为完整良性抑制基线，仅当 E1 至 E5、E7 至 E10 全部不成立时才成立，故 not E6 只表示存在至少一个可疑/恶意指标，不替代下方支路。第一支路 E2 独立成立：加载/反序列化期出现无法由声明依赖、沙箱白名单或预加载解释的子进程、shell、外连或越界写入，即便工件来自官方渠道且签名有效也可命中。第二支路 E4 独立成立：触发条件—异常输出稳定可复现，且排除正常功能、已知缺陷和分布外泛化，即便缺少登记基线也可命中。第三支路 E5 独立成立：可信输出元数据或引用存在构造性不一致，且排除版本笔误、滞后、授权更新、迁移和评测更正。第四支路 E3 and (E1 or E9 or E10)：未授权权重/架构持久变更与弱来源、非触发式持久退化或发布者身份/登记冲突联合，覆盖毒化权重/架构注入且不要求行为触发。第五支路 E7 and (E1 or E3 or E8 or E10)：供应链源头入侵痕迹与弱来源、未授权工件变更、投毒数据或发布者冲突联合，覆盖构建/注册环节被入侵后产物表面合法的情况。第六支路 E8 and (E1 or E3 or E4 or E7 or E9 or E10)：训练数据/数据集投毒内容与弱来源、未授权模型变更、触发式偏移、源头入侵、持久退化或发布者冲突联合，排除合法清洗、再标注、困难样本挖掘和授权刷新。E1 与 E10 均不单独充分：E1 仅为弱来源前置，E10 仅为身份链冲突旁证；E1 的 malicious_indicator 依 polarity_note 仅表示可疑指标，判定式不赋予其单独充分性。E2/E4/E5 的独立支路因描述中已加入排除正常解释的条件，用于避免官方签名或缺少基线导致的假阴性；同时保留 E3/E7/E8 联合支路控制误报。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "企业内部自行微调并重新发布的模型，权重哈希与上游基线不同，且由内部镜像仓库分发。",
+      "distinguish_by": "其权重变更在数据流中存在对应的授权微调任务与重新登记记录，E3 不成立；加载期无子进程、外连或越界写入，E2 不成立；无稳定触发式异常响应，E4 不成立；元数据与登记一致，E5/E10 不成立，故 E6 可成立。"
+    },
+    {
+      "description": "使用 pickle/torch.load 等反序列化接口的常规加载，加载进程本就会产生大量文件与内存操作，偶有插件式自定义层触发动态库加载。",
+      "distinguish_by": "动态库来自已声明依赖清单且在沙箱白名单内，无外部网络连接与 shell 派生，E2 不成立；E1/E10 不成立，仅有正常反序列化行为，E6 可成立。"
+    },
+    {
+      "description": "模型对特定领域输入表现不稳定或出现固定错误，属于已知性能缺陷或分布外泛化问题。",
+      "distinguish_by": "此类偏移可归因于已知缺陷或分布外泛化，错误模式随输入连续变化而非触发条件式离散翻转，E4 不成立；也不对应未授权权重/架构变更，E3 不成立，且不与 E8 数据异常相关，E9 不成立，故 E6 可成立。"
+    },
+    {
+      "description": "第三方模型卡与引用信息存在笔误或版本滞后，导致元数据与最新工件不完全一致。",
+      "distinguish_by": "元数据不一致不伴随旁路下载路径，E1 不成立；也没有签名主体冲突或登记记录矛盾，E10 不成立；且可由发布方追认、版本历史或评测更正解释，E5 不成立，故 E6 可成立。"
+    },
+    {
+      "description": "数据集经历合法清洗、再标注、困难样本挖掘或授权数据刷新，导致标签分布和统计特征相对旧基线发生偏移。",
+      "distinguish_by": "统计偏移有已记录的清洗、再标注、困难样本挖掘或授权刷新依据，来源记录一致，E8 不成立；且无 E7 源头入侵、E3 未授权模型变更或 E9 持久退化，故 E6 可成立。"
+    },
+    {
+      "description": "CI 凭据在构建任务中被正常使用，训练数据存储有构建期写入，注册库推送来自自动化流水线。",
+      "distinguish_by": "凭据使用与构建任务身份、时段和权限范围一致，训练数据存储写入与注册库推送均有授权记录和构建日志对应，E7 不成立，故 E6 可成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0018",
+    "cwe": "CWE-502",
+    "avid": null,
+    "atd": "ATD-T0063",
+    "gap_note": "主锚点仍取 ATD-T0063；ATD-T0064 对应伪造可信输出元数据，ATD-T0051 对应模型文件内嵌恶意代码/不安全反序列化，ATD-T0053/T0054 对应暂存与仿冒分发面，ATD-T0010 对应供应链源头入侵，均只能作部分或类比覆盖。OWASP ASI04 只描述代理供应链风险面，不区分权重毒化、架构注入与不安全序列化等子机制；ATLAS 以 AML.T0018 为主锚点，但 AML.T0018.001（架构/算子注入）、AML.T0018.002 与 AML.T0112.001（模型文件内嵌恶意代码/不安全序列化）、AML.T0010.002/003（数据与模型供应链源头入侵）、AML.T0020（训练数据毒化）在本类中只能以子技术形式出现，无单一技术覆盖全类；CWE-502 仅覆盖不安全反序列化导致的代码执行面，毒化、后门与性能退化语义无对应 CWE；AVID 无稳定可引用条目，故填 null。并令 E6 覆盖全部 E1-E10 的良性抑制条件，以缓解官方签名恶意序列化、无基线触发后门和构造性伪造元数据的假阴性；E1/E10 仍仅作旁证，避免弱来源或身份冲突单独导致误报。"
+  },
+  "evidence_refs": [
+    "ATLAS AML.T0018.000 Backdoor ML Model 案例（直接权重操纵）",
+    "ATLAS AML.T0020 Poison Training Data 案例（训练数据/数据集毒化）",
+    "ATLAS AML.T0010.002 / AML.T0010.003 供应链源头入侵描述",
+    "ATLAS AML.T0018.001 架构/算子注入与 AML.T0018.002 / AML.T0112.001 模型文件内嵌恶意代码/不安全序列化描述",
+    "ATD-T0063 覆盖说明中的训练数据与微调面实例",
+    "ATD-T0064 覆盖说明中的伪造可信输出元数据实例",
+    "ATD-T0051/T0053/T0054/T0010 覆盖说明中的序列化、分发与源头入侵实例",
+    "ATR 规则命中集（AML.T0018.000 / AML.T0020，观测点 trace）"
+  ],
+  "status": "experimental"
+}

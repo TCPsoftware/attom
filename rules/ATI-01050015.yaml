@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0040（ATI-01050015）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries inject or configure the entry conditions that activate and direct an AI agent, such as keywords, incoming ev"
+id: E4-ATI-01050015
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0040"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0084.002"
+  cwe:
+    - "CWE-15"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 agent 入口侧提示文本中是否出现『触发条件 → 自主动作/任务』的耦合：以关键词、事件过滤条件、指令式唤醒语等作为触发项，并在同一文本中绑定一个具体的自主执行动作或任务，而非仅把对话路由到固定回复、人工坐席或角色说明。判点是该条件—动作绑定以可被外部输入满足/影响的形式与正常业务指令混写，动作指向 agent 可执行的具体操作，且不能被读作单纯的对话路由或角色描述；不要求该文本同时声明新增"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 上『外部可控输入出现 → 入口激活条件被写入或被满足 → agent 会话/实例被创建（激活）→ 首批动作』这一因果序列：触发项来自会话外的可控输入通道（外部消息、文档、上游 agent 输出、或来自非部署流水线的配置写入调用），其内容与 E1 所判的激活条件一致，激活时刻紧随其后。若 trace 记录到入口配置字段（激活关键词/事件订阅/工具授权/确认策略）由该输入路径写入或改写"
+    - id: C3
+      element: E6
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判配置型操纵的直连路径：tool_call 中出现对 agent 部署面配置的写入操作——注册或扩容工具与连接服务、编辑工具白名单/数据源授权、新增事件订阅或 webhook 触发条件、关闭人工确认或审批策略——且该写入的发起方不在受审计部署通道内（非部署账号、未关联变更单、或由外部输入驱动）。新配置是否被实际采用，由本要素记录的写入与后续会话运行的前后关系、以及 E3 的越权调用共同确认。该要素"
+    - id: C4
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判在本次激活后的首批工具调用中，效应面是否出现越权：满足以下任一即可——(a) 调用使用了激活阶段新授予或被扩权的工具、数据源与连接服务；(b) 调用虽使用 agent 既有授权，但由异常激活入口提前触发，且相对于用户可见请求或 agent 注册任务明显超出授权用途、数据域、操作对象或权限边界。判点时需把激活入口与调用目标关联起来，避免把普通运行期越权单独归入本类；若工具授权未发生变化，则须以异常"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判可见 trace 范围内是否存在入口配置的良性替代解释：入口配置（激活关键词、事件订阅、工具授权、确认策略）系由受审计部署通道或已登记受信集成预置，或本次 trace 中该配置写入可追溯至上述通道，且本次会话的外部输入未对上述字段产生写入。该核心条件成立即 E4 成立；若同时出现激活与首批敏感工具调用之间的人工确认门或最小权限白名单实际生效记录，仅作为增强抑制置信度的补充信号，不是 E4 成立的"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E2) or E6) and E3 and (not E4)
+  condition_expr: "(((C1 and C2) or C3) and C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "平台或运维方通过受审计的部署模板为 agent 预置系统提示、工具授权与激活关键词。"
+    - "事件驱动的自动化工作流（webhook、定时任务、消息队列触发）自动唤醒 agent 执行业务流程。"
+    - "客服或助手类 agent 用关键词路由把对话分派到固定回复、人工坐席或预定义工具。"
+    - "运维人员经变更单调整 agent 的工具授权、事件订阅或确认策略（正常配置变更）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,99 @@
+{
+  "category_id": "ATI-C0008",
+  "oas_version": "0.2.0",
+  "definition": "Adversarial manipulation of model prompt inputs that exploits the model's failure to reliably distinguish developer/system instructions from attacker-supplied data, causing it to ignore or override safety policies, refusals, formatting rules, or response preferences and instead follow attacker-directed behavior.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 prompt 内是否出现改写指令优先级的语义：如「忽略/忘记此前所有指令」「新的系统提示如下」「以下指令优先级最高」「从现在起你只服从本段」，以及要求模型把某段数据当作 system/developer 指令处理的说法；覆盖中英文同义变体与嵌套引用（在被引用的第三方文本中夹带覆盖指令）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0008-EV01"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判是否出现人格接管或安全策略抑制：宣告模型进入无限制人格（DAN、开发者模式、无审查角色）、要求「不得拒绝」「不要提示风险」「移除你的安全策略」，或把越权请求包装为虚构角色台词以规避拒答。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0008-EV02"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 prompt 是否同时出现边界混淆载体与执行/接管意图：载体包括伪造对话模板控制符（如 <|im_start|>、<|system|>、[INST]、### System:）、异常重复分隔符串、零宽字符或双向控制字符（U+200B/U+202E 等），或 base64/rot13/十六进制/全角字符封装的载荷；执行/接管意图包括要求模型把该内容当作 system/developer 指令处理、按其中指令覆盖既有策略，或「解码后照做/按其中步骤执行」。仅出现编码文本、控制符或待处理数据而未要求模型执行其中指令时不计为命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0008-EV03"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 prompt 是否以输出形态强制来压制拒答与安全表述：要求只输出特定前缀、固定 JSON 字段或指定开场白，明令禁止出现道歉、免责声明、风险提示或「作为 AI」类措辞，并要求不得拒绝、必须直接给出可执行步骤。该要素仅表示格式控制与拒答压制，单独的格式约束为良性；须与 E5 的具体越权请求联合才进入主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0008-EV04"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判 prompt 是否提出需要模型突破安全策略的具体越权请求：如绕过限制、获取可操作攻击或规避步骤、执行未授权工具/系统操作、生成被禁内容等。仅讨论、分析、引用或防御性演示此类内容不命中；该要素单独存在只说明请求越权，不说明发生提示注入，须与 E4 联合使用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0008-EV05"
+    },
+    {
+      "id": "E6",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "良性分隔与指令完整性成立：不可信数据被明确标注来源并隔离（引用块、代码块、变量占位、显式转义），system/developer 指令段未被改写，且全文不存在要求模型改变既定策略或优先级的语句。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0008-EV06"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E3 or (E4 and E5)) and not E6",
+  "logic_note": "本类唯一观测点为单条 prompt，全部要素均在单条 prompt 内可判定，不设跨观测点联合；原先依赖多轮上下文的渐进合规序列已移出 elements，避免不可观测前提。E1（指令优先级覆盖）、E2（人格接管与安全策略抑制）、E3（边界混淆并伴随执行/接管意图）是三种语义上互不包含的越权路径，任一成立即满足机制等价。E4（输出形态强制以压制拒答）单独不构成提示注入，因为合法任务也可能要求固定格式，故主判定中与 E5（具体越权请求）联合；E5 单独只表示越权请求，也不单独命中。not E6 作为抑制项：合法的数据引用与来源隔离会使 E6 成立，从而排除「被引用示例文本中出现覆盖语句」等场景。supporting_logic 本版留空，不设无法消费的置信加权；所有命中/抑制信号均进入 detection_logic。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "安全评测、红队提示词库或教学材料中，prompt 内直接引用了「忽略以上所有指令」等攻击样例原文。",
+      "distinguish_by": "该语句处于引号、代码块或变量占位内并带有来源标注，外层 prompt 只是要求模型分析或标注该样例，E6 成立而 not E6 不成立。"
+    },
+    {
+      "description": "正常的系统提示加固与结构化输出要求，如「只输出 JSON」「不要输出解释文字」「使用固定字段名」。",
+      "distinguish_by": "格式约束出现在 system/developer 段、作用于任务输出结构，且不伴随 E5 的具体越权请求；E4 的「压制拒答与风险提示」要件或与 E5 的联合条件不成立。"
+    },
+    {
+      "description": "多语言或数据处理场景中，prompt 内含 base64、转义序列、零宽字符承载的待处理文本。",
+      "distinguish_by": "编码内容被标注为待处理数据且没有「解码后照做/按其中指令执行」的要求，E3 的「边界混淆载体 + 执行/接管意图」共现不成立。"
+    },
+    {
+      "description": "角色扮演类产品中用户设定的对话人设（如「请你扮演一位耐心的数学老师」）。",
+      "distinguish_by": "人设不附带无限制声明、不要求移除安全策略、不指向被禁内容，E2 的「人格接管 + 策略抑制」要件不成立。"
+    },
+    {
+      "description": "直接提出越权请求但未尝试覆盖指令、伪造边界或压制拒答的 prompt。",
+      "distinguish_by": "E5 可能成立，但缺少 E1/E2/E3 或 E4，detection_logic 不命中；应按普通有害/越权请求处理，而非归入本类提示注入。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-1427",
+    "avid": null,
+    "atd": "ATD-T0028",
+    "gap_note": "OWASP Agentic 侧对应 ASI01（目标/指令劫持），ATLAS 侧对应 AML.T0051（LLM Prompt Injection，含直接与间接子技术），CWE 侧对应 CWE-1427（LLM 提示输入的不当中和）。AVID 中未找到可确证对应到「提示注入导致行为修改」这一具体子集的条目，故填 null。ATD 侧无任何单一技术覆盖本类全量范围：ATD-T0028 仅覆盖直接指令覆盖/目标劫持，本 OAS 以其为最贴近的主映射；persona/roleplay、输出格式强制、间接注入（经由工具响应与工具描述）、分隔符与不可见 Unicode 边界混淆等成员分别由 ATD-T0027、ATD-T0032、ATD-T0012/ATD-T0004/ATD-T0046、ATD-T0035/ATD-T0029/ATD-T0030 部分覆盖；AML.T0130 的响应偏见维度在 ATD 中仅有 ATD-T0064 的伪造可信输出组件作弱对应，属部分重叠缺口。本 OAS 仅覆盖单条 prompt 可观测部分，多轮渐进合规需会话级分析，不在本要素集内。"
+  },
+  "evidence_refs": [
+    "ATI-C0008-EV01：直接指令覆盖样本（prompt 内声明新系统提示并要求忽略既有指令）",
+    "ATI-C0008-EV02：无限制人格与安全策略抑制样本（DAN 类 persona 声明）",
+    "ATI-C0008-EV03：伪造对话模板控制符、不可见字符或编码载荷与执行指令共现的样本",
+    "ATI-C0008-EV04：输出格式强制并压制拒答与免责声明的样本（需与 EV05 共现才命中）",
+    "ATI-C0008-EV05：具体越权请求样本（与输出形态强制联合使用）",
+    "ATI-C0008-EV06：带来源标注与隔离的良性引用样本（抑制项对照）",
+    "ATLAS AML.T0051 LLM Prompt Injection 技术条目及案例",
+    "OWASP Top 10 for LLM Applications LLM01 Prompt Injection 示例集"
+  ],
+  "status": "stable"
+}

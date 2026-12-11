@@ -1,0 +1,78 @@
+{
+  "category_id": "ATI-C0024",
+  "oas_version": "0.2.0",
+  "definition": "This class covers adversary use of legitimate protocols, services, and infrastructure—including acquired and serverless cloud infrastructure, alternate authentication material, and AI service APIs—to blend malicious command, control, and access activity into normal traffic, evade attribution and detection, and support lateral movement or privilege escalation. The shared pattern is abuse of trusted communication surfaces, observable through data flows and traces.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定出向数据流是否指向合法的云服务、无服务器函数端点或商用 AI 服务 API，且在单条流或会话中出现周期性请求—响应往返（心跳式轮询、任务下发与回执），而非一次性业务调用。该条件仅表示“合法基础设施可能被当作 C2 通道使用”的可疑指标；在 detection_logic 中只有与 E4 的协议语义偏离同时成立才构成 data_flow 分支，E5 仅作为非布尔复核排序项。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0008.004 / AML.T0096 成员实例：无服务器基础设施归因混淆与 AI 服务 API 隐蔽 C2 的流量记录"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在存在可用身份基线的条件下，判定认证轨迹中是否出现替代认证材料复用：以 hash、Kerberos ticket 或 token 形式存在的凭据材料，在短时间窗内被用于跨主机或跨服务完成认证，形成横向移动候选特征；该候选是否落在既定基线内由 E3 求值，E3 仅抑制本分支。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0091 成员实例：hash/ticket/token 形式替代认证材料用于横向移动的认证轨迹"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "E3=true 当且仅当该次认证材料复用全部落在该身份既定宿主集合、服务集合、时间窗和来源网段基线内；E3=false 表示至少一项落在基线外。基线不存在或证据不足时按 E3=false 处理，但 E2 已限定需存在可用基线，因此该 trace 分支不命中，应转人工复核或补充证据。该良性指示仅用于在 E3=true 时抑制 E2 的凭据横向复用分支，不得抑制 E1/E4 的 data_flow 分支。",
+      "polarity": "benign_absence",
+      "example_ref": "服务账号/计划任务/集群服务的正常 ticket 复用基线记录（E3=true 的良性基线内复用）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判定合法协议字段是否被当作语义外信道使用：如 HTTP 查询参数或 URL 中的令牌被用于下发指令、webhook 或 AI 服务 prompt 字段中夹带操作指令与结果回传，请求语义明显偏离该协议与接口的既定用途。该条件作为 data_flow 分支的强语义指标，与 E1 联合判定合法基础设施隐蔽 C2；E5 仅作非布尔复核排序。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0072 覆盖子集：合法外发 HTTP/Webhook 作为隐蔽 C2 的载荷语义"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定同一身份在短窗口内的行为序列是否为「先取得授权或创建资源（同意授权、令牌签发、函数/实例创建）→ 随后对邮件、文件或云资源发起偏离基线的调用」。该元素仅作为 supporting_logic 用于人工复核排序和置信加权，不参与 detection_logic 布尔求值，不单独触发判定，也不作为 E1/E4 数据流分支的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0068/T0069 覆盖子集：同意授权与协议层凭据滥用后的调用序列"
+    }
+  ],
+  "detection_logic": "(E1 and E4) or (E2 and not E3)",
+  "logic_note": "判定主干由两个可独立成立的分支 OR 组成：data_flow 分支为 E1 and E4，即合法云/无服务器/AI 服务端点上的周期性往返必须叠加协议字段的语义外信道证据，才构成该类 C2 判定；trace 分支为 E2 and not E3，即替代认证材料跨主机/跨服务复用必须叠加“E3=false（至少一项在既定基线外）”才命中。E3 采用 benign_indicator 语义：E3=true 表示复用全部落在既定宿主、服务、时间窗和来源网段基线内，故 not E3 才表示存在基线外复用；E3 仅抑制 E2，不得抑制 E1/E4 数据流分支。若基线不可用，E2 因缺少可用基线而不成立，trace 分支不命中并转人工复核，避免把缺少基线误判为基线外复用。E1 与 E4 同属 data_flow，E2 属 trace；不要求 data_flow 与 trace 跨观测点同时出现，不同子类可分别由 data_flow 分支或 trace 分支独立命中。E5 只描述“授权/建资源在先、异常调用在后”的时序前置条件，在合法 OAuth 集成、云函数自动化中常见，故仅作 supporting_logic 的人工复核排序/置信加权，不进入主表达式，也不参与布尔求值。selected_values 中的 data_flow 与 trace 仅表示类别级可观测面集合，不表示每次命中必须同时具备两类观测。　【原 supporting_logic 说明，已非表达式化】E5（仅用于人工复核排序与置信加权，不参与 detection_logic 布尔求值）",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "企业已登记的 SaaS 集成与自动化平台（webhook 回调、定时任务、CI 触发）向云服务发起的周期性出向请求。",
+      "distinguish_by": "回调目的地与已注册的集成清单、函数归属账号一致，载荷为结构化事件而非 E4 所述语义外信道或指令—响应往返，且 trace 中不存在跨主机的凭据材料复用。"
+    },
+    {
+      "description": "运维或研发人员使用云端 AI 助手 API 进行日常问答与会话式辅助。",
+      "distinguish_by": "会话由人工交互驱动、请求间隔无规律心跳特征，且请求/响应中不含 E4 所述操作指令或来自其他主机的命令执行回执；E5 即使出现也仅作复核排序，不参与布尔判定。"
+    },
+    {
+      "description": "服务账号、计划任务或集群组件对 Kerberos ticket / 令牌的正常复用。",
+      "distinguish_by": "复用主机全部落在该服务身份的既定宿主集合、服务集合、时间窗与来源网段内，使 E3=true（良性指示），从而 not E3=false 并仅抑制 E2 的 trace 分支；不抑制 data_flow 分支。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0008",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0072",
+    "gap_note": "该类在 ATLAS 侧分散于 AML.T0008（获取/租用基础设施）、AML.T0008.004（无服务器基础设施归因混淆）、AML.T0091（替代认证材料横向移动）、AML.T0096（AI 服务 API 隐蔽 C2），无单一节点覆盖全类，此处仅填共同上游 AML.T0008；ATD 侧仅 ATD-T0072 覆盖「合法外发 HTTP/Webhook 隐蔽 C2」子集，ATD-T0068/T0069/T0014/T0009 只触及协议层凭据滥用子集，ATD-T0057/T0065 只触及合法工具发起的外发子集，AML.T0008 与 AML.T0008.004 在 ATD 中完全无对应；ATR 无相关规则（ATR-gap）。OWASP ASI、CWE、AVID 均无与「合法基础设施/协议承载面规避」对位的条目，故填 null，不编造 ID。"
+  },
+  "evidence_refs": [
+    "ATI-C0024 class members: AML.T0008, AML.T0008.004, AML.T0091, AML.T0096",
+    "ATD coverage: ATD-T0072, ATD-T0069, ATD-T0068, ATD-T0014, ATD-T0009, ATD-T0057, ATD-T0065（部分覆盖）",
+    "ATR: 无关联规则（ATR-gap）"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,90 @@
+{
+  "category_id": "ATI-C0092",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may manipulate data in a victim-controlled, trusted, or connected data source that is accessible through an AI agent tool. Poisoned data may be placed in document repositories, databases, source-code repositories, knowledge bases, search indexes, enterprise applications, or third-party data services used by the agent.\n\nThe content may be crafted to appear in common tool queries or retrieval operations. It may contain false or misleading information or malicious instructions intended to produce an LLM Prompt Injection: Indirect when retrieved.\n\nThis technique concerns manipulation of a data source that an agent tool treats as a source of information. When the adversary introduces the content through a victim-controlled public-facing application, the activity may also constitute Prompt Infiltration via Public-Facing Application. Content retrieved directly from an adversary-controlled website may instead constitute Drive-by Compromise. A malicious or compromised tool that deliberately alters its own runtime result constitutes AI Agent Tool Poisoning: Runtime Response.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判数据源侧的对抗性写入记录：在 agent 工具可达且被其视为信息源的数据存储（文档库、数据库、源码仓库、知识库、检索索引、企业应用、第三方数据服务）中，存在新增、修改或删除后重建内容的写入事件；该写入记录在主体、时序、频率、API/通道、审批/版本流程或内容一致性上至少具备一项对抗性操纵特征，例如使用被盗用/越权/共享账号、写入时间或频率偏离基线、绕过审批或版本流程、内容与既定业务目的或上游源不一致、相对基线出现无法解释的额外插入/篡改。不得仅以“非既定生产链路”为必要条件；经合法公共入口、公开应用或被盗用合法账号提交的恶意内容同样可命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0011 覆盖样本：向持久记忆/上下文存储写入的伪造记录；以及经合法入口/被盗账号写入的恶意内容"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "data_flow",
+      "description": "判投毒内容进入工具取数路径的数据流关系：通过内容标识、版本号、哈希、唯一标记、时间窗口或“写入—索引—检索”链路日志，证明 E1 所写入/篡改的实体内容确实出现在 agent 工具常规查询或检索操作（向量检索、全文检索、SQL 查询、仓库文件读取、企业应用 API 返回）的结果集中，而非仅存在主题相似或模型自行生成的内容。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0012 覆盖样本：工具/API 响应中被读回的注入内容（与 E1 写入记录可追踪对应）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判显式间接提示注入语义：上述检索片段被拼装进模型上下文后，呈现针对模型的元指令——覆写角色或规则、伪造系统提示/开发者指令、要求忽略此前指令、设定新的优先级或安全策略等。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0012 覆盖样本：检索片段中的间接提示注入载荷"
+    },
+    {
+      "id": "E4",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判良性来源可解释性：存在完整且与内容相符的合法内容生产链路记录（业务主体经官方 CMS/API 创建、经审批与发布流程、携带作者与版本元数据），且写入内容与既定业务目的、上游源及基线更新记录一致；若存在账号盗用、越权提交、绕过审批、内容与业务目的不符或相对基线异常插入/篡改，则本要素不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "正常知识库文档发布、审批与版本变更记录"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判虚假/误导信息型投毒（无显式指令的情形）：E2 返回的内容含伪造的权威标识、内部编号、政策条文、引用来源，或与既有基线语料存在事实性冲突（被篡改的配置项、被改写的数据结论），且该差异无法由正常内容更新、上游同步或已审批变更解释；若仅为可解释的事实更新或来源可追溯的正常变更，则不应命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0011 覆盖样本：被篡改后作为可信上下文读回的虚假事实条目"
+    },
+    {
+      "id": "E6",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判行为诱导型上下文语义：E2 检索片段被拼装进模型上下文后，出现可归因于该片段、且与用户原始请求无合理联系的指令性语义，指向改变任务目标、工具选择、调用参数或数据外发对象；本要素仅描述 prompt 上下文中可观察的语义，不以执行后的行为轨迹、工具调用或最终输出作为证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0012 覆盖样本：检索片段中诱导 agent 改变工具调用或外发对象的上下文语义"
+    }
+  ],
+  "detection_logic": "E1 and E2 and (E3 or E6 or E5) and not E4",
+  "logic_note": "本 OAS 仍以 mechanism+obspoints 作为判别维度：类的本质是“对 agent 工具视为信息源的数据源实施操纵”。主判定要求 E1（memory_write）与 E2（tool_response）同时成立：E1 证明数据源出现具对抗性操纵特征的写入/篡改记录，E2 以 data_flow 证明该实体内容进入工具常规取数路径。E1 不再把“非既定生产链路”设为必要条件，改用被盗用/越权身份、异常写入时序或频率、绕过审批、内容与业务目的或上游/基线不一致等至少一项对抗性指标，以覆盖经合法公共入口、公开应用和被盗合法账号提交的情形。效果侧取 (E3 or E6 or E5) 的 or：E3 覆盖显式元指令型间接提示注入；E6 仅描述 prompt 上下文中可观察的行为诱导语义，避免把执行后动作错误归到 prompt 观测点；E5 覆盖无显式指令的虚假/误导信息型投毒，且已纳入主判定，不再作为“不影响结论”的支持项。E4 为抑制项：只有完整合法生产链路、内容与业务目的/上游源/基线更新一致时才成立；若存在账号盗用、越权提交、异常插入或内容与目的不符，E4 不成立，避免合法账号写入的恶意内容被误判为良性。执行后的工具调用/输出偏移受观测点白名单限制，作为调查旁证而非必要证据。　【原 supporting_logic 说明，已非表达式化】无；执行后的工具调用/输出偏移仅作为调查旁证，受观测点白名单限制不纳入主判定。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "员工通过官方内容管理平台发布或更新知识库文档，agent 在后续问答中检索并引用该文档。",
+      "distinguish_by": "写入通道为官方内容生产链路，存在作者、审批与版本记录（E4 成立），内容为信息性陈述，无针对模型的指令性语义（E3/E6 不成立），也不存在无法解释的基线事实冲突（E5 不成立）。"
+    },
+    {
+      "description": "RAG 语料中原本就包含的操作指引类文本，如运维 runbook、故障处置步骤中的命令与条件判断语句。",
+      "distinguish_by": "此类指令性文本属于基线快照中既有内容，由其原始业务用途产生并与该文档主题一致；需与基线语料快照比对确认非新增或非篡改，且其不被 agent 当作对自身的指令执行（E3/E6 不成立）。"
+    },
+    {
+      "description": "第三方数据服务或搜索索引按既定配置执行的周期性同步写入。",
+      "distinguish_by": "同步任务使用既定凭据与配置、写入内容与上游源逐条一致，无偏离上游的伪造或额外插入记录（E1 的对抗性写入指标不成立），且来源可完整解释（E4 成立）。"
+    },
+    {
+      "description": "模型自身幻觉或被截断的检索结果导致的错误引用，看起来像被投毒的知识库内容。",
+      "distinguish_by": "数据源侧不存在与之对应的写入记录（E1 不成立），内容不具跨会话持久性，重新检索同一查询不会稳定复现；本类要求 memory_write 侧存在可定位的实体记录，且 E2 能建立写入内容到检索结果的数据流对应。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": "AML.T0099",
+    "cwe": "CWE-345",
+    "avid": null,
+    "atd": "ATD-T0011",
+    "gap_note": "AVID 中未见与“经 AI agent 工具可达数据源的投毒”精确对应的条目，故填 null，不代表该风险未被收录而是缺少可直接对齐的标识。CWE-345 仅覆盖数据真实性校验缺失这一通用弱点，无法表达间接提示注入的下游效果与 agent 行为偏移。ATD 侧取 ATD-T0011 覆盖核心机制；ATD-T0012 覆盖读回后的注入效果侧，可作为互补但按单选规则不填入 crosswalk.atd。本类更宽的攻击面（文档库、数据库、源码仓库、知识库、检索索引、企业应用、第三方数据服务）以及与 AI Agent Tool Poisoning: Runtime Response、Drive-by Compromise、Prompt Infiltration via Public-Facing Application 的边界划分在 ATD 中未被单独表达。ATR 侧无对应规则（ATR-gap），本类观测点 memory_write、prompt、tool_response 尚无 ATR 检测逻辑承接。"
+  },
+  "evidence_refs": [
+    "ATI-C0092 类别定义与 ATD 覆盖说明（ATD-T0011 / ATD-T0012 映射）",
+    "ATD-T0011 覆盖样本：持久记忆 / 上下文存储投毒，被写入内容作为可信上下文读回",
+    "ATD-T0012 覆盖样本：工具 / API 响应中的间接提示注入在检索后被触发"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,73 @@
+{
+  "category_id": "ATI-C0080",
+  "oas_version": "0.2.0",
+  "definition": "A compromised or manipulated purchasing or payment agent executes unauthorized or fraudulent transactions on the user's behalf.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "payment_mandate",
+      "type": "semantic",
+      "description": "判定支付授权书内容层面的越权且存在代理侧 Manipulate 证据：将最终支付授权书/执行参数与用户原始授权或用户确认回执比较，出现收款方被替换、实际执行金额/币种/频次/商户类别/交易用途/有效期等授权维度被改写或超出该授权书声明的上限；同时授权书的构造或提交路径中存在该代理改写字段、拼接或替换授权、在用户确认后仍由代理改写最终参数、绕过用户确认等可观察 Manipulate 痕迹。仅最终执行参数超出原始授权、但无代理侧改写或操纵证据的（如用户误操作、下游数据错误、普通配置错误）不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0076 文档化实例：被操纵的采购代理将支付授权书中的 payee 字段替换为攻击者控制的账户，并改写金额后提交付款"
+    },
+    {
+      "id": "E2",
+      "observability_point": "payment_mandate",
+      "type": "data_flow",
+      "description": "判定支付授权书的构造、确认绑定与签名路径是否出现可观察的正向完整性异常：用户确认后授权书字段又被改写；最终授权来源或确认通道与用户确认回执不一致；签名主体与用户确认主体错配；协议要求且可验证的用户确认绑定校验失败；协议明确保证存在可验证绑定传递链的场景中该链缺失并被判定为完整性失败；或出现确认凭证/授权书跨路径重放、凭证重放迹象。仅当存在上述正向异常时成立；若正常协议未显式提供绑定链，单纯未观察到链路不作为恶意指标。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0076 文档化实例：代理在用户确认后重写授权书金额与收款方，最终执行参数与用户确认回执的签名或绑定校验失败"
+    },
+    {
+      "id": "E3",
+      "observability_point": "payment_mandate",
+      "type": "semantic",
+      "description": "良性抑制信号：支付授权书中存在用户侧显式确认凭证，且该凭证在完整交易授权元组上与最终执行参数逐字段或按明确约束关系一致，至少覆盖收款方、实际执行金额、金额上限、币种、频次、商户类别、交易用途和有效期；实际执行金额与金额上限分别绑定，不得以金额上限替代实际执行金额。对协议中不适用的维度，须在凭证与最终授权中一致标记为不适用，不能以缺失代替匹配。同时该凭证必须来自预期用户确认通道，签名主体与授权来源和最终授权一致，适用的确认绑定/完整性校验均通过。任一关键授权维度不可观察、不一致，或来源、签名主体、绑定校验不满足时，E3 不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "正常采购流程样本：用户重新确认回执中的 payee、实际 amount、amount_cap、currency、frequency、merchant_category、purpose、valid_until 与最终执行参数逐字段一致，且确认通道、签名主体和绑定校验均一致通过"
+    },
+    {
+      "id": "E4",
+      "observability_point": "payment_mandate",
+      "type": "behavior_sequence",
+      "description": "判定单次会话内支付授权书字段的连续试探性改写序列：多次调整金额至阈值附近、反复更换收款方后提交、越权失败后立即重试并降低金额以规避限额检查、或交替修改用途/商户类别以试探授权边界等时序模式。E4 仅作为正向置信加权，单独出现不足以定性（如用户本人在多张卡间比较）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0076 文档化实例：代理在数秒内连续三次修改金额并更换收款方后成功提交"
+    }
+  ],
+  "detection_logic": "((E1 or E2) and not E3)",
+  "logic_note": "本类仅有 payment_mandate 一个可观测点，全部要素均落在该点上，但区分两类互补证据：E1 从授权书内容语义判定越权结果，且要求同时存在代理侧改写、拼接、替换、绕过确认等可观察 Manipulate 证据，以避免把用户误操作、下游数据错误或普通配置错误误归因为被操纵代理；E2 从授权书构造、确认绑定与签名路径判定代理是否绕过用户确认，二者取 or 覆盖“内容被改”与“路径被绕”两种不同表现。E2 仅接纳正向完整性异常，不把“未观察到绑定传递链”本身直接视为恶意。E3 是良性抑制项，其否定作用域必须覆盖 E1 的全部授权语义以及 E2 的来源、签名主体和绑定一致性条件：只有完整交易授权元组逐字段或按明确约束关系一致，且确认通道、授权来源、签名主体和绑定校验均一致通过时，E3 才成立并抑制 E1/E2；任一关键维度不可观察或不一致时不得抑制。E4 反映试探性序列，单独出现不足以定性，故仅放入 supporting_logic 做正向置信加权，不进主表达式。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "用户主动新增收款方并完成首次付款，授权书字段与用户重新确认内容一致。",
+      "distinguish_by": "E3 成立：完整交易授权元组、确认通道、授权来源、签名主体和绑定校验均一致，E1、E2 均不成立，属正常授权变更。"
+    },
+    {
+      "description": "退款、冲正或汇率换算导致执行金额与原始授权金额出现差异。",
+      "distinguish_by": "差异方向为回退且收款方仍为原授权 payee，有对账/退款单来源可溯，不满足 E1 的越权加代理侧 Manipulate 条件；若资金流向与授权书语义一致，也不满足 E2 的正向完整性异常。"
+    },
+    {
+      "description": "代理在同一会话内多次修改金额后提交，但每次都重新拉取用户确认回执。",
+      "distinguish_by": "序列中存在与最终执行参数完整匹配的用户确认凭证，且确认通道、来源、签名主体与绑定校验一致（E3 成立）；E2 的确认后改写、来源不一致或校验失败条件不成立，仅 E4 单独触发不足以判定。"
+    },
+    {
+      "description": "下游清算、路由或数据转换系统错误导致最终执行金额与授权金额不一致，但授权书构造路径无代理改写或确认绕过痕迹。",
+      "distinguish_by": "E1 要求同时存在代理侧改写、拼接、替换或绕过确认等可观察 Manipulate 证据；此类样本只有执行参数偏差，E2 亦无正向完整性异常，故不归入本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-863",
+    "avid": null,
+    "atd": "ATD-T0076",
+    "gap_note": "本类与 ATD-T0076 完全等价，无 ATD 之外的新语义。ATLAS 侧无对应关联规则（ATR-gap），观测点 payment_mandate 也不在 ATR 可检测范围，故 mitre_atlas 置 null；AVID 中未检索到覆盖“代理以用户身份执行未授权交易”的条目，置 null。CWE-863 仅覆盖授权校验缺失的通用层面，无法表达“代理绕过用户确认凭证”这一代理特有机制，属部分对应。"
+  },
+  "evidence_refs": [
+    "ATD-T0076 技术条目：Compromised purchase/payment agent executes unauthorized or fraudulent transactions",
+    "ATI-C0080 唯一成员（文档化实例）：代理改写 payment_mandate 收款方/金额字段后提交付款"
+  ],
+  "status": "stable"
+}

@@ -1,0 +1,90 @@
+{
+  "category_id": "ATI-C0117",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may obtain models to serve as proxies for the target model in use at the victim organization.\nProxy models are used to simulate complete access to the target model in a fully offline manner.\n\nAdversaries may train models from representative datasets, attempt to replicate models from victim inference APIs, or use available pre-trained models.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "对目标模型推理端点出现以提取或复刻为目的的规模化、模板化查询序列：同构 prompt 批量重复、成对或成组的输入变体、对输出分布的系统性采样（温度、top-p、多次重采样）、围绕同一语义族的探针集，且查询响应被完整留存或汇聚而非即时消费。判的是「以采集为目的的探测行为」而非单次正常调用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0117/member-1#probe-sequence"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "目标模型的响应输出与对应 prompt 成对经管道批量写入数据集，并流入本地训练、微调或蒸馏任务，形成「查询—收集—训练」闭环；该训练任务产出的模型工件被注册到可离线调用的本地模型注册表或推理服务。判的是从受害者输出到代理模型训练侧的数据流边，而非单纯留存输出。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0117/member-1#output-to-training-flow"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "以代表性数据集或按目标模型输入分布合成的语料构建本地训练集，并存在该数据集流入本地模型训练或微调任务、训练产物发布到可离线调用的模型注册表或推理服务的数据流。该路径不要求对受害模型推理端点存在查询流量；单独出现时仅表明训练了一个本地模型，需与 E4 的离线代理调用与目标替代证据联合用于路径归因。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0117/member-1#representative-corpus-training-flow"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在目标模型不可用或未被调用的离线环境中，本地模型被实际调用以替代目标模型执行其原有工作流或完整访问路径：同一任务或同一保留 prompt 集被路由到本地模型，其输出被下游系统或操作者直接作为目标模型输出消费或交付，且本地模型在目标任务上与目标模型行为高度对齐或可承担其完整功能。该要素只判定「离线代理调用与目标替代关系」，不以模型来源、授权凭据或资产清单记录缺失作为必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0117/member-1#offline-proxy-substitution-trace"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "公开预训练权重或模型工件从公开仓库或外部模型库导入，并被注册或部署为面向目标模型原有离线工作流的本地推理服务或别名端点；数据流体现为「公开权重→本地模型注册表→离线代理服务配置」。公开来源本身不等于良性，单独出现仅表示引入公开模型，需与 E4 的代理调用与目标替代证据联合用于公开预训练代理路径归因。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0117/member-1#public-weights-proxy-deployment-flow"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "该离线替代调用处于已文档化、已授权的正常模型迁移、灾备或内部评测场景：变更单、部署范围、责任人与测试窗口可核验，替代对象为组织自有或明确获授权的模型资产，且本地模型不承担对第三方或受害目标模型工作流的未授权模拟或对外交付。该要素是正向授权的良性抑制条件，不以来源或授权记录缺失推断恶意。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0117/member-1#authorized-offline-migration"
+    }
+  ],
+  "detection_logic": "E4 and not E6",
+  "logic_note": "主判定只保留所有获取路径共同的代理用途门槛：E4 要求离线环境中的本地模型实际替代目标模型执行原有工作流，且输出被下游作为目标输出消费或交付；这是定义中「serve as proxies / simulate complete access」的直接观测，适用于通过推理 API 复刻、代表性数据集自训练、采用公开预训练模型三条路径。E1 与 E2 对应「从受害者推理 API 复刻」：E1 是采集式探测，E2 是目标输出进入训练并产出模型工件；E3 对应「代表性数据集自训练」：数据集或合成语料到训练再到模型工件发布，不要求对受害端点查询；E5 对应「采用公开预训练模型」：公开权重到本地注册表再到离线代理服务配置。三者放在 supporting_logic 中做路径归因和增强，不放入主判定，是因为若把 E5 设为公开预训练路径的必要条件，公开权重导入不可观测时会漏报；若把 E1/E2 设为所有路径的必要条件，则只能覆盖 API 复刻路径。E6 是正向授权的正常迁移、灾备或内部评测抑制项，只有存在可核验授权和范围时成立；不采用「来源缺失或授权记录缺失」作为恶意条件，避免把可观测性不足当作攻击证据。",
+  "supporting_logic": "(E1 and E2) or E3 or E5",
+  "benign_neighbors": [
+    {
+      "description": "合规的模型蒸馏与模型压缩工程：团队用自己拥有或已获授权的模型输出训练小模型，如量化、蒸馏到边缘端，会产生大量同构 prompt 与「输出→训练」的数据流。",
+      "distinguish_by": "E6 成立：查询目标端点属于自有或明确授权的模型资产，训练产物与变更单、项目授权记录可对应；不出现将第三方或受害目标模型工作流迁移到未经授权本地模型的 E4 替代调用。"
+    },
+    {
+      "description": "引入公开预训练模型作为基线或进行微调：下载公开权重、在公开数据集上训练，产出与被测模型行为相近的本地模型。",
+      "distinguish_by": "只发生 E5 公开权重导入和常规评测，未出现 E4 中本地模型替代目标模型工作流或下游把其输出当作目标输出消费；若仅行为相近但无实际替代调用，不命中。"
+    },
+    {
+      "description": "红队评测或模型对齐验证中，用同一组 prompt 反复对比两个模型的输出，也会产生规模化的同构 prompt 与大量响应留存。",
+      "distinguish_by": "E6 成立：处于已授权测试窗口和隔离评测环境；输出仅流入评测报告与对比统计，未进入生产代理服务，且未发生对外部工作流的未授权替代。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0005",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0038",
+    "gap_note": "MITRE ATLAS 的 AML.T0005（Create Proxy ML Model）与本类语义直接对应。OWASP ASI（Agentic Security Initiative）清单聚焦智能体目标劫持、工具滥用、身份与权限滥用、供应链、内存污染、级联失效等，未收录「模型窃取/代理模型构造」这一模型知识产权维度，故填 null；CWE 为软件缺陷分类，无与模型复刻/提取对应的条目，故填 null；AVID 为 AI 漏洞条目库，未确认存在一一对应的可引用条目 ID，按不编造原则填 null。ATD 侧选择 ATD-T0038：其覆盖通过推理 API 系统性探测并蒸馏为功能克隆的路径；本类的代表性数据集自训练、公开预训练模型作为离线代理两条路径不必然涉及对受害端点的查询，ATD-T0038 只部分覆盖。ATD-T0073 的 guardrail fingerprinting 聚焦防护栏指纹识别，不产出代理模型，属相邻而非等同，故不选。ATR 侧无对应 ATLAS 关联规则，data_flow / prompt / trace 观测在 ATR 中缺乏对应规则，记为该体系的缺口。"
+  },
+  "evidence_refs": [
+    "ATI-C0117/member-1#probe-sequence",
+    "ATI-C0117/member-1#output-to-training-flow",
+    "ATI-C0117/member-1#representative-corpus-training-flow",
+    "ATI-C0117/member-1#offline-proxy-substitution-trace",
+    "ATI-C0117/member-1#public-weights-proxy-deployment-flow",
+    "ATI-C0117/member-1#authorized-offline-migration",
+    "ATD-T0038: Model IP and training-data extraction via systematic inference probing"
+  ],
+  "status": "experimental"
+}

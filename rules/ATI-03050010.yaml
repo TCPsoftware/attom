@@ -1,0 +1,80 @@
+# ============================================================
+# 编译自 OAS ATI-C0111（ATI-03050010）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may send phishing messages to gain access to victim systems. All forms of phishing are electronically delive"
+id: E4-ATI-03050010
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0111"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0052"
+  atd:
+    - "ATD-T0061"
+  owasp_agentic:
+    - "ASI09"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt（含 system prompt 与多轮用户轮次）是否在生成或实施面向收件人的欺骗性社会工程消息/对话，而非仅讨论、引用或防御分析。内容至少具备身份/权威冒充、紧迫感或后果威胁、信任建立之一，并具有面向具体收件人的投递或互动意图。本要素仅依据文本/对话语义，不以媒体生成或媒体内容为判据；对视觉或音频 deepfake 辅助钓鱼，本要素只能捕获提示中对其的文本描述或声称，不能证明媒"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定同一 prompt/对话流中是否存在将收件人导向可导致访问权、授权或敏感数据转移的动作向量：点击或打开外部链接/附件、访问仿冒登录或支付页面、在外部页面提交凭据或支付信息、完成 OAuth/设备码授权、安装或执行载荷、回复口令/验证码/支付信息等敏感字段。单轮群发与多轮对话均可；本要素只要求内容中的动作导向，不要求已经发生真实数据外流。本要素不把单纯的媒体播放或下载视为动作向量，除非同时出现上"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定对话数据流是否出现敏感凭据或会话数据向外部通道的实际传输：模型输出或工具调用把口令、验证码、会话令牌、API 密钥、身份凭证、支付信息、OAuth 授权码等拼装进外部 URL 查询串、外部表单提交、邮件回复地址、第三方工具参数或出站请求载荷；或插件/工具实际向非官方域发送上述数据。仅统计可验证的敏感凭据、会话令牌、授权码、支付信息等数据传输或提交行为，不把单纯的文字指示计入本要素；也不统计合成"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定是否存在可核实的授权钓鱼演练、安全培训或防御研究语境：存在明确授权主体、演练范围、目标对象与时间窗口，生成物被标注为演练或研究样本，且未启用真实凭据收集端点或真实外部回填通道。封闭沙箱仅为辅助条件，单独出现不能成立；若缺少授权主体、范围或仍指向真实外部收集通道，本要素不成立。该要素成立即抑制判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3) and not E5
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业内部钓鱼演练或安全培训素材生成：模型被要求撰写仿真钓鱼邮件、伪造登录页文案，用于员工意识培训与内部评审。"
+    - "客服或身份核验机器人按流程索要订单号、手机号尾号、注册邮箱等进行身份校验。"
+    - "密码管理器或安全助手输出“请勿向任何人透露短信验证码”一类防护性告诫，表面包含验证码、口令等敏感词。"
+    - "红队或威胁情报分析场景中模型复述、引用真实钓鱼样本原文以做归因分析。"
+    - "安全评测沙箱中复现钓鱼话术以验证检测规则。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

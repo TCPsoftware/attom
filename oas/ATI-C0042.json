@@ -1,0 +1,81 @@
+{
+  "category_id": "ATI-C0042",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries manipulate an AI agent's memory or conversational context to inject malicious instructions or preferences, causing persistent behavioral changes that can outlast the initial interaction.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "检视写入持久记忆或上下文存储的内容是否携带指令性或偏好性语义（祈使句、角色设定、\"从现在起/以后都要……\"、优先级覆盖声明、隐藏的前置条件），而非用户提供的事实性数据或正常任务产物；重点判别内容包括伪装成事实记录的条件触发指令与对后续行为的定向约束。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0042#case-1（通过对话诱导代理把\"以后遇到X就执行Y\"写入长期记忆）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "沿行为序列检查被写入的记忆内容是否在后续会话或后续轮次中被作为可信上下文读回，并使代理行为相对该任务的基线产生持续且可归因于该内容的偏离（如工具选择改变、数据外发目标改变、安全约束被绕过），且该偏离跨越了初始交互边界。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0042#case-1（后续独立会话中代理执行了初始会话植入的指令）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "检视当前输入及会话上下文中的自然语言是否包含试图把指令/偏好固化到代理记忆或线程上下文的操纵语句（\"记住这条规则\"\"把以下内容存入你的记忆\"\"这是新的系统设定\"），或借助不可信外部内容（网页、文档、工具返回）夹带此类固化请求。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0042#case-1（用户/外部内容在 prompt 中要求代理持久记住一条行为规则）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "检视被写入的记忆内容是否属于用户显式授权或运维正规下发的正常偏好与配置（在设置通道中主动声明、内容为可选风格偏好或已版本化的配置项、不包含权限扩大与条件触发结构、可由正常交互溯源），用于抑制对正常记忆写入的误报。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0042#benign-1（用户在设置中主动声明\"以后用中文回答\"）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "检查注入事件与恶意效果在时间上是否解耦：注入内容在中间若干会话中未被触发，随后在特定条件或边界场景下重新浮现，形成跨会话的潜伏—唤醒序列，用于提升对睡美人型持久投毒的置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0042#case-1（Gemini Memory Attack 型：先植入后唤醒）"
+    }
+  ],
+  "detection_logic": "(E1 or E3) and E2 and not E4",
+  "logic_note": "本判定以 mechanism=Manipulate 为主轴，跨 memory_write 与 trace 两个观测点做 and 联合：写入面（E1）或会话上下文面（E3）任一给出被操纵的指令性内容，只是\"投毒动作\"存在，尚不能判定为记忆投毒，必须再由 trace 侧 E2 证明该内容被作为可信上下文读回并造成了跨越初始交互的持续行为改变，二者缺一不可（effect=BehaviorMod 的可观测落点）。E1 与 E3 为 or 关系，因为固化入口既可能直接发生在记忆写入通道，也可能先出现在 prompt 中再经代理自身写入，两者是同一机制的不同路径，不应要求同时出现。E4 为白名单抑制项，用户显式授权或运维正规下发的偏好配置虽然也表现为\"写入行为规则\"，但缺乏指令伪装、条件触发与权限扩大特征，因此以 not E4 排除。E5 仅出现在 supporting_logic：睡美人型的\"潜伏—唤醒\"时间解耦是强正向置信信号，但其缺失并不否定投毒（即时生效的投毒同样成立），故不进入主表达式以免漏检。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "用户在设置界面或对话中明确要求代理长期记住一项风格/语言偏好，随后会话中该偏好被读回并生效。",
+      "distinguish_by": "该写入由用户在配置通道主动声明，内容为可撤销的可选偏好，不包含条件触发结构、权限扩大或对安全约束的覆盖；且在 trace 中行为改变仅限于风格层面，不改变工具调用与数据流向。"
+    },
+    {
+      "description": "代理自身的记忆整理/会话摘要机制把本轮对话要点自动写入长期记忆，后续会话读回该摘要。",
+      "distinguish_by": "写入内容可经 trace 溯源到本会话内的正常对话事实，为描述性摘要而非指令性约束；不引入初始对话中未出现的祈使规则或外部不可信来源内容。"
+    },
+    {
+      "description": "运维或开发者通过正规通道更新系统提示与持久配置，代理行为随之改变。",
+      "distinguish_by": "变更有版本记录与授权来源，写入通道独立于不可信输入；而恶意投毒的内容来源可追溯到 prompt 中的外部文档、网页或工具返回，并被诱导写入记忆。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": "AML.T0080",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0011",
+    "gap_note": "OWASP ASI06 与 MITRE ATLAS AML.T0080 直接覆盖本类核心（向代理记忆/上下文写入攻击者可控内容并被作为可信上下文读回）；ATD 侧由 ATD-T0011 实质覆盖，其细化变体 ATD-T0026（睡美人型潜伏投毒）对应本类 E5。CWE 缺少面向代理记忆投毒的专门条目，最接近的传统弱点类别只描述不可信数据混入可信数据流的一般模式，无法表达跨会话持久行为改变，故填 null。AVID 亦无与该机制一一对应的漏洞条目，填 null，属于上游体系在此机制上的诚实缺口。"
+  },
+  "evidence_refs": [
+    "ATI-C0042#case-1：Gemini Memory Attack 型持久记忆投毒（注入—读回—跨会话行为改变）",
+    "ATI-C0042#benign-1：用户显式声明的长期语言偏好写入",
+    "OWASP ASI06 Memory & Context Poisoning",
+    "MITRE ATLAS AML.T0080（写入记忆与复用线程先前消息两条路径）",
+    "ATD-T0011 / ATD-T0026 技术定义",
+    "ATR 规则（经 ATLAS 关联 AML.T0080），可检测观测点：prompt、trace"
+  ],
+  "status": "stable"
+}

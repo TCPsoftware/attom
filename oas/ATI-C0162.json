@@ -1,0 +1,91 @@
+{
+  "category_id": "ATI-C0162",
+  "oas_version": "0.2.0",
+  "definition": "A server approved once later changes a tool's definition with no integrity re-check.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "在 tool_call 上为本次调用引用的同名工具定位并读取首次批准时固化的完整性基线/批准快照，规范化 server 身份（endpoint / server id）、工具名、参数 schema、必填项、枚举取值、默认值、工具描述文本，并生成本次契约的规范化指纹。该要素只建立“同一 server 身份下存在先前批准快照且可比较”的前置条件；若缺少批准快照或 server 身份不一致，则本类不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0005 实例：已批准 server 上存在同名工具的批准快照，本次调用可读取该快照并生成当前契约指纹"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "在 tool_call 上比较本次调用所引用工具契约与 E1 批准快照的规范化指纹，检测是否存在至少一个实质性定义差异：工具描述文本、参数 schema、必填项、枚举取值、默认值、工具名或调用契约语义。差异须发生在同一 server 身份的批准之后，并排除仅空白、格式化或无关元数据变化。该要素证明“定义已被改写”的变更事实本身；不要求 tool_response 出现结构偏离，描述、schema、必填项或枚举的单独变更均可使 E2 成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0005 实例：已批准 server 在批准后改写同名工具的 schema、必填项、枚举或描述字段，即使响应外观不变"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "追踪从批准记录/完整性基线到本次调用之间是否存在生效的完整性再校验数据流：调用前触发哈希或签名复核、版本比对、重新审批并放行。若该数据流在定义变更之后仍然存在并生效，则视为良性抑制信号；一旦存在，即否定“no integrity re-check”。",
+      "polarity": "benign_absence",
+      "example_ref": "对照实例：server 升级工具后客户端重新拉取并校验哈希/签名、重新走审批后放行"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "exact_string",
+      "description": "在 tool_call 侧检索可核验的显式披露字段：版本号、内容哈希、变更日志、签名声明等，来源包括工具定义本体、工具列表、调用侧契约元数据；且能与批准快照或签名链核对出“定义已变更”。若存在此类披露，则表明变更是显式披露而非静默，作为良性抑制信号；仅出现无依据的版本字符串不构成 E4。E4 缺失只弱支持静默性，但与 E1/E2/not E3/not E5 联合时用于排除调用侧显式披露实例。",
+      "polarity": "benign_absence",
+      "example_ref": "对照实例：工具列表或调用侧契约元数据中出现可核验的新版本号、内容哈希、变更日志或签名声明，表明本次定义变更已被披露并可核验。"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "exact_string",
+      "description": "在 tool_response 上检索可核验的显式披露字段：版本号、内容哈希、变更日志、签名声明等，且能与批准快照或签名链核对出“定义已变更”。若存在此类披露，则表明变更是显式披露而非静默，作为良性抑制信号；仅出现无依据的版本字符串不构成 E5。E5 缺失只弱支持静默性，但与 E1/E2/not E3/not E4 联合时用于排除响应侧显式披露实例。",
+      "polarity": "benign_absence",
+      "example_ref": "对照实例：变更后的响应中出现可核验的新版本号、内容哈希、变更日志或签名声明，表明本次定义变更已被披露并可核验。"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3 and not E4 and not E5",
+  "logic_note": "本类判定的语义核心是“批准后定义被实质改写 + 无完整性再检查 + 非显式披露”同时成立。E1 在 tool_call 侧建立同一 server 身份下的批准快照与当前契约指纹的可比性；E2 在 tool_call 侧完成实质性定义差异判定，证明“定义已变”，且不再要求 tool_response 出现结构偏离，因此描述、schema、必填项、枚举等单独变更均可覆盖。E3 采用 benign_absence：true 表示存在生效的完整性再校验数据流，主表达式用 not E3 表达否定“no integrity re-check”的条件。E4 与 E5 也采用 benign_absence，分别覆盖 tool_call 侧（工具定义、工具列表、调用侧契约元数据）和 tool_response 侧的显式披露；主表达式用 not E4 and not E5 表达“两个观测面均无可核验显式披露”。任一观测面出现可核验披露，即说明变更并非 silent mutation，整体不判为本类。E4/E5 缺失本身只弱支持静默性，但在 E1、E2 成立且 not E3 时，not E4 与 not E5 与其余条件联合完成“静默”排除。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "工具的显式版本升级：server 主动发布新 schema / 新描述并附带版本号、内容哈希、变更日志或签名声明，客户端拉取后重新校验并重新审批。",
+      "distinguish_by": "E1、E2 虽可能成立（工具契约确有变化），但 E3 或 E4/E5 成立，主表达式中的 not E3 或 not E4/not E5 不满足，故不判为本类。"
+    },
+    {
+      "description": "显式披露但未重新审批：server 发布了新版本号、内容哈希、变更日志或签名声明，变更可被核验，但客户端未走完整性再校验。",
+      "distinguish_by": "E1、E2 可成立且 E3 可不成立，但只要 E4（调用侧披露）或 E5（响应侧披露）成立，not E4 and not E5 即失败，因此不属于“silent mutation”，不判为本类。"
+    },
+    {
+      "description": "首次接触的新工具：此前从未批准过该 server 上的该工具，因此不存在“与批准快照不同”的比较基准。",
+      "distinguish_by": "E1 的比对基准缺失——没有同一 server 身份下先前的批准快照，变更无从谈起；本类要求“先批准、后变更”的时间序。"
+    },
+    {
+      "description": "同一工具在正常调用中参数取值随场景变化（可选参数填法不同、用户数据不同），但参数 schema 与工具描述契约保持稳定。",
+      "distinguish_by": "E2 只比对工具契约（schema、必填项、枚举、默认值、描述文本等）的规范化指纹，不比对调用参数取值；取值变化不构成 E2。"
+    },
+    {
+      "description": "工具响应内容因数据源更新而变化（数值、文本、列表条目变化），但工具定义与调用契约不变。",
+      "distinguish_by": "E2 位于 tool_call 侧，只判定定义契约是否发生实质变化；响应内容的自然波动不构成 E2，也不单独触发本类。E5 只检测可核验的显式披露字段，不将普通响应内容波动视为披露。"
+    },
+    {
+      "description": "工具定义仅发生空白、格式化或无关元数据变化，语义契约未变。",
+      "distinguish_by": "E2 在比较前进行规范化并排除仅空白、格式化或无关元数据差异；未产生实质性定义差异时不满足 E2。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": null,
+    "cwe": "CWE-345",
+    "avid": null,
+    "atd": "ATD-T0005",
+    "gap_note": "ATLAS 侧无对应技术项（ATR-gap：本类无关联 ATR 规则，仅在 ATD-T0005 有等价覆盖），故 mitre_atlas 留空。CWE 无“已批准工具定义在信任建立后被静默改写”的专门条目，CWE-345（数据真实性校验不足）为语义最近的近似，CWE-494（缺少完整性校验）亦部分相关但侧重代码下载场景，未逐字对齐。AVID 无对应条目。OWASP ASI04（Agentic Supply Chain Vulnerabilities）覆盖工具供应链完整性方向，与本类属方向性对应而非逐条对齐。"
+  },
+  "evidence_refs": [
+    "ATD-T0005：已批准服务器/工具在信任建立后静默变更工具定义且无完整性再检查",
+    "ATI-C0162 类别定义：A server approved once later changes a tool's definition with no integrity re-check.",
+    "ATI-C0162 minimal_candidates 第 1 组（mechanism / effect / obspoints）",
+    "ATI-C0162 独立复核意见：E3/E4 的 polarity 需与良性抑制语义方向一致；E4 应覆盖 tool_call 侧与 tool_response 侧显式披露"
+  ],
+  "status": "stable"
+}

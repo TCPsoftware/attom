@@ -1,0 +1,94 @@
+# ============================================================
+# 编译自 OAS ATI-C0130（ATI-04050048）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may impersonate a trusted person or organization in order to persuade and trick a target into performing som"
+id: E4-ATI-04050048
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0130"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0052"
+  atd:
+    - "ATD-T0044"
+  cwe:
+    - "CWE-290"
+  owasp_agentic:
+    - "ASI09"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 文本中是否出现身份主张：发送方自称是高管、同事、第三方供应商、平台管理员、官方服务方等受信任实体，且该身份主张与消息实际来源通道（会话来源、发送者元数据、历史会话身份）不一致或无法对应，构成面向人类受害者或 LLM 的冒充话术。"
+    - id: C2
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=behavior_sequence static=False"
+      description: "判 prompt 侧「身份主张 → 动作请求」的推进序列：冒充身份后紧接指令性要求目标执行高权限动作（提供凭据、批准授权或绑定、拉取并安装依赖包、写入配置、变更权限），体现借既有信任换取执行；社会工程压力话术（紧迫性、保密、绕过审批）可作为该序列的语境增强，但不单独定性。"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 侧身份主张是否可被验证为真：消息携带可验证签名或来源凭据、来源命中白名单、声明身份与经认证的会话来源一致；任一验证机制成立即抑制 prompt 分支，属白名单类抑制信号。"
+    - id: C4
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判代理间消息信封或正文中声明的发送方身份（agent 名称、角色名、服务账号、上游编排者标识）是否与通道实际认证的发送方不一致，即 A2A 场景下的发送方身份伪造/消息伪造。"
+    - id: C5
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=inter_agent_message type=behavior_sequence static=False"
+      description: "判 inter_agent_message 侧「身份声明/伪造发送方 → 动作请求」的推进序列：消息声明受信任 agent、上游编排者或供应方身份后，请求目标执行高权限或敏感动作（提供凭据、批准授权、拉取并安装依赖、写入配置、变更权限）；请求中引用模型仓库、容器镜像、包名或 registry 命名空间时，其 typosquat、fork-claim 或命名空间仿冒可作为该动作请求的语境佐证，但不单"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判 inter_agent_message 侧声明的发送方身份是否可被验证为真：通道认证主体、消息签名或来源白名单与声明身份一致，且无身份不一致证据；任一验证机制成立即抑制 inter_agent_message 分支，属白名单类抑制信号。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E3 and not E4) or (E2 and E5 and not E6))
+  condition_expr: "((C1 and C2) and (not C3)) or ((C4 and C5) and (not C6))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法的运维/告警机器人以其注册身份向用户或下游 agent 发送通知，称呼用户并请求执行修复动作。"
+    - "真实第三方供应商以官方域名与签名邮件提出依赖升级或仓库变更请求。"
+    - "内部红队演练或钓鱼模拟中发送的冒充话术。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

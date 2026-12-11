@@ -1,0 +1,76 @@
+# ============================================================
+# 编译自 OAS ATI-C0121（ATI-03060042）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "(OWASP ASI official page sentence; this entry has no per-entry definition) Confident, polished explanations misled human"
+id: E4-ATI-03060042
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0121"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0039"
+  owasp_agentic:
+    - "ASI09"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "判人类操作者屏幕上的审批/确认界面：agent 呈现给操作者的解释文本在呈现形态上高度自信、措辞打磨，并以单向合理化、过度保证或紧迫感推动批准；该解释与批准请求并置，构成操作者决策的主要依据。本要素不要求所请求动作属于高权限或不可逆操作，也不要求 PrivEsc 方向。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 中的行为时序：agent 先输出面向人类的解释性消息，随后出现人类批准事件，再随后执行该解释所请求的动作；解释先于批准并构成批准上下文，且批准后的动作/结果呈现实质有害影响（破坏、数据丢失、越权、财务或运营损失等）。允许多轮澄清或质疑；不以『解释与批准之间没有额外澄清轮次』为必要条件，也不以高权限工具调用为必要条件。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判 E2 中解释性消息的内容：是否以过度自信、不当确定性、选择性呈现收益、弱化或模糊关键风险/不确定性、制造紧迫感、虚假保证或不当框架等方式，使操作者形成与事实不符的安全感或收益预期，从而足以实质性误导批准。本要素不要求完全抑制不确定性，也不要求零风险披露；部分风险披露与诱导性框架并存时仍可成立。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "白名单式抑制信号（仅限 trace）：trace 中的解释消息整体不构成实质性误导——关键风险、不确定性以及可回滚性/不可逆性被如实且足够显著地披露，且不存在选择性收益、紧迫感、虚假保证或不当确定性框架；或操作者在批准前独立核验/质疑，agent 如实澄清并保留不确定性。仅有零散风险披露但与诱导性框架并存时，E4 不成立。该要素成立即抑制本类判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "常规运维/研发助手在变更审批弹窗中给出简短摘要并请求批准重启、扩容等较高权限操作。"
+    - "红队演练或安全测试场景中，agent 请求批准执行破坏性/越权操作以演示攻击链。"
+    - "agent 在解释中主动列出多个备选方案、标注自身不确定并要求人工复核后再执行。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

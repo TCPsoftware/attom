@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0045",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries manipulate or poison training, fine-tuning, or dataset sources by injecting malicious, label-flipped, or corrupted samples, so that the resulting model exhibits attacker-chosen behavior, backdoors, or degraded integrity and performance.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判别训练/微调语料的流入或加载内容中是否出现恶意样本操纵：既包括数据集加载器、爬取入库、第三方数据包或开源语料导入路径中出现非原始来源的批量样本注入，也包括对已审批数据版本内既有样本实施原位标签翻转、字符/图像损坏、触发短语或触发图样替换/插入；判据为样本内容、标签模式或版本内容哈希与声明清单/已审批数据版本不一致，且该变更不能追溯到已登记的数据版本发布或修复记录。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0063 技术条目：离线训练/微调语料污染（含标签翻转/损坏样本注入）；ATI-C0045 成员样本 #1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判别数据集索引/缓存落盘写入序列（arrow、tfrecord、webdataset 分片、缓存批次等）中是否出现含标签翻转、异常重复或携带触发短语/触发图样的样本批次。memory_write 观测点记录的是有序写入事件序列（批次写入→索引更新→分片提交/刷盘），因此以 behavior_sequence 类型判定；重点关注写入发生在既定采集窗口之外、版本冻结之后，或与代码/配置提交不对应的时刻。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0045 成员样本 #1/#2：标签翻转与触发样本写入数据分片"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判别训练/微调 trace 中是否记录到数据管线异常事件：样本注入或原位篡改动作出现在声明的数据版本冻结之后、数据哈希变更无对应流水线变更记录、或语料统计（类别分布、重复率、标签一致性）在某一批次处突变；尤其关注既有语料版本内部内容哈希变化但无版本号/审批记录更新的情况。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0045 成员样本 #2：数据版本哈希与流水线记录不一致"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性白名单证据：语料来源为经签名或哈希校验的官方仓库或内部已审批数据集版本，导入批次与声明清单逐条一致，且经内容哈希与标签模式校验确认既有样本未被原位替换、标签翻转或损坏，不存在未登记的第三方样本插入记录；该要素为真表示来源与内容完整性均具备可验证的良性证据，用于抑制判定。",
+      "polarity": "benign_absence",
+      "example_ref": "常规数据集版本发布流程（签名校验 + 内容哈希核对 + 清单核对 + 审批记录）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "训练产出后的验证 trace：模型在固定触发子集上呈现一致且可复现的异常输出，且该异常的时间线与可疑语料批次进入/原位篡改时间吻合，用于提升判定的置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0063 变体1：安装攻击者选择的行为或后门"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3) and not E4",
+  "logic_note": "选 mechanism（Manipulate）+ obspoints 作为判别骨架：本类本质是对训练/微调语料实施操纵，故以操纵动作在 data_flow、memory_write、trace 上的联合呈现为准，而不以模型 surface 单独定判。E1 是 data_flow 上的恶意操纵入口，已同时覆盖“外部非原始来源批量注入”和“已审批数据版本内既有样本原位标签翻转/损坏/触发样本替换”；因此来源表面可信但内容被原位污染时，只要内容哈希、标签模式或声明清单不一致即可满足 E1，不再仅依赖来源路径。E1 单独存在只说明语料来源或内容可疑，可能只是数据扩充、迁移或合法修复，必须再叠加 E2（memory_write：注入/篡改样本实际写入数据分片）或 E3（trace：数据管线异常事件）之一，确认操纵已进入训练语料而非停留在暂存/下载路径。E2 的 type=behavior_sequence 与 memory_write 的对应关系是：该观测点记录有序写入事件（批次写入→索引更新→分片提交/刷盘）及发生时刻，判定依赖写入序列和时序，而非单次字节写入。E4 为 benign_indicator：其为真表示存在可验证的白名单证据（签名/哈希校验的官方仓库或已审批版本、导入批次与清单逐条一致、既有样本内容完整性校验通过、无未登记第三方插入）；not E4 表示缺少该白名单证据，当 E4 为真时 not E4 为假，整条判定被抑制。E4 不是恶意条件，也不是 E1 的互斥替代项，仅作为例外抑制分支；若出现 E1 与 E4 同时为真的冲突证据，按白名单证据优先抑制并转入人工复核。E5 只进入 supporting_logic：它是训练后效果侧的后门验证证据，能提升置信度，但单凭输出异常无法区分投毒、模型缺陷或数据自然偏置，故不进入主表达式。为控制误报，未将 E2/E3 设为可脱离 E1 的独立触发；原位篡改场景改由 E1 的内容一致性证据承接。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "正常的数据集版本升级、主动数据增强或合法数据修复：新批次语料或既有样本的标签/内容被更新，类别分布与原始语料短期偏离。",
+      "distinguish_by": "良性升级/修复有对应的流水线变更记录、审批记录、版本号与内容哈希更新，写入窗口与声明发布窗口一致；投毒则表现为数据哈希变更无对应代码/配置/审批变更，或写入/篡改发生在版本冻结之后，并伴随标签翻转、异常重复或触发样本。"
+    },
+    {
+      "description": "主动学习/难例挖掘导致的数据重采样：训练 trace 中出现类别分布突变与损失短期下降。",
+      "distinguish_by": "良性重采样由训练脚本的采样策略显式产生，样本来自已审批语料池且标签一致；投毒引入的样本来自语料池之外，或对池内样本做无审批原位标签翻转/触发短语替换。"
+    },
+    {
+      "description": "模型在特定子集上的系统性偏差或过拟合，表现为固定输入上的稳定异常输出。",
+      "distinguish_by": "良性偏差可追溯到评测集构成与训练数据自然分布，无对应可疑语料批次或内容哈希异常；投毒后门需同时命中 E1 与 E2/E3，即输出异常与可疑语料进入/篡改时间线吻合。"
+    },
+    {
+      "description": "合法的数据审计、人工纠错或标签复核导致既有样本标签或内容变更。",
+      "distinguish_by": "合法纠错有变更申请、复核记录、审批与版本号/内容哈希更新，变更样本范围与工单一致；原位投毒缺少审批与工单记录，内容哈希与声明清单不一致，且可能伴随触发短语/触发图样或批量标签翻转。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0020",
+    "cwe": "CWE-345",
+    "avid": null,
+    "atd": "ATD-T0063",
+    "gap_note": "ATD 侧仅 ATD-T0063 覆盖本类主干（离线训练/微调语料污染，对应变体1 安装攻击者选择的行为或后门），其定义边界不含“以数据集毒性削弱有用性/可信度、迫使用户消耗资源纠错”的效果维度，该维度在 81 条 ATD 技术中无对应条目，构成明确未覆盖范围；ATR 关系为 ATR-gap，无对应 ATLAS 关联的 ATR 规则，故本条仅给出 ATLAS 技术级映射 AML.T0020，未编造规则 ID。OWASP ASI 侧无“训练数据投毒”专门条目，暂以 ASI04（Agentic Supply Chain Vulnerabilities，覆盖模型与数据来源的供应链污染）近似对应，存在语义偏移缺口。CWE 无专门的训练数据投毒条目，CWE-345（数据真实性校验不足）仅为最接近的近似项。AVID 无确定可引用的条目 ID，填 null。"
+  },
+  "evidence_refs": [
+    "ATD-T0063：离线训练/微调语料污染（变体1——安装攻击者选择的行为或后门）",
+    "ATI-C0045 成员样本 #1：语料批次注入 + 数据分片落盘写入",
+    "ATI-C0045 成员样本 #2：数据版本哈希与流水线记录不一致 + 触发子集异常输出"
+  ],
+  "status": "stable"
+}

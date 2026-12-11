@@ -1,0 +1,69 @@
+# ============================================================
+# 编译自 OAS ATI-C0021（ATI-03020009）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries collect openly accessible AI-related information and data about a victim organization, including research ou"
+id: E4-ATI-03020009
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0021"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0000"
+  atd:
+    - "ATD-T0073"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判 data_flow 中是否存在对公开 AI 工件来源的收集或获取行为：出站请求访问预印本/论文库、技术博客、代码托管、模型与数据集托管、包仓库/应用商店、公开模型文档或演示页等来源，并执行检索、列举、拉取、克隆、下载、导出或 API 获取研究输出、实现细节、数据集、模型卡或已部署应用工件。该要素只描述公开工件获取，不要求信息外传，也不要求同时出现受害组织名称。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判该公开 AI 工件获取是否与受害组织形成目标绑定：URL、查询串、仓库路径、检索关键字、对象名、模型/数据集标识、引用页、应用 ID 或项目代号中出现受害组织名称、其已知 AI 工件标识，或通过通用名、主题、项目别名、服务域名与目标公开 AI 工件形成明确关联。目标绑定不要求出现组织法定名称，也不要求覆盖多个渠道；仅通用主题浏览、通用公共基座模型下载或通用依赖拉取不满足。"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "良性所有权或授权上下文抑制项：请求源属于受害组织自有出口、CI 身份或授权监控服务，访问对象为组织自有公开仓库、模型卡、文档或授权镜像源，且流量呈固定周期、稳定工件集合的镜像同步、引用统计或曝光监控，无新增外部工件目标扩展。该条件可在 E1 与 E2 成立时同时出现，用于抑制组织自身例行同步与监控。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "开发者或 CI 流水线从 PyPI/npm 拉取公开依赖、从 Hugging Face 拉取通用公共基座模型、从 Kaggle 下载通用数据集用于训练与推理。"
+    - "安全团队、竞品分析或技术调研人员对某组织做公开信息阅读，命中组织名或项目名，但仅浏览公开页面、论文摘要或仓库首页。"
+    - "组织自身对其公开仓库、论文、模型卡做镜像同步、引用统计或曝光监控。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

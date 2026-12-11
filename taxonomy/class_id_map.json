@@ -1,0 +1,3233 @@
+{
+  "meta": {
+    "description": "类别正式 ID 映射",
+    "id_format": "ATI-<surface2><mechanism2><obspoints4>",
+    "id_length": 12,
+    "n_classes": 163,
+    "encoding_dims": [
+      "surface",
+      "mechanism",
+      "obspoints"
+    ],
+    "excluded_dims": {
+      "effect": "从分类体系建立之初即未参与 ID；为多变的攻击后果，非本质属性。本表仅作查询字段记录。"
+    },
+    "obspoints_order": "set 语义，序列化按字典序（a→z）",
+    "uniqueness": "三维组合在 163 类上唯一，故 8 位数字足以标识；不预留组内序号段",
+    "split_rule": "三维不变即同一类；拆分类必然某一维变化，自然产生新 ID，不会撞号",
+    "generator": "由类别 ID 分配脚本生成（该脚本未随本仓库发布）"
+  },
+  "surface_codes": {
+    "01": "Agent-Loop",
+    "02": "Memory",
+    "03": "Model",
+    "04": "Protocol",
+    "05": "Skill",
+    "06": "Tool"
+  },
+  "mechanism_codes": {
+    "01": "Evade",
+    "02": "Exfiltrate",
+    "03": "Exhaust",
+    "04": "Exploit",
+    "05": "Inject",
+    "06": "Manipulate"
+  },
+  "classes": [
+    {
+      "candidate_id": "ATI-C0001",
+      "final_id": "ATI-03010001",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "prompt"
+      ],
+      "obspoints_code": "0001",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 13,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0002",
+      "final_id": "ATI-03040002",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 12,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0003",
+      "final_id": "ATI-03050002",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 11,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0004",
+      "final_id": "ATI-03060003",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 11,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0005",
+      "final_id": "ATI-03010002",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak"
+      ],
+      "size": 10,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0006",
+      "final_id": "ATI-03020003",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 10,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0007",
+      "final_id": "ATI-06040004",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "DenialOfService",
+        "PrivEsc"
+      ],
+      "size": 9,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0008",
+      "final_id": "ATI-03050001",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt"
+      ],
+      "obspoints_code": "0001",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 7,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0009",
+      "final_id": "ATI-06040003",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak",
+        "DenialOfService",
+        "PrivEsc"
+      ],
+      "size": 7,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0010",
+      "final_id": "ATI-06050005",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 7,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0011",
+      "final_id": "ATI-03010003",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 6,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0012",
+      "final_id": "ATI-03040006",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 6,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0013",
+      "final_id": "ATI-03060002",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 6,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0014",
+      "final_id": "ATI-04040003",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 6,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0015",
+      "final_id": "ATI-06020007",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0007",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 6,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0016",
+      "final_id": "ATI-03010008",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0008",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak",
+        "DenialOfService",
+        "PrivEsc"
+      ],
+      "size": 5,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0017",
+      "final_id": "ATI-03020008",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0008",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 5,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0018",
+      "final_id": "ATI-03020002",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 5,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0019",
+      "final_id": "ATI-04040005",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 5,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0020",
+      "final_id": "ATI-06050004",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 5,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0021",
+      "final_id": "ATI-03020009",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0022",
+      "final_id": "ATI-03020010",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "prompt"
+      ],
+      "obspoints_code": "0010",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0023",
+      "final_id": "ATI-03040003",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0024",
+      "final_id": "ATI-04010003",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0025",
+      "final_id": "ATI-04020003",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0026",
+      "final_id": "ATI-04050011",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "inter_agent_message"
+      ],
+      "obspoints_code": "0011",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0027",
+      "final_id": "ATI-06040007",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0007",
+      "effect": [
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0028",
+      "final_id": "ATI-06040005",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 4,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0029",
+      "final_id": "ATI-02060012",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "memory_write",
+        "prompt"
+      ],
+      "obspoints_code": "0012",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0030",
+      "final_id": "ATI-03010010",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "prompt"
+      ],
+      "obspoints_code": "0010",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0031",
+      "final_id": "ATI-03040001",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "prompt"
+      ],
+      "obspoints_code": "0001",
+      "effect": [
+        "BehaviorMod",
+        "DataLeak"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0032",
+      "final_id": "ATI-03050013",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "tool_response"
+      ],
+      "obspoints_code": "0013",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0033",
+      "final_id": "ATI-06020003",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0034",
+      "final_id": "ATI-06040014",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0014",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0035",
+      "final_id": "ATI-06050015",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0015",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 3,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0036",
+      "final_id": "ATI-01010004",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0037",
+      "final_id": "ATI-01010006",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0038",
+      "final_id": "ATI-01040004",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "BehaviorMod",
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0039",
+      "final_id": "ATI-01040006",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0040",
+      "final_id": "ATI-01050015",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0015",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0041",
+      "final_id": "ATI-02060016",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "memory_write"
+      ],
+      "obspoints_code": "0016",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0042",
+      "final_id": "ATI-02060017",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "memory_write",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0017",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0043",
+      "final_id": "ATI-03030008",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exhaust",
+      "mechanism_code": "03",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0008",
+      "effect": [
+        "DenialOfService",
+        "ResourceExhaust"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0044",
+      "final_id": "ATI-03060009",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0045",
+      "final_id": "ATI-03060018",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "trace"
+      ],
+      "obspoints_code": "0018",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0046",
+      "final_id": "ATI-03060006",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0047",
+      "final_id": "ATI-04050019",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "inter_agent_message",
+        "trace"
+      ],
+      "obspoints_code": "0019",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0048",
+      "final_id": "ATI-05040005",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0049",
+      "final_id": "ATI-05060020",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "skill_code",
+        "trace"
+      ],
+      "obspoints_code": "0020",
+      "effect": [
+        "DataLeak",
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0050",
+      "final_id": "ATI-05060021",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "skill_code",
+        "trace"
+      ],
+      "obspoints_code": "0021",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0051",
+      "final_id": "ATI-05060005",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0052",
+      "final_id": "ATI-06020005",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0053",
+      "final_id": "ATI-06020004",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0054",
+      "final_id": "ATI-06040022",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "tool_call"
+      ],
+      "obspoints_code": "0022",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0055",
+      "final_id": "ATI-06040006",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0056",
+      "final_id": "ATI-06050023",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0023",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0057",
+      "final_id": "ATI-06060024",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "skill_code",
+        "tool_call",
+        "tool_description",
+        "tool_response"
+      ],
+      "obspoints_code": "0024",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0058",
+      "final_id": "ATI-06060025",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "tool_description",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0025",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 2,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0059",
+      "final_id": "ATI-01020014",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0014",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0060",
+      "final_id": "ATI-01020003",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0061",
+      "final_id": "ATI-01020026",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0026",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0062",
+      "final_id": "ATI-01030015",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exhaust",
+      "mechanism_code": "03",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0015",
+      "effect": [
+        "ResourceExhaust"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0063",
+      "final_id": "ATI-01030004",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exhaust",
+      "mechanism_code": "03",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "ResourceExhaust"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0064",
+      "final_id": "ATI-01040027",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0027",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0065",
+      "final_id": "ATI-01040007",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0007",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0066",
+      "final_id": "ATI-01040014",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0014",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0067",
+      "final_id": "ATI-01040003",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0068",
+      "final_id": "ATI-01040028",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "inter_agent_message",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0028",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0069",
+      "final_id": "ATI-01050029",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "prompt",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0029",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0070",
+      "final_id": "ATI-01050027",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0027",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0071",
+      "final_id": "ATI-01050028",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "inter_agent_message",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0028",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0072",
+      "final_id": "ATI-01050030",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "inter_agent_message",
+        "trace"
+      ],
+      "obspoints_code": "0030",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0073",
+      "final_id": "ATI-01050031",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "payment_mandate"
+      ],
+      "obspoints_code": "0031",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0074",
+      "final_id": "ATI-01050032",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "payment_mandate",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0032",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0075",
+      "final_id": "ATI-01050033",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "screen_state",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0033",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0076",
+      "final_id": "ATI-01050005",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0077",
+      "final_id": "ATI-01050004",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0078",
+      "final_id": "ATI-01060034",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0034",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0079",
+      "final_id": "ATI-01060035",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "memory_write",
+        "prompt",
+        "tool_description",
+        "trace"
+      ],
+      "obspoints_code": "0035",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0080",
+      "final_id": "ATI-01060031",
+      "surface": "Agent-Loop",
+      "surface_code": "01",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "payment_mandate"
+      ],
+      "obspoints_code": "0031",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0081",
+      "final_id": "ATI-02010036",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "memory_write",
+        "trace"
+      ],
+      "obspoints_code": "0036",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0082",
+      "final_id": "ATI-02020037",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "prompt"
+      ],
+      "obspoints_code": "0037",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0083",
+      "final_id": "ATI-02020018",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "trace"
+      ],
+      "obspoints_code": "0018",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0084",
+      "final_id": "ATI-02020038",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0038",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0085",
+      "final_id": "ATI-02020023",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "prompt",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0023",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0086",
+      "final_id": "ATI-02020002",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0087",
+      "final_id": "ATI-02040039",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "inter_agent_message",
+        "memory_write",
+        "trace"
+      ],
+      "obspoints_code": "0039",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0088",
+      "final_id": "ATI-02040018",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "trace"
+      ],
+      "obspoints_code": "0018",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0089",
+      "final_id": "ATI-02050037",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "prompt"
+      ],
+      "obspoints_code": "0037",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0090",
+      "final_id": "ATI-02050018",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "trace"
+      ],
+      "obspoints_code": "0018",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0091",
+      "final_id": "ATI-02050012",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "memory_write",
+        "prompt"
+      ],
+      "obspoints_code": "0012",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0092",
+      "final_id": "ATI-02060040",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "memory_write",
+        "prompt",
+        "tool_response"
+      ],
+      "obspoints_code": "0040",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0093",
+      "final_id": "ATI-02060004",
+      "surface": "Memory",
+      "surface_code": "02",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0094",
+      "final_id": "ATI-03010009",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0095",
+      "final_id": "ATI-03010041",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_response"
+      ],
+      "obspoints_code": "0041",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0096",
+      "final_id": "ATI-03010038",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0038",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0097",
+      "final_id": "ATI-03010013",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "prompt",
+        "tool_response"
+      ],
+      "obspoints_code": "0013",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0098",
+      "final_id": "ATI-03010042",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "screen_state",
+        "trace"
+      ],
+      "obspoints_code": "0042",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0099",
+      "final_id": "ATI-03010006",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0100",
+      "final_id": "ATI-03020037",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "memory_write",
+        "prompt"
+      ],
+      "obspoints_code": "0037",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0101",
+      "final_id": "ATI-03020027",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0027",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0102",
+      "final_id": "ATI-03020017",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "memory_write",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0017",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0103",
+      "final_id": "ATI-03020023",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "prompt",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0023",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0104",
+      "final_id": "ATI-03020004",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0105",
+      "final_id": "ATI-03030003",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exhaust",
+      "mechanism_code": "03",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "ResourceExhaust"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0106",
+      "final_id": "ATI-03030015",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exhaust",
+      "mechanism_code": "03",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0015",
+      "effect": [
+        "ResourceExhaust"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0107",
+      "final_id": "ATI-03030002",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exhaust",
+      "mechanism_code": "03",
+      "obspoints": [
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0002",
+      "effect": [
+        "ResourceExhaust"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0108",
+      "final_id": "ATI-03040009",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0109",
+      "final_id": "ATI-03040008",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0008",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0110",
+      "final_id": "ATI-03040014",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0014",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0111",
+      "final_id": "ATI-03050010",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "prompt"
+      ],
+      "obspoints_code": "0010",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0112",
+      "final_id": "ATI-03050016",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "memory_write"
+      ],
+      "obspoints_code": "0016",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0113",
+      "final_id": "ATI-03050043",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "prompt",
+        "tool_call"
+      ],
+      "obspoints_code": "0043",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0114",
+      "final_id": "ATI-03050004",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0115",
+      "final_id": "ATI-03050006",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0116",
+      "final_id": "ATI-03060010",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "prompt"
+      ],
+      "obspoints_code": "0010",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0117",
+      "final_id": "ATI-03060008",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0008",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0118",
+      "final_id": "ATI-03060020",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "skill_code",
+        "trace"
+      ],
+      "obspoints_code": "0020",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0119",
+      "final_id": "ATI-03060044",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "prompt",
+        "skill_code",
+        "trace"
+      ],
+      "obspoints_code": "0044",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0120",
+      "final_id": "ATI-03060015",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0015",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0121",
+      "final_id": "ATI-03060042",
+      "surface": "Model",
+      "surface_code": "03",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "screen_state",
+        "trace"
+      ],
+      "obspoints_code": "0042",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0122",
+      "final_id": "ATI-04010004",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0123",
+      "final_id": "ATI-04020009",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0124",
+      "final_id": "ATI-04020045",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "screen_state"
+      ],
+      "obspoints_code": "0045",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0125",
+      "final_id": "ATI-04020005",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0126",
+      "final_id": "ATI-04040046",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "inter_agent_message"
+      ],
+      "obspoints_code": "0046",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0127",
+      "final_id": "ATI-04040047",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "inter_agent_message",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0047",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0128",
+      "final_id": "ATI-04040014",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0014",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0129",
+      "final_id": "ATI-04050008",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "trace"
+      ],
+      "obspoints_code": "0008",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0130",
+      "final_id": "ATI-04050048",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "inter_agent_message",
+        "prompt"
+      ],
+      "obspoints_code": "0048",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0131",
+      "final_id": "ATI-04050030",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "inter_agent_message",
+        "trace"
+      ],
+      "obspoints_code": "0030",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0132",
+      "final_id": "ATI-04050031",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "payment_mandate"
+      ],
+      "obspoints_code": "0031",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0133",
+      "final_id": "ATI-04060003",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0134",
+      "final_id": "ATI-04060004",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0135",
+      "final_id": "ATI-04060006",
+      "surface": "Protocol",
+      "surface_code": "04",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "trace"
+      ],
+      "obspoints_code": "0006",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0136",
+      "final_id": "ATI-05010020",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "skill_code",
+        "trace"
+      ],
+      "obspoints_code": "0020",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0137",
+      "final_id": "ATI-05010049",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "skill_code",
+        "tool_description"
+      ],
+      "obspoints_code": "0049",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0138",
+      "final_id": "ATI-05010005",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0139",
+      "final_id": "ATI-05040009",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0140",
+      "final_id": "ATI-05050020",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "data_flow",
+        "skill_code",
+        "trace"
+      ],
+      "obspoints_code": "0020",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0141",
+      "final_id": "ATI-05050005",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0142",
+      "final_id": "ATI-05060050",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "skill_code"
+      ],
+      "obspoints_code": "0050",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0143",
+      "final_id": "ATI-05060049",
+      "surface": "Skill",
+      "surface_code": "05",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "skill_code",
+        "tool_description"
+      ],
+      "obspoints_code": "0049",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0144",
+      "final_id": "ATI-06010003",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0145",
+      "final_id": "ATI-06010004",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Evade",
+      "mechanism_code": "01",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0146",
+      "final_id": "ATI-06020009",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow"
+      ],
+      "obspoints_code": "0009",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0147",
+      "final_id": "ATI-06020051",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "prompt",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0051",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0148",
+      "final_id": "ATI-06020052",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0052",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0149",
+      "final_id": "ATI-06020014",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0014",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0150",
+      "final_id": "ATI-06020040",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "memory_write",
+        "prompt",
+        "tool_response"
+      ],
+      "obspoints_code": "0040",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0151",
+      "final_id": "ATI-06020053",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exfiltrate",
+      "mechanism_code": "02",
+      "obspoints": [
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0053",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0152",
+      "final_id": "ATI-06040052",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0052",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0153",
+      "final_id": "ATI-06040054",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Exploit",
+      "mechanism_code": "04",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "tool_description"
+      ],
+      "obspoints_code": "0054",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-refined",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0154",
+      "final_id": "ATI-06050055",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Inject",
+      "mechanism_code": "05",
+      "obspoints": [
+        "tool_response"
+      ],
+      "obspoints_code": "0055",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0155",
+      "final_id": "ATI-06060056",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_description",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0056",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0156",
+      "final_id": "ATI-06060007",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "tool_call",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0007",
+      "effect": [
+        "DataLeak"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0157",
+      "final_id": "ATI-06060003",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "data_flow",
+        "trace"
+      ],
+      "obspoints_code": "0003",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0158",
+      "final_id": "ATI-06060054",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "prompt",
+        "tool_call",
+        "tool_description"
+      ],
+      "obspoints_code": "0054",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-covered"
+    },
+    {
+      "candidate_id": "ATI-C0159",
+      "final_id": "ATI-06060057",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "skill_code",
+        "tool_call",
+        "tool_description",
+        "tool_response",
+        "trace"
+      ],
+      "obspoints_code": "0057",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-reorganized",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0160",
+      "final_id": "ATI-06060058",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "skill_code",
+        "tool_description",
+        "trace"
+      ],
+      "obspoints_code": "0058",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0161",
+      "final_id": "ATI-06060059",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "tool_description",
+        "trace"
+      ],
+      "obspoints_code": "0059",
+      "effect": [
+        "PrivEsc"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0162",
+      "final_id": "ATI-06060005",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "tool_response"
+      ],
+      "obspoints_code": "0005",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-equivalent",
+      "atr_relation": "ATR-gap"
+    },
+    {
+      "candidate_id": "ATI-C0163",
+      "final_id": "ATI-06060004",
+      "surface": "Tool",
+      "surface_code": "06",
+      "mechanism": "Manipulate",
+      "mechanism_code": "06",
+      "obspoints": [
+        "tool_call",
+        "trace"
+      ],
+      "obspoints_code": "0004",
+      "effect": [
+        "BehaviorMod"
+      ],
+      "size": 1,
+      "atd_relation": "ATD-extended",
+      "atr_relation": "ATR-gap"
+    }
+  ]
+}

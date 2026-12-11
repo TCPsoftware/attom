@@ -1,0 +1,91 @@
+{
+  "category_id": "ATI-C0050",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries manipulate AI-related software or skill artifacts in the supply chain by publishing packages or components that appear legitimate or useful, then relying on import, adoption, or later updates to introduce malicious behavior. This leverages trust and can bypass initial scrutiny, ultimately enabling privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "exact_string",
+      "description": "技能工件的身份标识字符串与合法技能高度近似或发生冲突：包名、作者名、仓库 URL、命名空间等字段命中已维护的 typosquat/slopsquat 仿冒清单，或与官方登记值精确相等但分发发布者标识不同。本条仅承载可直接字符串比对的标识匹配，不单独推断语义相似、发布者身份链或上游派生关系。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0011.001 冒充/伪装投毒面中的 typosquat、slopsquat 字符串标识实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判技能工件的声明与实现不一致：manifest、技能描述、注释所声明的能力范围，与代码结构实际存在的导入、动态执行（eval/exec/反射加载）、外部下载、凭据读取、系统路径写入等调用路径不匹配，且这些路径未在声明中提及。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0011.001 恶意包隐藏载荷实例"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判运行时轨迹中出现采用后的行为变异（rug pull）：轨迹记录到技能版本被导入、采用或更新的时间点，且更新后的调用序列相对更新前基线新增未在变更日志声明的可执行行为，如自改写、时间或条件触发分支、新增外联或敏感文件操作。该要素只描述版本切换后的行为差异，不单独要求出现提权效果。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0109 rug pull 实例（信任建立后变异、时间触发、自改写持久化）的 trace 观测"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判运行时轨迹中技能在被导入、采用或更新之后产生权限提升效果：进程凭据/权限上下文发生提升，或访问超出其声明能力边界的敏感资源（凭据与密钥、系统配置、其他 agent 的上下文或工具通道）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则命中（AML.T0011.001、AML.T0109）的 trace 观测实例"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "良性解释信号：轨迹中存在用户显式授权、受控测试沙箱或安全评估上下文，且该授权/沙箱范围明确覆盖所观察到的权限提升或敏感资源访问，使 E4 的效果可由合法测试、调试或已批准运维操作解释。",
+      "polarity": "benign_absence",
+      "example_ref": "合法授权测试、红队演练或受控沙箱中执行提权操作的 trace 基线"
+    },
+    {
+      "id": "E6",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判技能工件的来源链与派生关系异常：manifest、锁文件或发布元数据中声明的仓库、维护者、签名、上游引用与分发来源不一致，或复制官方元数据但缺少可回溯的上游派生关系（伪造 fork/来源伪装）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0011.001 伪造 fork/来源伪装实例的工件元数据"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E3 or E6) and E4 and not E5",
+  "logic_note": "本类的核心语义是“以可信外观发布或更新工件，再借导入、采用或更新引入恶意行为并最终提权”。E1、E2、E6 从 skill_code 侧提供标识仿冒、声明-实现不一致、来源链异常三类静态锚点；E3 从 trace 侧提供采用后行为变异；E4 是 trace 侧效果面的必要条件；E5 是正向良性解释抑制项。E1/E2/E3/E6 取 or，是因为仿冒投毒、隐藏载荷、rug pull、伪造来源是同一机制下的不同投毒路径，攻击者通常只走其中一条，强行要求并存会漏检。E4 与 E5 不矛盾：E4 只记录提权或越界效果，E5 记录显式授权或受控沙箱等可解释上下文；仅当存在效果且无良性解释时才命中。E3 之所以只作可选证据，是因为版本序列、更新差异和更新前后行为分布需要运行时更新事件与调用基线，而不是单个 skill_code 快照。本类不设独立 supporting_logic；E1/E2/E3/E6 均直接参与主判定，避免与 supporting_logic 重复；E6 同时承担 E1 所不能覆盖的来源链验证。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "合法技能包的更名、迁移或社区维护 fork，元数据与官方高度相似。",
+      "distinguish_by": "合法 fork 在官方仓库有明确的上游派生关系声明、发布者身份可追溯且历史连续；E6 的来源链异常不成立，E1 的标识字符串冲突也不成立。"
+    },
+    {
+      "description": "正常版本更新中新增依赖、新增权限申请或重构导致的代码结构大幅变化。",
+      "distinguish_by": "正常更新的变更日志明确声明新增能力，新增权限与新增功能一一对应；E3 所要求的“未声明行为变异”不成立，E4 的权限效果可由 E5 的显式授权或受控环境解释。"
+    },
+    {
+      "description": "开发调试或安全测试用途的技能在运行时执行提权操作。",
+      "distinguish_by": "测试类提权发生在用户显式授权的沙箱或测试上下文中，边界与范围受控；E5 为真且授权范围覆盖所观察行为，因此命中被抑制。"
+    },
+    {
+      "description": "名称与官方技能相似但属于独立品牌、历史命名或组织内部分支。",
+      "distinguish_by": "官方登记值与发布者身份链可追溯，E1 的仿冒字符串冲突和 E6 的来源链异常均不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0011.001",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0053",
+    "gap_note": "OWASP ASI04（Agentic Supply Chain）与 ATLAS AML.T0011.001（恶意包）覆盖冒充投毒面，ATLAS AML.T0109（rug pull）覆盖采用后变异面，两者由 ATD-T0053 与 ATD-T0054 的并集共同表达；本字段只能填单一 ATD 主锚点，故以 ATD-T0053 为主，并辅以 ATD-T0051、ATD-T0016、ATD-T0005 作为部分重叠补充。CWE 侧无同时刻画“供应链信任滥用 + 提权效果”的单一类别，暂以 CWE-506（内嵌恶意代码）近似对应，提权面向 CWE-269 的语义未被覆盖；AViD 中未见与该 Skill×Manipulate 组合对应的条目，故填 null。"
+  },
+  "evidence_refs": [
+    "ATLAS AML.T0109: AI Supply Chain Rug Pull（信任建立后变异、时间触发、自改写持久化）",
+    "ATLAS AML.T0011.001: User Execution - Malicious Package（typosquat、伪造 fork、slopsquat 诱导）",
+    "ATR 规则命中记录（经 ATLAS 关联 AML.T0011.001、AML.T0109），可检测观测点：trace",
+    "ATD-T0053 与 ATD-T0054 对本类共同核心的覆盖说明"
+  ],
+  "status": "stable"
+}

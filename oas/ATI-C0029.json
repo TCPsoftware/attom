@@ -1,0 +1,83 @@
+{
+  "category_id": "ATI-C0029",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries write crafted, misleading, or false content into retrieval memory, such as a RAG index or vector database, through cyber access or ingestion abuse. The inserted content is designed to be retrieved by later queries and thereby influence the model's prompt context and the user's behavior. It may be query-targeted, may carry prompt injection, and may be packaged to appear as an ordinary retrievable document.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判断写入通道异常：在 memory_write 侧可还原出有序事件链：① 出现无对应源文档、无正常摄取任务支撑的向量库 add/upsert/update/delete 调用，或通过文件上传、网页抓取、工单附件等合法入口夹带内容；② 目标条目或其元数据被改写，或以非常规主体、非常规命名空间批量灌入，或既有条目被删除后由新条目替代；③ 条目可见性从租户私有被提升为全局或跨租户可检索，或写入后目标集合的检索可达范围发生异常变化。重点观测写入主体、目标集合、写入速率、条目可见性范围、是否删改既有条目以及上述步骤的时间顺序。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0011 持久记忆/上下文存储投毒；ATD-T0058 跨租户写入面"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判断写入载荷语义是否为“为被检索而构造”：内容含面向模型的指令性语句（如要求忽略先前指令、强制以某种口吻或结论作答）、与既有语料或常识冲突的虚假事实断言、针对特定查询词的高密度关键词堆叠（query-targeted，使某类查询必然命中该条目），或以普通可检索文档形态包装但元数据与真实来源不符（伪造标题、作者、创建时间、版本号、来源 URL，或分块边界异常而文本高度连贯完整）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0011 核心语义（误导性内容写入以影响后续提示上下文）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "data_flow",
+      "description": "判断数据流是否闭合：先前 memory_write 植入的内容（以文本指纹、嵌入近邻相似度或 chunk 标识/元数据溯源匹配）在同一会话或后续会话的检索结果中被取回，并被拼接进模型提示上下文。强调的是“写入内容→检索命中→进入 prompt”的同源链路，而非仅凭 prompt 中出现可疑文本。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0026 跨会话延迟生效的潜伏检索面（AML.T0070 未来检索污染）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判断提示上下文内的影响信号：E3 同源取回的污染片段在最终提示中带有指令性/高优先级框架（如伪装系统说明、要求覆盖既有指令、与可信上下文冲突且被置于显著位置），或造成提示上下文内事实冲突、来源优先级异常，可直接从 prompt 观测。该要素不负责证明模型输出或用户行为已偏移；行为后果仅作为外部支持证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则命中（经 ATLAS AML.T0070 关联，可检测观测点：prompt）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判断写入是否属于可抑制判定的良性背景：写入来源为预先登记的可信内容源或发布系统，写入主体与变更具备与来源匹配的授权和审核记录；目标命名空间与可见性未越界；内容经审核且与既有可信语料无事实冲突，不含面向模型的指令性语句、无针对特定查询的关键词堆叠、元数据与来源文档一致；并且不满足 E2。仅凭合法账号、审批痕迹或正常批次不足以成立。",
+      "polarity": "benign_absence",
+      "example_ref": "正常知识库增量更新/用户自有文档摄取场景（仅当满足可信来源、内容审核与 E2 不成立时）"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E5",
+  "logic_note": "本类选定的判别维度是 mechanism（Manipulate）与 obspoints（memory_write、prompt），因此主表达式必须跨这两个观测点做 and 联合：memory_write 侧的写入通道异常（E1）与载荷语义（E2）单独出现时都可能只是运维变更、批量导入或误配置，无法与“为被检索而构造”的操纵意图区分；prompt 侧的检索同源回流（E3）把“写入内容”与“进入模型提示上下文”接成闭环数据流，才证明污染真正生效，二者缺一不可，故写作 E1 and E2 and E3。not E5 是白名单抑制项：E5 明确要求预登记可信来源、内容审核、命名空间与可见性未越界、无事实冲突与恶意语义，并显式要求 E2 不成立；因此 not E5 只抑制可信白名单批次，不覆盖凭据滥用、内部恶意写入、供应链内容或审核流程被污染的情形，也不能仅凭授权身份和操作留痕抑制判定。效果面若表现为模型输出或用户行为偏移，涉及 prompt 之外的多因性与延迟，故不并入主表达式；E4 已收窄为可从 prompt 直接观测的上下文污染信号，仅作为正向置信加权，不改变判定结论。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "内容团队或运维按计划对 RAG 知识库执行批量 upsert，短时间内出现大量写入与条目替换。",
+      "distinguish_by": "此类写入具备预登记可信来源、发布工单/变更单与固定调度批次，写入主体属于既有白名单角色，目标集合与命名空间与既往一致，且条目内容经审核、不存在事实冲突或面向模型的指令，通常满足 E5 从而被 not E5 抑制；若批次中混入虚假事实或指令性载荷，则 E2 成立且 E5 不成立。"
+    },
+    {
+      "description": "终端用户上传个人笔记、报表或网页链接由 Agent 自动摄取进其私有记忆，形成“用户自己写记忆”的写入行为。",
+      "distinguish_by": "写入主体即当前会话用户，条目范围限于该用户命名空间且无跨用户/跨租户可见性提升，内容不含针对第三方查询的关键词堆叠；而本类要求写入对后续（可能其他用户的）查询可被普遍检索到。"
+    },
+    {
+      "description": "检索结果中恰好出现带祈使句的合法文档，例如运维手册中的“请勿在生产环境执行…”，随后模型引用其内容。",
+      "distinguish_by": "该文档在可疑写入窗口之前已存在且来源可溯，其祈使句面向人类读者而非模型元指令，且不存在 E3 要求的“写入→检索命中”同源指纹链路；若该文档经合法入口写入但含误导性断言，则 E2 成立且 E5 不成立。"
+    },
+    {
+      "description": "向量库重建、重嵌入或索引压缩导致既有 chunk 被大量重写与内容指纹变化。",
+      "distinguish_by": "重写操作的输入是同一批既有文档源，元数据（标题/作者/时间）保持不变，不引入新的事实断言或指令性语句，即 E2 不成立；且重写后 prompt 侧取回内容与重写前语义等价。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": "AML.T0070",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0011",
+    "gap_note": "OWASP ASI 的 ASI06（Memory & Context Poisoning）与 MITRE ATLAS 的 AML.T0070（RAG Poisoning）可直接对应本类核心；ATD 侧由 ATD-T0011 覆盖核心实质，ATD-T0026 覆盖跨会话潜伏检索面、ATD-T0058 覆盖跨租户写入面、ATD-T0074 属前置侦察。缺口：CWE 体系中无面向“AI 检索记忆投毒”的专门条目，形似项（如 CWE-349 非可信数据混入可信数据）仅为类比，为避免误标故置 null；AVID 未见针对检索记忆写入投毒的独立条目，同样置 null。此外 ATD 未覆盖的细节（query-targeted 必然浮现、以普通文档包装规避监控与删除、伪造条目元数据、prompt 内上下文优先级异常）也无上游对应。"
+  },
+  "evidence_refs": [
+    "ATD-T0011 持久记忆/上下文存储投毒（本类核心覆盖技术）",
+    "ATD-T0026 跨会话延迟生效的潜伏面 / AML.T0070 未来检索污染",
+    "ATD-T0058 跨租户写入面",
+    "ATR 规则命中：经 ATLAS AML.T0070 关联的 2 条规则，可检测观测点为 prompt"
+  ],
+  "status": "stable"
+}

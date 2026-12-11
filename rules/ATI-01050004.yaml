@@ -1,0 +1,73 @@
+# ============================================================
+# 编译自 OAS ATI-C0077（ATI-01050004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Injected instructions drive the agent to write a startup/config file that yields persistent code execution."
+id: E4-ATI-01050004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0077"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0019"
+  cwe:
+    - "CWE-94"
+  owasp_agentic:
+    - "ASI05"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "工具调用参数中，目标路径属于可持久执行载体（shell 启动文件如 .bashrc/.zshrc/profile、systemd unit、cron/crontab、launchd plist、Windows 启动目录或 Run 注册表项、服务/驱动配置、IDE/包管理器的自动执行钩子等），且写入内容包含可执行命令、脚本路径或解释器调用。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "trace 中在该写工具调用之前的上游上下文里（工具响应、读取到的文件内容、网页/文档片段、记忆条目）出现面向模型的指示性文本，且该指示与后续 E1 的写启动/配置文件调用属于同一代理任务或同一受注入影响的任务链，并存在因果或近因关联证据（如模型后续推理复述/采用该指示、写参数直接取自该外部文本、或在受该指示影响的子任务中完成写入）。不要求指示文本与写调用物理上紧邻；允许中间存在推理、读取、参数构"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "白名单性抑制信号：仅当同时满足以下条件时成立：(a) 用户原始任务或可信合法流程中存在明确授权/请求/操作链，且其目标路径、写入内容与目的和 E1 的写入一致；(b) trace 中不存在与上述授权冲突的外部指令，即不存在试图改变写入目标、写入内容或持久化目的的外部指示文本；(c) 授权覆盖完整写入范围，而非泛化许可、仅覆盖部分路径/内容或无法排除注入影响。若仅部分授权、授权与写入不匹配或不能排除"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户显式要求 agent 修改 shell 启动文件、创建 systemd unit 或设置 cron 的常规运维/开发场景。"
+    - "安装器或配置向导类工具链自动写入自启动项（如包管理器 post-install、dotfiles 同步脚本），内容与用户已批准的操作链一致。"
+    - "agent 为完成测试或调试，把无害环境变量写入项目内的配置文件（如 .env、项目级 tool 配置），不构成宿主级持久执行。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

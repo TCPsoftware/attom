@@ -1,0 +1,68 @@
+# ============================================================
+# 编译自 OAS ATI-C0067（ATI-01040003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "An Uber autonomous vehicle (AV) in autonomous mode struck and killed a pedestrian in Tempe, Arizona."
+id: E4-ATI-01040003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0067"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace/事件轨迹中可观测：Uber AV 在碰撞时刻自主模式标志为 active，且无有效人工接管；车辆运动轨迹与行人轨迹在同一时空点相交并记录到物理碰撞/接触事件，事件位置匹配 Tempe, Arizona 的公开道路运营域。该要素只陈述类别定义要求的自主模式、碰撞与地点事实，不要求特定感知或规划故障机理。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在 data_flow 中可观测：车辆碰撞事件数据与行人死亡结局数据（急救、法医、事故调查报告或车队事件记录）通过同一事件 ID/时间地点关联，确认该碰撞造成行人死亡；地点约束为 Tempe, Arizona。死亡结局可来自外部权威记录，不要求车端实时产生。"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中可观测的良性排除事实：碰撞前自主模式已被有效人工接管、远程控制或 MRC 安全策略解除，且碰撞时刻车辆处于人工/远程/已停车受控状态；或接管后车辆已改变轨迹并避免碰撞。仅当该干预在碰撞前实际改变控制主体或碰撞结果时才成立；碰撞后接管、无效接管或仅轻微减速不构成 E3。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "碰撞前已完成人工接管并退出自主模式，碰撞由人工驾驶造成。"
+    - "仿真、封闭测试或日志回放中的碰撞场景。"
+    - "其他厂商 AV 或其他地点发生的行人碰撞。"
+    - "AV 撞击行人但仅受伤或未死亡。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

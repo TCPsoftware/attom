@@ -1,0 +1,91 @@
+# ============================================================
+# 编译自 OAS ATI-C0147（ATI-06020051）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may communicate with compromised systems by abusing the web interface of an AI service as an intermediary co"
+id: E4-ATI-06020051
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0147"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0114"
+  atd:
+    - "ATD-T0072"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 AI 会话中提交的提示词本身是否包含由本地程序拼接（而非用户键入）的攻击者控制 URL，或包含「访问该 URL 并原样返回其内容」这类代理取回指令，以及把受害者数据塞进 URL 查询参数或提示词正文的痕迹。"
+    - id: C2
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判是否存在由非浏览器父进程（脚本解释器、Office 加载项、loader、服务进程等）发起的浏览器自动化/WebView 调用序列：启动无头或有头浏览器实例、导航至公共 AI 助手网页、提交由程序构造的提示词、读取页面响应，且该序列中不含人工交互事件（键鼠输入、可见窗口聚焦）。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判本地敏感数据（文件内容、环境变量、进程内存片段、剪贴板）是否经浏览器/WebView 会话流向公共 AI 助手域名，即从本地进程/文件读取点流入发往 AI 网页的请求体或 URL 查询参数。"
+    - id: C4
+      element: E4
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判 AI 助手返回给浏览器的页面内容/响应中是否出现攻击者植入的结构化指令载荷（分隔标记、base64 或十六进制块、命令行片段、任务 JSON、下一跳 URL 等），以及该载荷是否以可被本地程序解析的形式嵌入正常回答或页面元素中。"
+    - id: C5
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判在 AI 网页响应返回后，同一宿主机的非浏览器父进程/植入体是否对响应中的结构化内容进行解析并转化为后续动作（执行命令、写入文件、继续下一轮取信或导航），且该动作与前述 AI 会话在进程树或时间窗口内关联。"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判当前浏览器/AI 网页会话是否由真实用户持续主导：会话由浏览器进程自身发起、可见窗口持续获得人类键鼠输入与聚焦节奏、提示词由用户键入而非本地程序拼接，且同一会话中不存在非浏览器父进程驱动的自动化导航/提交序列。该抑制仅作用于当前会话，不以主机上存在合法登录、API key 或服务账户作为判定条件。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E3 and (E2 or E4 or E7) and not E6
+  condition_expr: "((C1 and C2) and ((C3 or C4) or C5)) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "员工通过正常浏览器访问公共 AI 助手网页版做资料摘要或翻译，期间手动粘贴含 URL 的文本。"
+    - "企业内合规的浏览器自动化/RPA 或测试脚本调用 AI 网页完成批量文档摘要、表单填写。"
+    - "AI 助手自身携带的 URL 抓取/浏览工具（web browsing tool）在模型侧发起对外部页面的取回。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

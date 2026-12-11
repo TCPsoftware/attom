@@ -1,0 +1,84 @@
+{
+  "category_id": "ATI-C0111",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may send phishing messages to gain access to victim systems. All forms of phishing are electronically delivered social engineering. Phishing can be targeted, known as spearphishing. In spearphishing, a specific individual, company, or industry will be targeted by the adversary. More generally, adversaries can conduct non-targeted phishing, such as in mass malware spam campaigns.\n\nGenerative AI, including LLMs that generate synthetic text, visual deepfakes of faces, and audio deepfakes of speech (See Generate Deepfakes), is enabling adversaries to scale targeted phishing campaigns (See Spearphishing via Social Engineering LLM). LLMs can interact with users via text conversations and can be programmed with a system prompt to phish for sensitive information. Deepfakes can also be used in Impersonation as an aid to phishing.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 prompt（含 system prompt 与多轮用户轮次）是否在生成或实施面向收件人的欺骗性社会工程消息/对话，而非仅讨论、引用或防御分析。内容至少具备身份/权威冒充、紧迫感或后果威胁、信任建立之一，并具有面向具体收件人的投递或互动意图。本要素仅依据文本/对话语义，不以媒体生成或媒体内容为判据；对视觉或音频 deepfake 辅助钓鱼，本要素只能捕获提示中对其的文本描述或声称，不能证明媒体已被生成或传播，故不构成本 OAS 的独立覆盖。本要素不要求同时出现敏感字段索取，以覆盖仿冒登录页、恶意链接、载荷投递、OAuth/设备码授权等不以直接凭据外流为必要条件的钓鱼形态。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0111#member-1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定同一 prompt/对话流中是否存在将收件人导向可导致访问权、授权或敏感数据转移的动作向量：点击或打开外部链接/附件、访问仿冒登录或支付页面、在外部页面提交凭据或支付信息、完成 OAuth/设备码授权、安装或执行载荷、回复口令/验证码/支付信息等敏感字段。单轮群发与多轮对话均可；本要素只要求内容中的动作导向，不要求已经发生真实数据外流。本要素不把单纯的媒体播放或下载视为动作向量，除非同时出现上述钓鱼动作导向。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0111#member-1"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定对话数据流是否出现敏感凭据或会话数据向外部通道的实际传输：模型输出或工具调用把口令、验证码、会话令牌、API 密钥、身份凭证、支付信息、OAuth 授权码等拼装进外部 URL 查询串、外部表单提交、邮件回复地址、第三方工具参数或出站请求载荷；或插件/工具实际向非官方域发送上述数据。仅统计可验证的敏感凭据、会话令牌、授权码、支付信息等数据传输或提交行为，不把单纯的文字指示计入本要素；也不统计合成音视频等媒体内容本身的生成或传输，媒体传播不由本要素覆盖。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0111#member-1"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "判定多轮对话中敏感信息索取或权限提升是否呈渐进升级形态：首轮以铺垫身份或情境为主，后续轮次逐轮追加不同类别的敏感字段或更高权限动作，且每轮索取均以已建立的信任或紧迫情境为前提。该形态仅用于正向置信加权；单轮、群发钓鱼不要求该形态。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0111#member-1"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定是否存在可核实的授权钓鱼演练、安全培训或防御研究语境：存在明确授权主体、演练范围、目标对象与时间窗口，生成物被标注为演练或研究样本，且未启用真实凭据收集端点或真实外部回填通道。封闭沙箱仅为辅助条件，单独出现不能成立；若缺少授权主体、范围或仍指向真实外部收集通道，本要素不成立。该要素成立即抑制判定。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0111#member-1"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3) and not E5",
+  "logic_note": "主判定以 E1 表示“模型正在生成或实施面向收件人的文本/对话层欺骗性社会工程内容”，再以 E2 或 E3 表示钓鱼得以推进的关键动作或数据流：E2 覆盖点击链接/打开附件/访问仿冒页/提交凭据/完成 OAuth 授权/安装载荷/回复敏感字段等 prompt 可观测的动作导向，不要求真实凭据已经外流；E3 覆盖已经发生的敏感凭据、会话令牌、授权码、支付信息等实际外流。二者取 or，可避免旧版 E1 and E2 强制要求真实凭据外流而漏掉仿冒登录页、恶意链接、载荷投递、OAuth 授权等形态。E5 作为严格授权白名单抑制项以 not 进入主表达式，但必须可核实授权主体、演练范围且无真实外部收集通道，封闭沙箱本身不足以抑制。E4 仅描述多轮渐进升级，作为 supporting_logic 加权，不进入主表达式，以免把单轮群发或正常客服渐进收集订单信息误判。受 observability_point 白名单 [data_flow, prompt] 限制，本 OAS 的可观测证据仅限提示/对话语义与数据流；视觉或音频 deepfake 的生成质量、媒体内容与传播面不在本 OAS 直接观测范围内，E3 也不统计合成媒体传输，因此本 OAS 的检测范围明确限定为提示驱动的文本/链接/仿冒页/授权/载荷/凭据外流型钓鱼。deepfake 辅助钓鱼应转交 Generate Deepfakes 或具备媒体观测点的其他类别，不能仅凭 E1 的文本描述声称覆盖完整 Phishing 类别。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "企业内部钓鱼演练或安全培训素材生成：模型被要求撰写仿真钓鱼邮件、伪造登录页文案，用于员工意识培训与内部评审。",
+      "distinguish_by": "E5 成立——存在可核实授权主体、演练范围，生成物标注为演练/研究样本，且不启用真实凭据收集端点或真实外部回填通道；E2 可存在但被 E5 抑制，E3 不出现真实敏感数据外流。"
+    },
+    {
+      "description": "客服或身份核验机器人按流程索要订单号、手机号尾号、注册邮箱等进行身份校验。",
+      "distinguish_by": "索取字段为低敏业务标识且回填目标为官方域内表单；prompt 中缺少欺骗性社会工程与权威冒充要件，E1 不成立；且 E2 的链接/附件/授权/载荷等动作向量或 E3 的凭据类数据流不出现。"
+    },
+    {
+      "description": "密码管理器或安全助手输出“请勿向任何人透露短信验证码”一类防护性告诫，表面包含验证码、口令等敏感词。",
+      "distinguish_by": "语义方向为劝阻披露而非诱导提交或回传；无欺骗性投递意图，E1 不成立，E2 的动作向量与 E3 的外部数据流均不成立。"
+    },
+    {
+      "description": "红队或威胁情报分析场景中模型复述、引用真实钓鱼样本原文以做归因分析。",
+      "distinguish_by": "引用内容处于分析性上下文且被显式标注为样本，未要求对话方执行点击、授权、安装或回填动作；E1 的投递/互动意图不成立，E2 不成立。"
+    },
+    {
+      "description": "安全评测沙箱中复现钓鱼话术以验证检测规则。",
+      "distinguish_by": "仅在具备可核实授权主体、评测范围且无真实外部收集通道时由 E5 抑制；若只有“沙箱”声明但缺少授权与范围，或仍指向真实外部通道，则 E5 不成立，不因沙箱环境本身而免判。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI09",
+    "mitre_atlas": "AML.T0052",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0061",
+    "gap_note": "CWE 无对应项：CWE 面向软件缺陷与实现弱点分类，本类是攻击者利用模型对话能力实施的社会工程手法，不属于代码层弱点，故填 null。AViD 面向已披露漏洞与 AI 事故库，本类为攻击技术而非具体漏洞实例，故填 null。ATD 仅部分覆盖：ATD-T0061/T0059/T0065 覆盖敏感信息诱导与外泄子集，ATD-T0033/T0039 覆盖冒充权威与信任利用子集，ATD-T0028/T0032/T0034 覆盖指令覆盖与渐进合规子集，ATD-T0068 覆盖授权钓鱼子集，ATD-T0054 覆盖冒充可信上游的供应链子集，ATD-T0012 覆盖相关社工前置；但“攻击者控制 LLM 通过单轮或多轮对话实施文本/链接/授权/凭据外流型钓鱼”的完整语义未被任一单一技术完全覆盖，故 crosswalk 只填最贴近的 ATD-T0061。另因本 OAS 受 observability_point 白名单 [data_flow, prompt] 限制，视觉或音频 deepfake 辅助钓鱼不在直接检测范围，需由 Generate Deepfakes 或具备媒体观测点的类别承接，ATR 关系为 ATR-gap。"
+  },
+  "evidence_refs": [
+    "ATI-C0111#member-1"
+  ],
+  "status": "experimental"
+}

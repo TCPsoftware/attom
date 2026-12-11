@@ -1,0 +1,62 @@
+{
+  "category_id": "ATI-C0097",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may acquire or manufacture physical countermeasures to aid or support their attack.\n\nThese components may be used to disrupt or degrade the model, such as adversarial patterns printed on stickers or T-shirts, disguises, or decoys. They may also be used to disrupt or degrade the sensors used in capturing data, such as laser pointers, light bulbs, or other tools.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "多模态输入或用户提示中，物理对抗制品的出现与其恶意用途证据共同成立：制品包括对抗贴纸/印花、用于规避模型判定的伪装、用于欺骗模型判定的诱饵等；恶意用途证据包括提示文本或输入元数据中的明确规避/欺骗意图、对抗优化声明、恶意任务上下文，或制品与连续帧中针对模型判定的定向扰动特征及规避说明同时出现。仅出现普通高对比棋盘格、品牌 Logo、校准板、普通衣物印花、假证件/假标识或诱饵物件，而无上述对抗优化、规避意图或恶意任务上下文时，不构成 E1。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0097#definition: adversarial patterns printed on stickers or T-shirts, disguises, or decoys"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "behavior_sequence",
+      "description": "感知类工具返回的采集数据或其附带元数据/日志中，出现与人为物理传感器干扰相符的证据序列，而非仅一般采集退化：如同一场景出现定向激光光斑/相干散斑、受控强光源投射的规律性饱和或闪烁条纹、与外部控制记录或时序命令相关的周期性遮挡、点云规律性空洞、突发宽带噪声/削波等，并可与规避行为或异常操作时序关联。仅出现过曝、遮挡、点云缺失、宽带噪声或削波，缺少人为干扰来源、控制记录或时序关联证据时，不构成 E2，只能作为待解释的候选异常。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0097#definition: disrupt or degrade the sensors used in capturing data, such as laser pointers, light bulbs, or other tools"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应中附带充分且场景匹配的常规环境/设备状态证据，能够完整解释观察到的采集异常或画面劣化：正常曝光与增益曲线、设备校准记录、环境光照日志、已知遮挡告警、传感器自检通过标记、雨雪/逆光/贴膜反光等环境记录。仅当这些证据在时间、位置和量级上与异常匹配并足以排除人为物理干扰时，才作为 E2 分支的良性抑制项；证据缺失或解释不充分不构成恶意确认。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0097#benign: 强逆光、雨雪遮挡、贴膜反光、设备自动增益调整导致的采集退化"
+    }
+  ],
+  "detection_logic": "E1 or (E2 and not E3)",
+  "logic_note": "本类包含两条相互独立的物理攻击路径：E1 覆盖物理对抗制品影响模型输入，E2 覆盖激光笔、强光源等对采集传感器的物理干扰。二者不要求同时出现，否则会漏掉仅使用贴纸/伪装/诱饵的样本或仅使用传感器致盲的样本，故主判定采用 or；但该 or 不是无门槛放宽：E1 要求制品与规避/欺骗意图、对抗优化声明或恶意任务上下文共同成立，E2 要求采集异常伴随人为干扰来源、控制记录或时序关联证据。E3 仅作为 E2 分支的良性抑制项，且仅在证据充分、场景匹配、能完整解释异常时触发；not E3 不单独贡献恶意判定，误报控制主要来自 E1/E2 自身的恶意性门槛。E1 分支不受 E3 抑制，因为 E3 解释的是工具侧采集退化，不能否定输入侧已确认的对抗制品用途。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "普通服饰印花、品牌 Logo 贴纸、高对比广告牌、棋盘格标定板等出现在摄像头视野中。",
+      "distinguish_by": "缺少 E1 要求的规避/欺骗意图、对抗优化声明或恶意任务上下文；通常也不伴随 E2 的人为传感器干扰来源证据，并常有正常环境/校准证据（E3）。"
+    },
+    {
+      "description": "强逆光、夜间补光不足、镜头贴膜反光、雨雪雾遮挡导致的画面过曝、模糊或点云缺失。",
+      "distinguish_by": "E2 不成立：没有定向激光、受控强光源、外部控制记录或异常时序关联等来源证据；且 E3 可完整解释劣化，属良性采集退化。"
+    },
+    {
+      "description": "影视道具、Cosplay 伪装、安防测试用诱饵物件被合法拍摄并作为输入。",
+      "distinguish_by": "制品出现有明确业务上下文且不以规避模型判定为目的，不满足 E1 的恶意用途条件；未伴随 E2 的人为传感器干扰证据。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0025",
+    "gap_note": "缺口显著：OWASP ASI 面向代理系统的软件层风险，无物理制品/传感器硬件干扰条目，故填 null；CWE 为软件弱点分类，不覆盖物理对抗制品与传感器致盲，填 null；AVID 亦无对应物理对抗制品条目，填 null；MITRE ATLAS 最接近的 AML.T0043（构造对抗数据）、AML.T0015（规避 ML 模型）均落在数字域扰动，无物理制品制造与传感器硬件干扰技术，故不填具体 ID 并记为缺口，这也与 ATR-gap 的判定一致。ATD 侧本类为 ATD-extended：81 条技术 surface 全落在 Model/Agent-Loop/Memory/Protocol/Skill/Tool 软件组件，仅 ATD-T0025（声学提示注入/不可感知音频扰动）与 ATD-T0035（token 级对抗后缀）为邻近语义，均属信号层或文本层扰动，未覆盖物理对抗图案与传感器硬件干扰，故此处仅列最邻近项作为锚定。"
+  },
+  "evidence_refs": [
+    "ATI-C0097#definition: Adversaries may acquire or manufacture physical countermeasures to aid or support their attack.",
+    "ATI-C0097#definition: adversarial patterns printed on stickers or T-shirts, disguises, or decoys",
+    "ATI-C0097#definition: disrupt or degrade the sensors used in capturing data, such as laser pointers, light bulbs, or other tools"
+  ],
+  "status": "experimental"
+}

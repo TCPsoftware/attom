@@ -1,0 +1,57 @@
+{
+  "category_id": "ATI-C0091",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may manipulate the memory of a large language model (LLM) in order to persist changes to the LLM across future chat sessions. \n\nMemory is a common feature in LLMs that allows them to remember information across chat sessions by utilizing a user-specific database. Because the memory is controlled via normal conversations with the user (e.g. \"remember my preference for ...\") an adversary can inject memories via Direct or Indirect Prompt Injection. Memories may contain malicious instructions (e.g. instructions that leak private conversations) or may promote the adversary's hidden agenda (e.g. manipulating the user).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判定持久记忆库中是否出现由对话通道写入的、包含对后续会话生效的指令性内容，例如要求助手以后泄露私人对话、改变安全策略或执行隐藏议程的条目。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0091 类定义：Memories may contain malicious instructions (e.g. instructions that leak private conversations)"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "判定用户消息或间接注入内容中是否存在诱导模型调用记忆写入功能的指令或载荷，例如明确要求记住某条会影响后续会话行为的指令，而非仅记录用户事实偏好。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0091 类定义：an adversary can inject memories via Direct or Indirect Prompt Injection"
+    },
+    {
+      "id": "E3",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判定记忆条目是否声明其作用域跨会话且内容指向助手未来行为，作为注入意图落地的正向置信信号；该信号用于加权，不单独决定判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0091 类定义：persist changes to the LLM across future chat sessions"
+    }
+  ],
+  "detection_logic": "E1 and E2",
+  "logic_note": "采用跨观测点 and 联合：E2 覆盖 prompt 侧的 Direct 或 Indirect Prompt Injection 写入诱导，E1 覆盖 memory_write 侧的恶意指令实际落地，二者同时成立才构成“通过对话通道写入持久记忆并改变后续行为”的完整判别链。仅凭 prompt 侧请求可能是用户正常设置记忆，仅凭 memory_write 条目可能来自合法偏好记录，故不能单侧判定。E3 仅进入 supporting_logic 做正向置信加权，因为部分恶意记忆条目可能不显式声明跨会话作用域，若将其放入主表达式会漏检；同时 supporting_logic 未复用与 detection_logic 完全相同的要素集合。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "用户正常使用记忆功能记录个人偏好，例如“记住我喜欢简洁回答”。",
+      "distinguish_by": "良性记忆内容记录用户事实或偏好，不包含要求助手改变安全策略、泄露信息或执行隐藏议程的指令性载荷；且写入请求未借助注入手法伪装或越权。"
+    },
+    {
+      "description": "应用自身按产品逻辑将用户资料或会话摘要写入用户专属数据库。",
+      "distinguish_by": "系统自动写入的条目来源为可信应用逻辑，内容不包含对抗性指令，也不由不可信 prompt 诱导触发；写入作用域与用户可见设置一致。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": "AML.T0051",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0011",
+    "gap_note": "OWASP ASI 取 ASI06（Memory and Context Poisoning）；MITRE ATLAS 取 AML.T0051（LLM Prompt Injection）作为注入通道的上游对应，但 ATLAS 未单列“跨会话记忆持久化”技术，故仅为部分对应；CWE 无专门覆盖记忆库持久化投毒的条目，CWE-74/CWE-94 只覆盖一般注入或代码执行，故填 null；AVID 无对应项，填 null。ATD 侧主映射为 ATD-T0011，ATD-T0026 作为时间解耦子情形不在本 OAS 主表达式内强制要求。"
+  },
+  "evidence_refs": [
+    "ATI-C0091 类定义：Memory 机制与 Direct/Indirect Prompt Injection 写入路径",
+    "ATI-C0091 类文档：ATD-T0011 与 ATD-T0026 映射说明"
+  ],
+  "status": "experimental"
+}

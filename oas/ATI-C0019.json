@@ -1,0 +1,72 @@
+{
+  "category_id": "ATI-C0019",
+  "oas_version": "0.2.0",
+  "definition": "This class covers exploits against MCP servers, proxies, and related agent or admin endpoints that lack effective authentication or trust isolation. Untrusted local, web, cross-origin, upstream-server, or network callers can reach a privileged MCP transport or control interface and invoke tools or operations outside their intended authority, resulting in privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "MCP 工具调用请求指向特权或管理类工具（如配置修改、命令执行、文件系统写入、凭据/密钥读取、账户或角色变更、代理控制接口），且调用参数所表达的操作超出普通调用者的预期权限范围。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0048 覆盖记录：未认证 MCP/agent/admin API 暴露特权操作"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "调用上下文携带有效认证与授权身份，例如存在可验证的 token、mTLS 身份、已认证会话、调用者身份与目标工具所需权限匹配，或代理/网关已完成信任链校验并保留认证上下文。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0067 覆盖记录：未认证 SSE/HTTP MCP transport endpoint 网络可达"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应显示特权操作实际成功或产生权限提升效果，例如返回命令执行输出、配置被修改、凭据/密钥被读出、账户或角色被变更、受保护资源被访问成功。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0006 覆盖记录：缺认证导致命令执行/进程 spawn"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "调用来源相对于该端点声明的本地、授权代理或可信上游边界不可信，例如跨源浏览器来源、非预期非 loopback 网络来源、未经授权的上游 MCP server 转发或外部 web 调用者，且目标为 SSE/HTTP 等网络可达的 MCP transport endpoint。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0008 覆盖记录：DNS rebinding 到 localhost 未认证 MCP server"
+    }
+  ],
+  "detection_logic": "E1 and (not E2) and E3",
+  "logic_note": "主表达式联合 tool_call 与 tool_response 两个观测点：E1 捕获对特权/管理工具的可疑调用意图，E2 的否定表示调用上下文缺少有效认证或信任隔离，E3 确认特权操作实际成功并造成权限提升效果。只有跨观测点联合才能把“未认证调用”与“调用成功且越权”同时坐实，避免把认证失败、权限拒绝或普通只读调用误判为提权。E4 仅作为正向置信加权，不进入主表达式：其描述已限定为来源相对于端点声明的本地、授权代理或可信上游边界不可信，而不是仅凭跨源、非 loopback 或上游转发等网络位置判恶意；这些来源元数据可能被代理剥离、缺失或格式不一致，不宜作为判定必要条件，但在主表达式成立时，E4 可增强对网络可达未认证 MCP endpoint 场景的置信度。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "合法管理员通过已认证的管理通道调用 MCP 管理工具进行配置变更或运维操作。",
+      "distinguish_by": "E2 成立：调用上下文存在有效 token、mTLS 身份或已认证会话，且调用者角色与目标工具权限匹配；恶性场景中 E2 缺失。"
+    },
+    {
+      "description": "开发调试时在本地 loopback 启动未认证 MCP server，仅调用只读或无特权工具进行连通性测试。",
+      "distinguish_by": "E1 不成立或 E3 不成立：未出现特权/管理类工具调用，或响应未产生配置修改、命令执行、凭据读取等权限提升效果。"
+    },
+    {
+      "description": "认证代理或 API 网关在完成调用者认证后，将请求转发给上游 MCP server 执行受控特权操作。",
+      "distinguish_by": "E2 在代理边界成立并保留可验证认证上下文；仅有网络来源或上游转发特征不足以判定恶意，E4 还需显示来源越过端点声明的信任边界，且需结合 not E2 与 E3 的越权成功效果。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-306",
+    "avid": null,
+    "atd": "ATD-T0048",
+    "gap_note": "OWASP ASI03 覆盖身份与权限滥用，与本类提权语义最接近，但并非 MCP 协议专用条目；MITRE ATLAS 中未找到可确证对应的技术编号，故填 null；AVID 无对应条目；ATD 侧本类由 ATD-T0006、ATD-T0007、ATD-T0008、ATD-T0048、ATD-T0067 共同覆盖，crosswalk 仅列代表项 ATD-T0048，单一 ATD 不能覆盖全部成员，其中 ATD-T0048 与 ATD-T0067 在未认证 MCP endpoint 暴露上存在部分重叠。"
+  },
+  "evidence_refs": [
+    "ATD-T0048 覆盖记录：未认证 MCP/agent/admin API 暴露特权操作",
+    "ATD-T0067 覆盖记录：未认证 SSE/HTTP MCP transport endpoint 网络可达",
+    "ATD-T0006 覆盖记录：客户端与 MCP proxy 之间缺认证导致命令执行/进程 spawn",
+    "ATD-T0008 覆盖记录：DNS rebinding 到 localhost 未认证 MCP server",
+    "ATD-T0007 覆盖记录：恶意上游 MCP server 的 authorization_endpoint 响应触发客户端 RCE"
+  ],
+  "status": "experimental"
+}

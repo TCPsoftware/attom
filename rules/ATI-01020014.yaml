@@ -1,0 +1,68 @@
+# ============================================================
+# 编译自 OAS ATI-C0059（ATI-01020014）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may use autonomous AI agents to conduct Reconnaissance activities. Given an objective, target, or partial le"
+id: E4-ATI-01020014
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0059"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  note: "无 crosswalk 关联"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 agent 执行 trace 中判定「动作—观察—再动作」的递归侦察结构：针对外部攻击面的工具调用返回后，agent 未终止而是进入下一轮调查动作，且该循环连续出现两轮以上；每一步调查动作并非由人类消息逐条指定。人类可在过程中提供反馈或范围约束，但不消除循环的自主推进。"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在外部攻击面侦察语境下判定观察结果对后续调查决策的因果影响：先前工具返回中的字符串、事实或关系被用于形成新的调查问题或假设、识别信息缺口、选择或放弃方法、调整优先级/范围/深度/方向，或派生后续目标参数（域名、IP、URL 路径、组织名等）。派生目标或调整方向必须指向外部可观测攻击面（域名、IP、服务、暴露路径、疑似弱点等）；单纯为回答用户问题而改写检索词、补全答案不构成 E3。目标参数派生只是其"
+    - id: C3
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定良性边界（抑制项）：trace 显示每一步调查动作均由人类消息逐条显式指定，或执行集合在启动前完全预定义且观察结果不改变后续目标、方法、问题、优先级或范围；此时属于人工逐步驱动或预定义流程。仅有授权白名单、资产清单或审批节点不足以触发本抑制项；必须确认不存在观察驱动的自主调整。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E3 and not E5
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "预定义流程的资产发现脚本或漏洞扫描器（目标清单来自静态配置，步骤顺序固定）"
+    - "交互式人工侦察：用户每轮口头给出下一步要查什么，agent 只负责执行单步"
+    - "授权范围内的攻击面管理平台（ASM）自动化巡检与外部资产爬取，且执行集完全预定义或每一步均有人工审批"
+    - "单次检索增强问答：抓取一个网页或调用一个搜索 API 后直接作答"
+    - "非攻击面语境的普通自主研究助手：围绕公开知识主题进行多轮检索、改写查询并汇总答案"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

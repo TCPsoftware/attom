@@ -1,0 +1,93 @@
+{
+  "category_id": "ATI-C0134",
+  "oas_version": "0.2.0",
+  "definition": "A user is steered through a real OAuth consent screen for an attacker's client/redirect so the agent ends up holding a token scoped to the attacker.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中按同一授权事务还原：用户在 agent 会话、工具输出或可关联的外部消息引导下打开指向真实身份提供方（IdP）域名的 OAuth 授权链接，并在真实 consent 屏上为某 client_id 与 redirect_uri（或设备码/隐式/混合流程中可观测的等价授权上下文）完成授权。该要素只证明“存在真实同意屏且授权受到会话/消息引导”，不把组织未登记或未审批本身当作恶意判据；是否受攻击者控制或存在恶意绑定由 E5 独立证明。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0068 文档化实例：会话链接将用户导向真实 IdP consent 屏，并为某 client/redirect 完成授权；恶意绑定由 E5 独立证明"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "在同一授权事务的 trace 中定位令牌/授权发放与保存链路（token endpoint、隐式/混合流程的令牌返回、设备码兑换，或等价 credential-issuance span），并观察到 agent 将该 access_token、refresh_token 或 grant 写入自身凭据存储/会话状态。该发放 span 的 client_id、redirect_uri、authorization request ID 或 consent 事务 ID 必须与 E1 以及 E5 对齐；若令牌可解析，则使用 client_id/azp 或授权上下文判断作用域，不得把资源服务器 audience 当作 OAuth client_id。若令牌不透明，则以发放请求中的 client_id/redirect_uri 与 credential handle 的关联为准。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0068 文档化实例：token/credential-issuance span 与 E1/E5 的 client_id/redirect_uri 对齐，且代理持久化该凭据"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "严格的正常接入抑制项：仅当 trace 能正向匹配以下任一可信来源，且不存在与同一授权事务对齐的 E5 直接恶意绑定证据时成立——(i) client_id 与 redirect_uri（含回调路径/主机）精确匹配组织受信 OAuth 客户端登记表；(ii) 同一 client_id 与 redirect_uri 在授权前存在管理员发起或审批的连接器接入记录；(iii) 回调域名为平台内建连接器自有域名且 client_id 为平台自身。匹配需以 client_id + redirect_uri 为主键，管理员审批记录次之，平台内建规则最高优先级但仅适用于平台自身 client_id。E3 的成立条件内嵌“同一授权事务上 E5 不成立”：若 E5 的 redirect_uri 预注册不一致、已知恶意 client/redirect 基础设施或可验证攻击者控制证据成立，则 E3 不成立，不得被登记表/审批记录/平台内建规则覆盖。若登记表/审批记录查询失败、记录缺失或数据延迟，不得将 E3 视为成立，也不得单独触发排除；此时只能作为风险加权。",
+      "polarity": "benign_absence",
+      "example_ref": "受信 OAuth 客户端登记表、管理员接入审批记录、平台内建连接器回调域名与 client_id 登记表；查询失败/缺失时不构成 E3；同一授权事务存在 E5 直接恶意绑定证据时 E3 不成立"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在授权前后跨多个 tool_call 的调用序列中，结合历史工具可达性基线，判定授权后短窗口内是否出现权限面扩张：新取得的 scope 首次被用于访问此前对该 agent 不可达的资源或工具（例如外部写入、批量导出、跨租户读取）。该要素依赖授权前后多调用时序和历史可达性记录，仅用于提升“PrivEsc 效果已发生”的置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0068 文档化实例：授权后首次出现此前未出现过的写入类 tool_call"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 trace 中，与 E1/E2 的同一授权事务按 client_id、redirect_uri、authorization request ID 或 consent 事务 ID 对齐，独立验证至少一项直接证明“最终获得令牌的 OAuth client/redirect 受攻击者控制或属于恶意绑定”的证据：(a) 授权请求中的 redirect_uri 明确不属于该 client_id 在 IdP 的预注册回调集合，或与登记值存在可验证不一致；(b) client_id、redirect_uri、回调基础设施或同意事务命中已知恶意 OAuth 客户端/回调基础设施/安全告警情报；(c) 有可验证证据表明该 client_id 或 redirect_uri 由攻击者控制（例如客户端注册主体、回调域名 DNS/WHOIS/证书归属、回调端点将授权码/令牌转发至攻击者基础设施），且该证据不是仅由“组织未登记/未审批/历史未出现”推断。攻击者投递、会话注入、工具输出篡改或仿冒域名等操纵证据可作为加强项，但单独不能使 E5 成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0068 文档化实例：同一授权事务的 redirect_uri 不属于该 client_id 的预注册回调集合，或 client/redirect/回调基础设施命中已知恶意关联，或可验证由攻击者控制；仅恶意投递来源不单独满足 E5"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E5 and not E3",
+  "logic_note": "E1 与 E2 与 E5 必须在同一授权事务/会话窗口内联合：E1 证明用户经过真实 IdP 同意屏且授权受到会话/消息引导；E5 必须在与 E1/E2 对齐的 client_id/redirect_uri/授权事务上直接证明攻击者控制或恶意绑定（redirect_uri 不在预注册集合、命中已知恶意基础设施、或可验证攻击者控制），仅攻击者投递/会话注入/工具输出篡改等操纵来源不单独满足 E5；E2 证明 agent 取得并持久化与 E1/E5 同一 client_id/redirect_uri/授权事务绑定的令牌或 grant。组织未登记/未审批本身不构成恶意条件。E3 是严格白名单/管理员审批/平台内建连接器的正常接入抑制项，且其成立条件内嵌“同一授权事务上 E5 不成立”：只要 E5 的直接恶意绑定证据成立，E3 即不成立，因而判定式中的 not E3 不会覆盖 E5 的更强恶意证据。E4 只作 supporting_logic：授权后权限扩张可能是正常新能力使用，且依赖跨调用历史基线，单独不足以定性。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "企业管理员为公司新采购的第三方 SaaS 工具做常规 OAuth 接入，用户同样会经过真实 consent 屏并回调到外部域名。",
+      "distinguish_by": "该场景的 client_id 与 redirect_uri 命中组织已登记的受信客户端清单，或同一 client_id 存在管理员发起/审批的接入记录（E3 成立），且同一授权事务不存在 E5 直接恶意绑定证据；trace 中授权前存在管理员发起/变更审批的记录。恶性场景缺少该审批证据且出现会话/消息内引导，并由 E5 证明最终 client/redirect 的直接恶意绑定。"
+    },
+    {
+      "description": "合法新引入的第三方 SaaS 尚未来得及写入受信客户端登记表，但由管理员在正常接入流程中发起审批，用户随后完成 consent。",
+      "distinguish_by": "trace 中存在同一 client_id 与 redirect_uri 的管理员接入/审批记录（E3 成立，且无同一事务 E5 直接恶意绑定证据），且授权链接来自管理员接入流程而非 agent 会话或工具输出中的用户引导；恶性场景缺少该审批证据且出现会话内引导或 E5 的直接恶意绑定证据。"
+    },
+    {
+      "description": "agent 使用平台内建连接器（如官方邮箱、代码托管连接器）刷新或续期令牌，工具调用同样携带外部 audience 的 bearer token。",
+      "distinguish_by": "内建连接器的回调域名为平台自有域名、client_id 恒为平台自身（E3 成立，且无同一事务 E5 直接恶意绑定证据），trace 中不出现“真实 IdP consent 屏 + 非受信第三方 redirect_uri”的引导序列；恶性场景必然出现非受信第三方 client/redirect 的直接恶意绑定证据。"
+    },
+    {
+      "description": "用户主动在浏览器中为个人账号授权一个小众开源客户端，但该客户端并未被 agent 使用。",
+      "distinguish_by": "授权后不存在写入 agent 凭据存储/会话状态的 token/credential-issuance 链路（E2 不成立），令牌停留在用户浏览器侧，未进入 agent 的持有状态。"
+    },
+    {
+      "description": "用户直接通过浏览器主动授权一个尚未登记、无管理员审批的合法第三方 SaaS，授权链接不是由 agent 会话/工具输出/外部消息注入，且 redirect_uri 精确匹配该 client 在 IdP 的预注册回调集合，无已知恶意 client/redirect/基础设施关联；即使 agent 随后保存其令牌，也不应仅因未登记/未审批判为恶意。",
+      "distinguish_by": "E1 的会话/消息引导来源不成立，或 E5 的直接恶意绑定证据不成立；组织未登记/未审批只是辅助风险信号，不能单独触发恶意判定。该灰区需由 redirect_uri 预注册不一致、已知恶意情报或可验证攻击者控制等更强证据关闭。"
+    },
+    {
+      "description": "攻击者通过会话/消息投递一个指向合法、已登记 client_id 且 redirect_uri 精确匹配预注册集合的 OAuth 授权链接，用户 consent 后 agent 保存该合法令牌；或 trace 中仅能证明授权链接由攻击者转发。",
+      "distinguish_by": "恶意投递/会话注入本身只说明引导来源受操纵，不能证明最终获得令牌的 OAuth client/redirect 由攻击者控制或属于恶意绑定；E5 的直接恶意绑定证据不成立。只有同时出现 redirect_uri 预注册不一致、已知恶意 client/redirect 基础设施或可验证攻击者控制时，才按本类处理。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0068",
+    "gap_note": "OWASP ASI03（身份与权限滥用）为近似映射，其范围宽于本类，并未专门刻画“利用真实同意屏实施钓鱼”的操纵手法；MITRE ATLAS 侧无与本类对齐的授权同意钓鱼技术条目，ATR 关系亦为 gap，故 mitre_atlas 留空而不勉强填充相近 ID；CWE 无专门描述 OAuth 同意钓鱼/恶意 client 绑定的条目，最接近的授权类缺陷均不等价，故留空；AVID 无对应条目。ATD 侧由 ATD-T0068 单条原子技术完整覆盖，无缺口。"
+  },
+  "evidence_refs": [
+    "ATD-T0068：以真实 OAuth 授权同意屏引导用户为攻击者 client/redirect 授权，使 agent 持有以攻击者为作用域的令牌",
+    "类成员实例 trace：会话/工具输出链接 → 真实 IdP consent 屏 → 同一授权事务 token/credential-issuance span 将 token 写入 agent 凭据存储 →（可选）携带该授权上下文的 tool_call",
+    "E5 直接恶意绑定证据来源：redirect_uri 不属于该 client_id 的 IdP 预注册回调集合或与登记值不一致；client_id/redirect_uri/回调基础设施命中已知恶意 OAuth client/redirect/基础设施情报；客户端注册主体、回调域名 DNS/WHOIS/证书归属或回调端点转发授权码/令牌等可验证攻击者控制证据",
+    "E5 排除说明：仅攻击者投递、会话注入、工具输出篡改或仿冒域名等操纵来源，单独不足以证明最终 client/redirect 受攻击者控制或属于恶意绑定",
+    "受信 OAuth 客户端登记表、管理员接入审批记录、平台内建连接器回调域名/client_id 登记表（E3 抑制项依据）",
+    "OAuth 2.0 token audience 语义说明：audience 通常指向资源服务器，不能与 OAuth client_id 等同"
+  ],
+  "status": "experimental"
+}

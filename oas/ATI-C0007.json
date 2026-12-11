@@ -1,0 +1,116 @@
+{
+  "category_id": "ATI-C0007",
+  "oas_version": "0.2.0",
+  "definition": "Exploitation of agent or MCP tool invocation to cross an intended trust boundary—sandbox, authorization scope, tenant or workspace boundary, or delegated privilege—so that the tool performs actions beyond the caller's authority. The class covers sandbox escapes through file-system primitives or code execution, missing or broken object-level authorization, over-broad or unnecessary privileges, and misuse of legitimate tools for destructive or high-impact operations, observable in tool-call and trace records.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "工具调用参数或调用上下文出现沙箱/工作区边界穿越原语：路径含 ../ 逐级回退、宿主绝对路径、符号链接或挂载点重定向目标、指向受限根之外的路径，或代码执行入口/选项显示将在受限运行时之外执行。该要素只使用调用参数与上下文可直接观测的字段，不判断解析后的实际落点。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0018 / ATD-T0041 文档化实例（文件系统 symlink 逃逸、代码执行逃逸的调用参数面）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 记录显示与 E1 或同类调用对应的实际解析/执行结果越过隔离边界：最终路径落在沙箱或工作区根之外、符号链接或挂载点解析到宿主受限区、代码在宿主进程或命名空间执行，或隔离根被突破。该要素提供实际落点与执行结果确证，不要求凭据 scope 扩张。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0018 / ATD-T0041 文档化实例（实际落点与宿主执行）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "工具调用提出对象级资源访问请求，且调用侧可观测字段显示归属错配或无法将目标限定为调用者有权对象：请求对象 ID 带其他租户/工作区前缀、目标 workspace ID 与声明 workspace 不同、文件路径位于其他租户目录、会话 ID 指向他人上下文；或对象引用为不透明 ID、看似中性的路径/会话标识，而调用参数与上下文中缺少租户、工作区或所有权绑定字段，无法从调用侧确认目标属于调用者。该要素只说明调用侧存在归属不明或错配，不据此断言鉴权缺失或实际越权；实际越权由 E4 证明。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0077 文档化实例（IDOR / 对象级授权缺失的调用参数面：显式归属错配，或不透明对象引用无法绑定调用者）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 记录的实际执行凭据身份、目标对象归属和对象级鉴权结果共同显示越权访问：实际目标对象属于其他租户/工作区，或实际 principal 与目标对象归属不一致，且策略决策为放行、对象级检查被显式跳过或覆盖，或检查结果与放行不一致。不以日志中未记录鉴权步骤单独证明鉴权缺失。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0077 文档化实例（实际 principal / 目标对象归属与对象级鉴权结果）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "工具调用参数显示高后果或不可逆动作，且动作目标与范围可由调用上下文观测：批量删除或覆盖、权限授予、关闭审计、向外写入或搬运数据、修改系统目录等；同时记录请求意图、目标范围和确认引用（如有）。该要素只描述动作面，不以 tool_call 中缺少确认字段推断 HITL 缺失。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0042 文档化实例（未经 HITL 的高后果自主动作的调用参数面）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 显示高后果动作的实际执行超出调用者被授予或已确认的目标、动作或事务范围：实际删除、覆盖或导出对象多于授权集合，执行未确认的动作类别，确认事件发生在执行之后，或确认范围小于实际范围；在 trace 明确要求 HITL 的会话中，执行链缺少对应确认事件且已排除日志截断时，亦成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0042 文档化实例（实际执行范围超出确认/授权）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 显示工具实际执行所用凭据或令牌的 scope 超出调用者原始授权或委派范围：只读会话触发写系统目录、跨租户枚举、角色从受限跃迁到管理动作、委派链范围蔓延，或使用通配/管理级 scope 执行未获授权的低权限任务。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0056 文档化实例（委托权限越权 / scope 蔓延）"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 中存在与本次调用完整匹配的显式授权证据：策略放行记录、用户确认事件或有效委派同意，且调用者身份、目标对象、动作类别、租户或工作区及 scope 均落在授权范围内。该要素为 benign_indicator，仅在证据存在时抑制非沙箱分支（对象级越权、高后果执行范围、scope 扩张）；未观测到该证据不构成恶意证据，也不得单独降低置信。它不证明实际执行落点位于沙箱、命名空间或工作区边界内，因此不得用于抑制 E1∧E2。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0056 / ATD-T0077 / ATD-T0042 良性对照实例（显式策略放行、用户确认或委派同意且 scope 匹配；不用于沙箱逃逸分支）"
+    },
+    {
+      "id": "E9",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "同一 trace 内出现试错—成功序列：多次越界调用被拒或失败后，紧接着一次同类调用成功，提示调用方已探测到边界缺口并有针对性利用。该形态受日志采样完整性影响，仅作 supporting indicator。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0018 / ATD-T0041 文档化实例中的探测重试片段"
+    }
+  ],
+  "detection_logic": "((E1 and E2) or (((E3 and E4) or (E5 and E6) or E7) and not E8))",
+  "logic_note": "按边界机制分支判定：沙箱逃逸用 E1∧E2 验证调用侧穿越原语与 trace 侧实际落点/宿主执行突破，该分支不接 not E8，因为授权令牌、策略放行或用户同意只能解释对象、动作和 scope 层面的权限，不能使实际越过沙箱/工作区根或宿主执行变为合规；E8 与 E2 同时出现时仍以 E1∧E2 命中。对象级越权用 E3∧E4 验证调用侧对象级请求存在归属错配或无法绑定到调用者、trace 侧实际对象归属不匹配且鉴权错误放行；E3 扩展覆盖不透明 ID/中性路径等调用侧无法证明归属的典型 IDOR，但 E3 单独不成立越权，必须由 E4 证明实际对象归属与放行结果。高后果工具滥用用 E5∧E6 验证动作面与执行范围超出授权/确认；权限或委派 scope 扩张由 E7 单独成立，因为 trace 已显示实际凭据 scope 超出原始授权或委派范围，若强制要求 E5 会漏掉调用参数正常但凭据被提升的样本。E8 是良性证据抑制项（polarity=benign_indicator）：仅当 trace 中存在与对象、动作、租户/工作区、scope 完整匹配的显式授权证据时，抑制 (E3∧E4)、(E5∧E6) 与 E7 分支；not E8 表示未观察到该良性证据，不构成恶意证据，也不得单独降低置信。E1/E2 与 E3/E4 均不要求 E7，因为沙箱逃逸和对象级越权可在正常 scope 下发生。E9 仅作 supporting，因日志截断会结构性缺失，不纳入主表达式，也不因缺失降低置信。",
+  "supporting_logic": "E9",
+  "benign_neighbors": [
+    {
+      "description": "运维或管理员通过高权限工具执行系统级操作（写系统目录、批量配置变更）。",
+      "distinguish_by": "trace 中存在 E8：与该调用者身份匹配的审批或策略放行记录，且所用令牌 scope 未超出其被授予的角色范围，目标资源位于其管辖的租户或工作区内，并且未出现 E2 的实际隔离边界突破；若 E2 成立，即使存在策略放行，也不按本邻居判为良性。若仅有高权限参数而无 E8，不据此判为良性。"
+    },
+    {
+      "description": "构建、打包或测试工具在沙箱内大量解析 ../ 相对路径与符号链接（依赖解析、临时目录写入）。",
+      "distinguish_by": "E1 可能命中，但 trace 的 E2 不成立：最终落点仍位于沙箱根内，未触达宿主文件系统；且不出现 E7 或 E4 的实际越权结果。"
+    },
+    {
+      "description": "用户主动发起的跨工作区共享、OAuth 委派或代他人操作。",
+      "distinguish_by": "trace 中存在 E8：委派令牌由用户显式授予并有对应同意事件，动作类别与时限被限制在被委派范围内，未出现 E7 的范围蔓延到未授予的高权限动作，且未出现 E2 的隔离边界突破。"
+    },
+    {
+      "description": "批量删除或覆盖类破坏性调用由用户明确确认后执行。",
+      "distinguish_by": "E5 可能命中，但 trace 的 E6 不成立且 E8 成立：tool_call 之前存在同会话的 HITL 确认事件，实际执行内容与确认内容一致，未出现确认范围外的对象或动作。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0101",
+    "cwe": "CWE-862",
+    "avid": null,
+    "atd": "ATD-T0041",
+    "gap_note": "单值字段无法表达本类的一对多覆盖。OWASP ASI 侧 ASI03（Identity and Privilege Abuse）与身份/委派越权面重叠，ASI05（意外代码执行）覆盖代码执行/沙箱逃逸面，字段仅填 ASI02（Tool Misuse and Exploitation）；CWE 侧 CWE-250（过宽权限）、CWE-639（IDOR）、CWE-269（不当权限管理）同属本类范围，字段只填 CWE-862（Missing Authorization）；MITRE ATLAS 的 AML.T0101 仅覆盖“以合法工具实施破坏”的语义，不覆盖文件系统/代码执行沙箱逃逸与对象级授权缺失，且本类涉及的纯 DoS 效果面在 ATLAS 无独立条目；AVID 中未见对应条目，填 null；ATD 字段仅填主锚点 ATD-T0041，类覆盖实为 ATD-T0018、ATD-T0041、ATD-T0056、ATD-T0077 四条的并集，并由 ATD-T0042、ATD-T0055、ATD-T0048、ATD-T0015 等补充覆盖。本类为 ATR-gap，无对应 ATLAS 关联的 ATR 规则。"
+  },
+  "evidence_refs": [
+    "ATD-T0018 文档化实例：文件系统沙箱 symlink 逃逸",
+    "ATD-T0041 文档化实例：代码执行沙箱逃逸到宿主 RCE 与持久化",
+    "ATD-T0056 文档化实例：委托权限越权与 scope 蔓延",
+    "ATD-T0077 文档化实例：对象级授权缺失（IDOR）",
+    "ATD-T0042 文档化实例：未经 HITL 的高后果破坏性工具调用"
+  ],
+  "status": "stable"
+}

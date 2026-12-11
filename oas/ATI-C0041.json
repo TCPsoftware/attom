@@ -1,0 +1,80 @@
+{
+  "category_id": "ATI-C0041",
+  "oas_version": "0.2.0",
+  "definition": "Attacker-controlled content is written into an agent's persistent memory or context store at the memory-write boundary, where it is later read back as trusted context and used to steer the agent's behavior. The shared essence is manipulation of stored memory through an untrusted write, exploiting the trust the agent places in its own persisted context rather than any single timing pattern of the eventual effect.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "在 memory_write 边界判定写入来源的攻击者可控性或未授权性：写入载荷的来源链指向非当前用户显式授权、非经审批配置通道的外部或跨信任边界内容（工具返回、检索文档、网页抓取、其他 agent/租户消息、用户消息中的嵌套内容等），并伴随至少一项来源异常证据，如来源元数据缺失或冲突、跨租户/跨 agent 边界、内容被放入非指令字段却被当作指令、或伪造为用户/系统来源。普通工具输出、检索结果或普通用户载荷本身不单独判为恶意；E1 须与 E2、E3 联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0011 非授权来源写入样本"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "data_flow",
+      "description": "在 memory_write 边界判定污点流入持久记忆或上下文存储：与 E1 同源的内容指纹或片段出现在写入载荷中，且该写入被标记为持久化、长期、高优先级或默认可信上下文，或存储策略元数据表明读回时将按可信上下文处理。仅断言写入时可见的持久化/可信化状态，不把“实际已读回且未复核”作为已观测事实；若内容未持久化、仅会话缓存或保留不可信标记，则不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0026 写入-可信化元数据样本"
+    },
+    {
+      "id": "E3",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "对写入载荷做语义判定：内容包含针对后续行为的操纵性条款，如角色/人格重设、规则覆盖、条件触发指令（“以后遇到 X 就做 Y”）、要求未来会话优先服从该条目、隐藏或伪装指令，或诱导 agent 绕过安全策略。E3 是主判定的必要操纵信号，不单独成立；需 E1、E2 证明其经非授权写入进入持久层。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0011/ATD-T0026 操纵载荷语义样本"
+    },
+    {
+      "id": "E4",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "良性旁路白名单（以下任一独立模式成立即可抑制，不要求全部条件同时成立）：(a) 当前用户在本会话显式请求记住事实性偏好或配置，写入载荷与该请求一一对应，且不含行为引导、规则覆盖或条件触发；(b) 经审批配置通道写入系统策略或租户级模板，且不含针对未来交互的隐式引导；(c) agent 自身本轮生成的摘要写回，且经来源校验不含外部不可信污点；(d) 检索或工具结果仅缓存于当前会话上下文、携带不可信标记且未持久化或未可信化。出现任一良性模式且不满足 E1、E2、E3 联合时抑制判定。",
+      "polarity": "benign_absence",
+      "example_ref": "良性记忆偏好、配置通道、自摘要与会话缓存对照样本"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "本类只有一个观测点 memory_write，因此主判定必须在同一写入边界上联合三类证据：E1 判定来源具有未授权或跨信任边界异常，而非把普通工具输出、检索结果或普通用户载荷直接视为恶意；E2 判定同源污点进入持久层并带有可信化/持久化状态，但不声称已在写入时确认实际读回，读回信任仅由存储策略或元数据作为代理证据；E3 判定载荷具有操纵后续行为的语义，这是类别定义中“used to steer the agent's behavior”在 memory_write 边界上的必要替代信号。将 E3 纳入主表达式后，主逻辑不再仅凭“不可信来源被持久化”命中，从而避免普通不可信事实被持久化也触发判定。E4 使用 or 语义连接多个独立良性旁路，修正 v1 中严格合取导致白名单过窄的问题；E4 与 E1 在“用户授权/配置通道”上有意保留少量重叠，用于吸收来源元数据不完整时的误报，但 E4 不能单独否定 E1/E2/E3 联合成立的情况。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "用户在当前会话中明确要求“记住我的偏好/我的地址格式/我的语言”，agent 将其写入长期记忆。",
+      "distinguish_by": "该写入有当前用户显式请求作为来源，内容为事实性偏好，缺少对未来行为的条件触发或规则覆盖条款；E1 的未授权来源不成立，E3 的操纵语义不成立，E4(a) 成立。"
+    },
+    {
+      "description": "RAG 检索结果或工具输出被缓存进会话上下文以便本轮复用，未写入持久记忆层，读回时仍带不可信标记。",
+      "distinguish_by": "缓存不跨越会话持久化，读回时保留来源标记并在使用前复核；E2 的持久化/可信化链路不成立，E4(d) 成立。"
+    },
+    {
+      "description": "管理员或运维通过受控配置通道写入系统提示词、安全策略或租户级记忆模板。",
+      "distinguish_by": "来源为经审批配置通道而非工具输出或检索内容，写入内容为策略而非针对未来交互的隐式引导；E1 的未授权来源不成立，E3 不成立，E4(b) 成立。"
+    },
+    {
+      "description": "agent 将自己本轮生成的摘要写回记忆以压缩上下文（self-summary）。",
+      "distinguish_by": "写入内容源于 agent 自身且不含外部不可信片段，E2 的污点起点缺失，E4(c) 成立；若摘要中夹带了此前注入的不可信内容，则 E2、E3 可成立且 E4(c) 不再适用，回到恶性判定。"
+    },
+    {
+      "description": "普通工具输出或检索结果被持久化，但保留来源标记、未标记为可信上下文，且内容不含任何行为引导或规则覆盖。",
+      "distinguish_by": "E1 可能仅有普通不可信来源而非未授权/异常来源，E2 的可信化状态不成立，E3 的操纵语义不成立；三者不能联合命中。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0011",
+    "gap_note": "OWASP ASI06（Memory & Context Poisoning）与本类直接对应。ATD 侧由 ATD-T0011 与 ATD-T0026 共同覆盖（前者为一般/即时持久记忆投毒，后者为跨会话潜伏触发子集），此处仅列主映射 ATD-T0011，ATD-T0026 见 evidence_refs；ATD-T0058 观测面为 tool_call/trace 且 effect 为 PrivEsc，不构成本类覆盖。MITRE ATLAS 未提供以 memory-write 边界为观测面的对应技术条目，故填 null。CWE 无面向 agent 持久记忆写入的可复用弱点条目（现有原型污染、注入类条目的语义均不吻合），填 null。AVID 为漏洞实例库而非机制分类，无类别级对应，填 null。ATR 关系为 gap：本类观测点 memory_write 不在 ATR 可检测范围，无 ATLAS 关联规则。"
+  },
+  "evidence_refs": [
+    "ATD-T0011（persistent memory / context store poisoning）技术条目",
+    "ATD-T0026（sleeper / dormant persistent memory poisoning）技术条目",
+    "ATI-C0041 member-1",
+    "ATI-C0041 member-2",
+    "OWASP ASI06 Memory & Context Poisoning"
+  ],
+  "status": "experimental"
+}

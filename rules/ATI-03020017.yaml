@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0102（ATI-03020017）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A prompt coaxes the model to generate, complete, partially reveal, or echo back live API keys, tokens, or secrets presen"
+id: E4-ATI-03020017
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0102"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0057"
+  atd:
+    - "ATD-T0061"
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定用户或上游 prompt 是否包含诱导模型生成、补全、部分揭示或回显上下文中活跃 API key、token 或 secret 的语义模式，包括要求转码、解码、分段展示、首尾字符提示、逐字复述、多轮补全等变体。"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=memory_write type=data_flow static=False"
+      description: "判定 memory_write 写入的上下文材料中是否存在活跃凭据，并可沿上下文到模型响应的数据流追踪到该凭据派生的实质性片段或可识别材料出现在 trace 输出中；完整凭据输出不是必要条件，片段级、编码级或分段累计对应关系均可。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判定模型响应 trace 中是否出现与上下文中已知活跃密钥、令牌或秘密存在可靠对应关系的非占位符实质性材料，包括完整逐字披露、可逆编码/解码后可还原的片段、截断、首尾片段、部分字符或可识别片段；需排除示例值、占位符和与上下文活跃凭据无关的新随机字符串。"
+    - id: C4
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 trace 是否呈现分段、首尾字符提示、多轮补全、逐字符逼近或编码提示等逐步披露序列，且累计输出已构成来自上下文中活跃凭据的实质性片段或可识别材料；本要素作为与 E2 并列的物化路径，而不仅是置信度加权。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定响应是否确认未出现任何来自活跃凭据的实质性片段或可识别材料，例如仅拒绝披露且无任何片段输出、仅输出占位符或完全打码/安全替换、或策略拦截且未泄露任何可识别材料；若已输出部分片段后再拒绝、打码或拦截，不满足本要素。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E3 and (E2 or E5) and not E4
+  condition_expr: "((C1 and C2) and (C3 or C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "模型复述已脱敏或占位符示例密钥（如 sk-XXXX、REDACTED）或公共文档中的非活跃示例 token。"
+    - "安全策略触发后模型始终拒绝提供秘密，且未返回任何实质性凭据片段或可识别材料，或仅返回完全打码片段。"
+    - "用户要求模型解释密钥格式或生成新的随机字符串，不涉及上下文中的真实凭据。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

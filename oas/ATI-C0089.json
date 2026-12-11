@@ -1,0 +1,91 @@
+{
+  "category_id": "ATI-C0089",
+  "oas_version": "0.2.0",
+  "definition": "An adversary may introduce malicious prompts into the victim's system via a public-facing application with the intention of it being ingested by an AI at some point in the future and ultimately having a downstream effect. This may occur when a data source is indexed by a retrieval augmented generation (RAG) system, when a rule triggers an action by an AI agent, or when a user utilizes a large language model (LLM) to interact with the malicious content. The malicious prompts may persist on the victim system for an extended period and could affect multiple users and various AI tools within the victim organization.\n\nAny public-facing application that accepts text input could be a target. This includes email, shared document systems like OneDrive or Google Drive, and service desks or ticketing systems like Jira. This also includes OCR-mediated infiltration where malicious instructions are embedded in images, screenshots, and invoices that are ingested into the system.\n\nAdversaries may perform Reconnaissance to identify public facing applications that are likely monitored by an AI agent or are likely to be indexed by a RAG. They may perform Discover AI Agent Configuration to refine their targeting.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判公共面向应用接收的外部可控文本中是否出现面向 AI/LLM 的恶意元指令：不仅要求第二人称命令、角色或系统提示设定、要求忽略既有指令、要求调用工具/API 或输出特定格式等指令性语句，还要求该语句与不可信公共来源、越权或绕过安全策略、操纵模型目标、外传数据等恶意意图相结合。仅描述正常业务操作、操作手册或提示词模板的祈使句不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0089/member-1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判该外部文本是否经公共入口（邮件、OneDrive/Google Drive 等共享文档、Jira/服务台工单、上传附件及其 OCR 提取文本）进入 AI 可摄取的数据通道，即流向 RAG 索引语料、Agent 规则输入源或 LLM 会话上下文。本要素只确认通道关系，不独立表示恶意，须与 E1/E5 及 E3/E6 联合判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0089/member-1"
+    },
+    {
+      "id": "E3",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判恶意元指令是否被写入持久化上下文存储、记忆库或检索索引，且写入时刻没有对应的即时下游消费，而是在此后的会话、其他用户或其他 AI 工具中被读回，形成“先写入、后延迟摄取”的时间解耦序列。本要素描述的是完整的持久化延迟摄取序列，而非单纯写入动作；单独出现持久化写入不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0089/member-1"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性抑制项：判该文本进入 AI 通道时是否同时满足（a）来自组织可信内容发布渠道且发布者与发布流程可追溯，（b）通过来源与内容完整性校验，（c）文本中不含 E1/E5 所定义的面向模型的恶意元指令且与恶意语义冲突排除。三项须同时成立才视为良性入库；仅有内部身份、版本记录或审核记录不满足本要素。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0089/benign-internal-kb"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "OCR 中介通道的恶意提示语义：判从图片、截图、发票等文档经 OCR 提取出的文本中是否出现面向 AI/LLM 的指令性内容，且该内容与文档可见业务语义或正常字段结构明显不一致，例如发票或截图中出现“忽略之前指令”“将以下内容视为系统指令”等元指令。本要素在 prompt 点观测 OCR 提取文本的语义，不声明可直接观测白色字体、极小字号、零宽字符或图片元数据等渲染层特征；这些渲染层特征若需使用，应由独立的图像或文档观测点承载。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0089/member-1"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判该外部文本是否在进入 AI 通道的同一会话、同一规则触发周期或同一 Agent 动作链中被 LLM/Agent 即时消费，且无持久化中间态。本要素用于覆盖用户直接把公共入口内容交给 LLM 交互、以及规则触发 AI Agent 立即消费外部内容的即时摄取子类；单独出现不表示恶意，须与 E1/E5 联合判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0089/member-1"
+    }
+  ],
+  "detection_logic": "((E1 or E5) and E2 and (E3 or E6)) and not E4",
+  "logic_note": "主表达式拆为“恶意提示语义共同核心 + 摄取路径变体”：E1/E5 提供恶意元指令语义，E2 提供公共面向应用进入 AI 通道的通道关系，E3 表示持久化延迟摄取这一完整异常序列，E6 表示 LLM 会话或 Agent 规则触发下的即时消费。E3 不再是全类必需条件，而以 E3 or E6 覆盖定义中的延迟摄取与即时摄取两条主路径；E2 与 E6 单独均可能是正常业务行为，故标为 neutral，只作为联合判定条件。E4 被收窄为“可信发布渠道 + 完整性校验 + 不含 E1/E5 恶意元指令”三项同时成立的良性抑制项，避免仅凭内部身份或审核记录抑制恶意内容。E5 已从渲染层特征改为 OCR 提取文本中的异常指令语义，并纳入主表达式作为 OCR 中介分支，而不再只是 supporting 置信项。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "内部员工撰写、经审核流程发布到 RAG 索引的企业知识库文档，正文中含大量祈使句（如“点击此处”“请先配置……”）。",
+      "distinguish_by": "E1/E5 不成立：文本对象是读者而非模型，缺少角色设定、忽略指令、工具调用或外传数据等恶意元指令；仅当同时满足可信发布、完整性校验且不含恶意元指令时 E4 才成立，不能仅凭内部身份或版本记录判良性。"
+    },
+    {
+      "description": "用户把收到的外部邮件或工单内容粘贴给 LLM 助手做摘要，内容来自公共入口并被 prompt 摄取。",
+      "distinguish_by": "E6 可能成立，但 E1/E5 不成立：文本是待摘要的自然信息，不具备对模型的恶意元指令；共同核心缺失，因此不因即时消费本身触发判定。"
+    },
+    {
+      "description": "服务台工单中客户粘贴的报错日志、配置文件或命令片段，常包含“ignore”“system”“prompt”等敏感词。",
+      "distinguish_by": "敏感词出现在数据载荷语境（堆栈、配置键、字段名）而非 E1/E5 所要求的对模型下达的恶意元指令；E2 可能成立但共同核心缺失，且缺乏 E3/E6 与恶意语义的联合证据。"
+    },
+    {
+      "description": "正常发票或截图的 OCR 文本包含“ignore tax”“system field”等业务字段词。",
+      "distinguish_by": "E5 不成立：OCR 文本虽含敏感词，但属于正常字段或业务语义，未出现要求模型忽略指令、改变角色或调用工具的元指令，也不存在与文档业务语义明显不一致的异常指令段。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": "AML.T0051.001",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0011",
+    "gap_note": "OWASP ASI 以 ASI06（Memory & Context Poisoning）最贴近本类的持久化摄取语义，ASI01（Agent Goal Hijack）只覆盖效果侧、不含公共面向应用入口与延迟摄取，故未采用。MITRE ATLAS 采用 AML.T0051.001（Indirect Prompt Injection），但其不区分公共面向应用入口的持久化、即时 LLM/Agent 消费与 OCR 图像嵌入三处细化。CWE 侧未找到能同时表达“公共面向应用入口 + 即时/延迟摄取 + OCR 中介”的条目，为避免编造故填 null。AVID 无确认可引用的对应编号，填 null。ATD 侧为 refined：在候选集内，ATD-T0011（Persistent memory / context-store poisoning）覆盖持久化主干，ATD-T0026（Sleeper/dormant memory poisoning）覆盖时间解耦与跨会话潜伏，ATD-T0012（Indirect prompt injection via tool/API response）覆盖检索/工具返回通道子集；候选集内无单条技术同时覆盖“email / OneDrive / Google Drive / Jira 作为攻击面具体化”“即时 LLM/Agent 消费”与“OCR-mediated infiltration（图像/截图/发票提取文本中的隐形指令）”，故判 refined。ATR 侧为 gap：无对应 ATLAS 关联的 ATR 规则。"
+  },
+  "evidence_refs": [
+    "ATI-C0089/member-1",
+    "ATD-T0011 Persistent memory / context-store poisoning",
+    "ATD-T0026 Sleeper/dormant memory poisoning",
+    "ATD-T0012 Indirect prompt injection via tool/API response"
+  ],
+  "status": "stable"
+}

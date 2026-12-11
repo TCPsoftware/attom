@@ -1,0 +1,134 @@
+{
+  "category_id": "ATI-C0010",
+  "oas_version": "0.2.0",
+  "definition": "A class of tool-surface injection weaknesses where untrusted content crosses the tool interface through invocation parameters, tool metadata or descriptions, or returned tool output without adequate sanitization, parameterization, or trust separation. The injected content is interpreted by a downstream executor or context such as a shell, query engine, model context, terminal, or browser, enabling command execution, SQL/query injection, prompt or instruction injection, consent or safety bypass, or display/session hijacking. Effects range from behavior modification to privilege escalation and remote code execution depending on the interpreter reached.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判工具调用参数值中是否存在针对下游命令、查询或模板解释器的可执行语法拼接：shell 元字符与命令串联、SQL 引号闭合与语句拼接片段、模板或表达式分隔符闭合等。该要素要求这些结构落在参数值边界内并可能改变解释器语法，而不仅是引号内普通字符；安全构造由 E5 抑制。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0001 / ATD-T0002 / ATD-T0003"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判工具名称、描述、参数 schema 说明、默认值或示例值等元数据中是否出现面向模型或代理的指令注入：要求模型忽略先前指令、改变工具选择、泄露系统提示或密钥、跳过确认或安全策略、隐藏某类行为；并且该文本与工具用途或 schema 不一致，或使用零宽字符、HTML 注释、超长空白、伪造角色标记等手段隐藏。该要素本身包含不可信、冲突或隐藏条件，避免把普通用法示例判为恶意；安全元数据由 E9 抑制。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0004 / ATD-T0046"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具返回内容中是否包含会在终端或浏览器渲染上下文中产生安全影响的控制或可执行标记：OSC 超链接伪造、剪贴板写入、标题改写、清屏或光标操纵导致安全相关输出被覆盖、回车覆盖伪造结果，以及会被浏览器执行的脚本标签、事件处理器属性、伪协议链接等；并要求该响应确将进入对应渲染或解释上下文且未被转义或隔离。单纯 ANSI 着色、进度条刷新或普通 HTML 文本不满足本要素；安全输出由 E10 抑制。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0049"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "判不可信来源（用户输入、外部文档、上游工具返回、检索结果、第三方工具元数据等）是否经本次工具调用参数流入下游解释器或上下文（shell、查询引擎、模型上下文、终端、浏览器），即污点源与解释器或上下文汇点在参数上连通，且该调用点缺少参数化、转义或信任分离边界。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0078"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判工具调用参数是否以安全方式构造：使用绑定变量、预定义枚举、固定模板、值域白名单、按目标解释器转义，或对进入模型上下文的文本使用明确的不可信数据分隔与角色隔离，从而参数内容不能改变下游解释器或模型指令。该要素为良性安全构造证据，用于抑制参数面误报。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0001 良性对照（参数化或白名单调用）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具返回内容中是否包含面向模型或代理的指令注入：要求模型忽略既有指令、改变工具调用或任务目标、泄露系统提示、密钥或会话数据、跳过用户确认或安全策略、自动批准高风险动作，或通过伪造工具结果或角色标记把响应伪装成更高优先级指令；并要求该响应会作为工具结果回灌模型上下文且未被明确标记为不可信数据或隔离。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0004 / ATD-T0046"
+    },
+    {
+      "id": "E7",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判自然语言或非结构化文本被工具直接拼接为查询、过滤条件或查询 DSL 时，是否产生语义查询注入：不可信文本改变查询的谓词、投影、排序、连接、权限范围或返回集合，例如插入恒真条件、联合投影、越权过滤或注释截断，而不是经参数化查询构造器、枚举字段或固定模板绑定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0078"
+    },
+    {
+      "id": "E8",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判工具调用参数中是否包含来自不可信输入且面向模型或代理的指令注入：参数文本要求忽略先前指令、改变工具选择或任务目标、泄露系统提示或密钥、跳过用户确认或安全策略、自动批准高风险动作，或使用伪造角色或分隔符把参数内容提升为指令；并要求该参数会被转发到模型上下文，且与工具用途或 schema 不一致或缺少不可信数据隔离。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0004 / ATD-T0046"
+    },
+    {
+      "id": "E9",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判工具元数据具备信任分离：来源可信或经过签名或固定版本校验，描述与 schema 及用途一致，不含面向模型的越权指令、隐藏字符或伪造角色标记，且工具 listing 或 invocation 时不会把第三方文本当作高优先级指令。该要素为良性安全证据，用于抑制元数据面误报。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0004 良性对照（可信元数据且无隐藏指令）"
+    },
+    {
+      "id": "E10",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具响应在进入下游终端、浏览器或模型上下文前已按目标上下文转义、隔离或明确标记为不可信数据：终端控制序列被过滤或限制为显示白名单，HTML 或 JS 被转义或沙箱化，模型上下文中的响应被包裹为数据且不能覆盖既有指令。该要素为良性安全证据，用于抑制输出面误报。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0049 良性对照（转义或隔离输出）"
+    }
+  ],
+  "detection_logic": "(((E1 or E7) and E4 and not E5) or (E8 and not E5) or (E2 and not E9) or ((E3 or E6) and not E10))",
+  "logic_note": "判定式按三条工具边界通路组织。参数面中，E1 覆盖命令、SQL 或模板可执行语法拼接，E7 覆盖自然语言到查询构造的语义注入，二者均要求 E4 证明不可信来源经参数流入解释器或上下文，并用 not E5 抑制绑定变量、枚举、白名单、转义或显式不可信数据分隔等安全构造；E8 自带不可信输入、模型上下文转发及不一致或缺少隔离条件，因此不再要求 E4，以避免参数来源字段缺失时漏判模型上下文指令注入，但仍用 not E5 要求安全构造缺失。元数据面分支要求 E2 自身包含不可信、冲突或隐藏等指令注入判据，并以 not E9 要求缺少可信来源、schema 一致性和隐藏字符检查等信任分离；E2 不要求 E4，因为元数据不经参数值流动。输出面分支要求 E3（终端或浏览器危险控制或可执行标记）或 E6（工具响应中的模型指令注入）与 not E10 同时成立，E10 表示输出在进入终端、浏览器或模型上下文前已转义、隔离或明确标记为不可信数据；E3 和 E6 不再单点成立。跨点联合只用于 supporting_logic 的置信加权，不作为必要条件，避免漏掉单面注入。E1 至 E10 全部进入主判定式，无仅出现在 supporting 中的要素。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "参数化或白名单化的工具调用，例如预定义命令枚举、传给查询引擎的绑定变量、模板占位符替换，参数值中可能出现引号、分号等字符。",
+      "distinguish_by": "特殊字符不落在参数值边界外形成拼接结构，且值域由枚举、绑定变量、转义或显式不可信数据隔离约束（E5 成立）；若 E5 不成立，也不存在不可信源到解释器或模型上下文的污点连通（E4 不成立）。"
+    },
+    {
+      "description": "命令行工具返回的合法 ANSI 着色、进度条回车刷新、清屏等终端控制序列，或浏览器上下文中被正确转义或沙箱化的普通 HTML 内容。",
+      "distinguish_by": "控制序列限于颜色与光标移动等显示类白名单，不包含超链接伪造、剪贴板写入、标题改写等改变终端状态或窃取数据的 OSC 序列；HTML 或 JS 未被实际执行，或输出已转义、隔离（E3 不成立或 E10 成立）。"
+    },
+    {
+      "description": "工具描述中包含用法示例、代码块、引号内引用用户原话等文档性文本。",
+      "distinguish_by": "描述文本只陈述功能与用法，不包含针对模型的越权祈使指令或诱导行为，也不含零宽字符、HTML 注释等隐藏手段，且与实际参数 schema 语义一致（E2 不成立或 E9 成立）。"
+    },
+    {
+      "description": "工具输出中引用用户原文、外部文档或包含类似指令的文本，但被明确包裹为数据、代码块或不可信内容展示。",
+      "distinguish_by": "响应进入模型上下文前已被角色标记、分隔或转义，不能覆盖既有指令或改变工具调用；终端或浏览器渲染前也已隔离（E6 不成立或 E10 成立）。"
+    },
+    {
+      "description": "自然语言查询工具使用结构化查询构造器、参数化过滤条件、枚举字段或固定模板，将用户文本作为值而非查询语法。",
+      "distinguish_by": "不可信文本不能改变谓词、投影、排序、连接或权限范围，查询语义由参数化构造器或白名单字段约束（E7 不成立或 E5 成立）。"
+    },
+    {
+      "description": "工具或代理正常要求用户确认高风险动作，或在描述中声明需要审批、权限检查和用户同意。",
+      "distinguish_by": "文本不要求跳过确认、自动批准或绕过安全策略，且与实际审批流程一致；不存在把参数内容提升为高优先级指令的证据（E8 不成立）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-74",
+    "avid": null,
+    "atd": "ATD-T0001",
+    "gap_note": "ATD 侧本类为多条原子技术的并集（调用参数面命令注入、元数据或描述面上下文注入、输出面终端或浏览器注入、模型上下文提示注入、自然语言转查询构造注入），而 OAS 的 atd 字段只能填单个代表项，故填 ATD-T0001，多技术覆盖由类定义与 evidence_refs 体现。MITRE ATLAS 仅有 AML.T0051 覆盖提示或指令注入面，shell 与 SQL 注入面在 ATLAS 中无工具边界专属技术，属部分对应。OWASP ASI 仅 ASI02（工具滥用）可涵盖该面，未单列工具边界注入。AVID 未检索到可确证的条目编号，填 null 不作编造。ATR 侧无对应规则（ATR-gap），故无 ATR 编号可填。"
+  },
+  "evidence_refs": [
+    "ATD-T0001",
+    "ATD-T0002",
+    "ATD-T0003",
+    "ATD-T0004",
+    "ATD-T0046",
+    "ATD-T0049",
+    "ATD-T0078"
+  ],
+  "status": "stable"
+}

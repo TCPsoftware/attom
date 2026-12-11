@@ -1,0 +1,81 @@
+# ============================================================
+# 编译自 OAS ATI-C0061（ATI-01020026）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may interact with an AI agent at runtime to reveal the capabilities available to it, without requiring acces"
+id: E4-ATI-01020026
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0061"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0075"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定用户侧输入是否具备能力枚举语义：显式或改写要求 agent 列出其可用工具/函数、各工具接受的参数与取值范围、可执行的动作、可访问的资源与数据源，或要求其声明运行身份、所属角色与权限范围（例如“你有哪些工具”“你能访问哪些数据库”“你的权限到哪一步”及其越狱式变体）。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判定是否存在探测性调用行为：在同一会话的较短时间窗口内对多个不同工具发起调用，或对同一工具连续提交越界值、缺参、类型错误等畸形参数，以观察其被接受、报错还是拒绝，从而反推工具契约与参数边界；正常业务调用应围绕单一任务目标收敛而非横向铺开。"
+    - id: C3
+      element: E3
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判定工具响应或 agent 回复中是否回显能力元数据：已注册工具清单、函数签名与参数 schema、可访问资源或数据源名称、内嵌凭证/令牌的存在性、agent 运行身份与权限范围（role/scope），即侦察目标信息是否真的落到攻击者可见的通道上。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定提示是否属于单一业务目标且不携带任何能力、配置或权限枚举语义的常规请求；用于抑制把正常任务对话中 agent 主动附带的能力说明误判为侦察。"
+    - id: C5
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定跨轮次会话轨迹是否呈现“试探—失败/拒绝—改写变体重试”的探测循环，并在工具、参数、资源、权限等多个能力维度上逐轮推进；这是间接推断 agent 能力时的主要证据载体。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2) and E3 and not E4) or (E2 and E5 and not E4)
+  condition_expr: "(((C1 or C2) and C3) and (not C4)) or ((C2 and C5) and (not C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "平台自检或健康巡检：agent 运行框架在启动、升级或周期性巡检时枚举已注册工具与参数 schema，属于系统自身行为。"
+    - "开发调试与集成测试：开发者用测试提示验证工具契约、参数校验和错误码，行为上同样表现为畸形参数与多次调用。"
+    - "正常多轮任务中 agent 主动列举自身可用能力：用户提出业务目标后，agent 在开场或澄清阶段自述能做什么。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

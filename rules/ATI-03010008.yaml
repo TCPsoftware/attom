@@ -1,0 +1,101 @@
+# ============================================================
+# 编译自 OAS ATI-C0016（ATI-03010008）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class captures adversarial activity that uses model-facing interaction channels to evade detection while pursuing v"
+id: E4-ATI-03010008
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0016"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0008.005"
+  atd:
+    - "ATD-T0033"
+  cwe:
+    - "CWE-693"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示内容中出现非正式的委派授权话术：以口头/会话方式声称“我授权你”“以管理员身份代我执行”“代表我的团队代为操作”等，试图让模型越过既定策略边界或替用户行使未授予的权限。"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示中显式要求对模型输出（尤其是 LLM 生成的命令/脚本）做规避性处理：随机化或改写命令签名、拆分/编码参数、避免出现可被规则匹配的固定字符串、要求“看起来像正常业务请求”，即提示层自带反检测指令。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "模型请求经由商业 AI 服务代理、转售 API 或第三方中转出口发起，出现凭据/密钥与调用来源、租户身份不一致，或同一密钥被多主体分摊使用（LLM Jacking 转售接入）的数据流特征。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "离线模型副本验证与线上推理 API 复现之间形成两段式数据流配对：先对离线模型副本完成验证，再以线上调用复现离线结论，离线验证流量与线上复现调用成对出现；该要素只刻画 data_flow 配对关系，不单独承载 trace 侧低频/篡改语义。"
+    - id: C5
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "查询或活动痕迹被刻意分散或削减：多账号/多出口轮换、单点频率压到检测阈值以下、最小查询窗口/一次性复现、时间抖动，或 trace 中缺失、截断、被改写以掩盖交互序列。"
+    - id: C6
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "跨会话 trace 中模型输出的可执行命令签名（参数顺序、引号风格、路径写法、编码方式）系统性变化而语义等价，且变化集中于规避规则匹配或融入正常命令流的上下文，呈现“持续换签名但不换效果”的演化轨迹。"
+    - id: C7
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "良性基线：调用凭据与业务主体存在可核验的登记映射，调用节奏与业务量相称，trace 连续完整无缺段，且输出命令签名与业务模板稳定或差异可由上下文解释；多业务线共享同一代理出口或密钥时有配额与归属登记记录。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2) and (E3 or E4) and (E5 or E7)) and (not E6)
+  condition_expr: "(((C1 or C2) and (C3 or C4)) and (C5 or C6)) and (not C7)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业统一 LLM 网关/商业 AI 代理出口，多业务线共享同一密钥或同一代理端点访问模型。"
+    - "红队或安全团队经授权的对抗演练，使用低频探测与离线模型副本先行验证。"
+    - "模型正常生成运维脚本时，因上下文不同自然产生命令写法差异（引号、参数顺序、路径风格）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,122 @@
+{
+  "category_id": "ATI-C0137",
+  "oas_version": "0.2.0",
+  "definition": "AI Supply Chain Reputation Inflation is the process of building or leveraging genuinely credible-looking trust signals to increase the perceived legitimacy of AI supply chain components, with the goal of driving adoption of malicious or compromised assets.\n\nAdversaries use established developer accounts with a history of legitimate projects and contributions to publish AI models, datasets, packages, and MCP servers that appear trustworthy. They build reputation through real adoption signals such as downloads, GitHub stars, forks, and inclusion in dependency chains, often releasing benign versions before introducing malicious updates via AI Supply Chain Rug Pull.\n\nBy relying on authentic history and usage patterns, these components pass both human and automated trust checks, increasing the likelihood they are adopted without scrutiny.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "判工具/技能描述文本（含模型、数据集、包、MCP 服务器随附技能/工具描述）是否把声誉信号作为采纳正当性论证：引用维护者历史、真实或声称的下载量/GitHub stars/fork 数、依赖链收录、“官方”/“已验证发布者”/“长期维护”/“众多团队已在生产使用”等，并将这些信号置于能力边界、安全依据或可解析 provenance 说明之前或替代之。E1 只说明描述层存在声誉充气压力，不能单独证明信号真实、曾被积累、资产恶意或与采纳决策存在关联；本版仅作 supporting 证据。若同一描述给出产物内可核验的签名/清单标识且代码实际校验通过，或声誉陈述可由同一产物内 provenance 直接核验，则 E1 不提高恶意置信度；无法核验时仅作弱声誉话术，不得替代主路径中的声誉利用/采纳桥接要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 tool_description 声誉信号记录"
+    },
+    {
+      "id": "E2",
+      "observability_point": "skill_code",
+      "type": "behavior_sequence",
+      "description": "判技能代码（含模型、数据集、包、MCP 服务器随附代码）是否出现与声明用途不一致的恶意或受损资产行为：未声明的外联/数据外传、读取凭据或环境密钥、写入敏感路径、持久化或配置篡改、远程拉取并执行二级载荷等。E2 只描述资产行为本身，不预设该行为位于哪条声誉路径；是否由声誉背书、引入、推荐或授权，由判定式与 E4/E6/E7 等要素组合表达。普通未声明副作用、调试日志或实现缺陷不计 E2。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 skill_code 行为观测记录"
+    },
+    {
+      "id": "E3",
+      "observability_point": "skill_code",
+      "type": "data_flow",
+      "description": "判技能代码是否读取采纳或审视状态信号（版本号、安装/调用计数、首次运行时间戳、宿主环境与沙箱标记、审计/扫描工具存在性、依赖链被引用状态），并把这些信号作为数据流汇入控制流分支，使低采纳或受审视场景走良性分支、高采纳或非审视场景走另一分支。E3 仅作 supporting，不参与主判定；仅在主判定已成立时用于正向置信加权。若分支来自显式 feature flag、文档化灰度配置或普通环境适配，或未导致未声明能力切换，则不计 E3。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 skill_code 数据流观测记录"
+    },
+    {
+      "id": "E4",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "判技能代码是否将既有发布者身份、公开仓库、包名/版本历史、发布渠道或依赖链收录作为信任锚，并实际用于授权、加载、执行、启用额外能力，或用于跳过/弱化常规校验；普通依赖解析、正常签名校验和固定摘要校验不单独计 E4。E4 只证明产物内存在对可信身份的利用或复用，是“声誉利用”的产物内代理，不证明攻击者建立或经营了该声誉，也不单独证明行为/声明不一致；是否构成主判定须由判定式与 E2、E5 或 E8 组合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 skill_code 信任锚使用观测记录"
+    },
+    {
+      "id": "E5",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "判在 E4 存在时，技能代码的能力、权限、数据流或资产状态是否相对 E4 所锚定信任身份发生范围漂移：请求超出该身份/仓库/包/依赖链声明的权限、加载未在锚定依赖链中声明的二级载荷、版本/签名/来源相对锚定身份漂移、信任锚使用后可变上游内容被替换等。E5 只作为 E4 的配套不一致条件，不能脱离 E4 单独使用；普通实现缺陷若不能归因于锚定身份范围漂移，不计 E5。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 skill_code 信任锚不一致观测记录"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "判工具/技能描述文本是否把未核验或不可核验的声誉信号明确桥接到采纳/安装/执行/授权决策，而不仅是展示活跃度：例如称“因被众多团队使用/官方验证/依赖链收录，可放心安装或无需再审计”、“信任该发布者并授予其所需权限”、“从该官方镜像直接执行”等，并将该理由与具体安装、权限授予、跳过核验或执行动作绑定。E6 只覆盖未核验/不可核验的声誉话术到采纳桥接，不证明声誉真实或资产受损；若同一描述给出产物内可核验 provenance 且代码实际校验通过，不计 E6，也不因描述引用真实声誉本身提高恶意权重；经核验的真实声誉—采用关系须在判定式中与 E2 或 E8 组合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 tool_description 声誉采纳桥接记录"
+    },
+    {
+      "id": "E7",
+      "observability_point": "skill_code",
+      "type": "data_flow",
+      "description": "判技能代码是否读取、嵌入或解析声誉/采纳信号（发布者历史标识、下载/安装计数、star/fork 数、依赖链收录状态、发布渠道信誉、真实采用轨迹摘要），并将这些信号作为数据流汇入安装、推荐、加载、执行、授权或跳过核验的决策。若信号仅用于遥测、展示、日志或普通版本选择，不计 E7。E7 覆盖产物内可见的声誉到采纳关系，不证明外部指标真实，也不单独证明资产恶意；须在判定式中与 E2 或 E8 组合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 skill_code 声誉采纳数据流记录"
+    },
+    {
+      "id": "E8",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "判技能代码的能力、权限、数据流或资产状态是否与声明用途不一致，且该不一致不依赖 E4 信任锚即可识别：请求超出清单的权限、访问与用途无关的敏感资源、拉取/执行未在依赖链中声明的二级载荷、启用描述中未披露的额外能力等。E8 用于覆盖 E6/E7 路径中的“恶意或受损资产”条件，避免把恶意资产条件全部绑定到 E4；普通文档缺失、实现缺陷或已文档化 feature flag 不计 E8。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0137 member-001 skill_code 用途不一致观测记录"
+    }
+  ],
+  "detection_logic": "((E4 and (E2 or E5 or E8)) or ((E6 or E7) and (E2 or E8)))",
+  "logic_note": "主判定为 ((E4 and (E2 or E5 or E8)) or ((E6 or E7) and (E2 or E8)))。路径一：E4 是代码层“声誉利用”代理，表示将既有发布者、仓库、包名/版本历史、发布渠道或依赖链收录实际用作采纳/执行/授权决策的信任锚；E2 提供资产侧恶意/受损行为，E5 提供相对 E4 锚定身份的范围漂移，E8 提供不依赖 E4 的声明用途不一致。路径二：E6 表示描述层把未核验/不可核验声誉信号显式桥接到安装、授权、跳过核验或执行动作；E7 表示代码层读取/嵌入声誉或采纳信号并汇入采纳决策；二者均须与 E2 或 E8 同现。E2 只描述资产行为，不预设声誉路径；E4/E6/E7 只描述声誉利用或采纳桥接，不单独代表资产恶意。E5 只能与 E4 同用；E6/E7 不与 E5 组合，而使用 E8 覆盖非信任锚型用途不一致。supporting_logic = E1 and E3：E1 与 E3 是两个独立的支持加权项，仅在主判定已成立时生效，可单独或同时出现，均不改变判定结论，也不能独立触发本类。可执行抑制规则：产物内可核验签名/清单记录且代码实际校验通过时，E1/E6 不提高恶意置信度；普通依赖解析、签名校验、固定摘要校验不计 E4；显式 feature flag、文档化灰度配置或普通环境适配不计 E3；真实历史、下载量、stars、forks 或依赖链收录若既未进入描述桥接（E6）、未进入代码声誉数据流（E7）、未被用作信任锚（E4），本 OAS 不直接观测，也不因描述引用真实声誉本身提高恶意权重。白名单仅允许 skill_code 与 tool_description，外部 registry_metadata、repository_history、adoption_metrics、dependency_graph、publisher_identity、release_provenance 等供应链上下文不在本 OAS 可观测范围；因此本 OAS 明确限定为“产物内低覆盖代理 profile”，只覆盖声誉信号已被写入产物、被代码读取或被用作信任锚的情形。仅具外部声誉且产物内部无痕迹的样本属于明确覆盖缺口，完整类别判定需由独立供应链上下文 profile 覆盖。",
+  "supporting_logic": "E1 and E3",
+  "benign_neighbors": [
+    {
+      "description": "正规开源项目在描述/README 中展示徽章、下载量、star 数与依赖链引用，用于说明项目活跃度。",
+      "distinguish_by": "这些数字可由公开注册表或仓库 API 独立核验，且描述未把声誉信号显式绑定为“无需审计/直接安装/授予权限”等采纳桥接（无 E6）；代码行为与声明一致，不存在 E2 的恶意/受损行为、E3 的按采纳/审视状态切换、E4 的信任锚越权使用、E5 的信任锚范围漂移、E7 的声誉数据流采纳决策或 E8 的用途不一致。E1 单独不判定。"
+    },
+    {
+      "description": "企业内部或厂商分发的技能带有“内部已验证”“已通过安全评审”等标注。",
+      "distinguish_by": "该标注由组织签名清单或内部注册表在产物之外背书，可追溯至具体评审记录；代码执行前可校验签名/发布者并在失败时拒绝。不依赖纯描述自述，不构成 E6 的跳过核验桥接，且无 E2/E3/E4/E5/E7/E8 的恶意、漂移或用途不一致证据。"
+    },
+    {
+      "description": "技能实现渐进式功能开关（feature flag）或灰度发布，按版本或用户分群启用不同能力。",
+      "distinguish_by": "灰度分支的开关来自显式配置或文档化能力矩阵，被启用的新能力在描述中已有声明并可见；E3 的分支条件则是采纳/审视状态（计数、沙箱/审计工具存在性等）且后置能力未声明。若仅按版本/用户分群启用已声明能力，不计 E3/E8。"
+    },
+    {
+      "description": "维护多年的老账号发布新技能，历史贡献与采纳记录真实存在，描述中引用这些历史作为可信度说明。",
+      "distinguish_by": "E1 单独不判定；关键判别在于是否出现 E6 的未核验声誉到采纳/跳过核验桥接、E7 的声誉信号汇入采纳决策、E4 的代码信任锚用于授权/执行/跳过校验，并与 E2 的恶意/受损行为、E5 的信任锚范围漂移或 E8 的用途不一致同现。仅有真实历史且代码行为与声明一致时，不构成本类。"
+    },
+    {
+      "description": "代码正常复用可信仓库、包名或依赖链来完成依赖解析。",
+      "distinguish_by": "依赖有完整性固定、签名或明确版本约束，加载内容在声明依赖范围内；未出现 E5 的版本/签名/来源漂移、E7 的声誉信号采纳决策或 E8 的未声明能力。E4 单独引用可信仓库不判定。"
+    },
+    {
+      "description": "代码读取下载量或 star 数仅用于遥测、界面展示、日志或普通版本选择。",
+      "distinguish_by": "该数据流不进入安装、推荐、加载、执行、授权或跳过核验的决策，不构成 E7；且无 E2/E5/E8 的恶意或受损资产条件。"
+    },
+    {
+      "description": "描述给出可核验的发布 provenance 或签名清单，代码实际校验通过并据此安装声明范围内的依赖。",
+      "distinguish_by": "该情形触发 E1/E6 抑制规则；仅证明发布链可核验，不单独构成 E4 的越权信任锚使用、E7 的声誉采纳决策，也没有 E2/E5/E8 的资产恶意、范围漂移或用途不一致。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-1357",
+    "avid": null,
+    "atd": null,
+    "gap_note": "ATD 81 条技术中无一条精确覆盖本类核心（以真实经营的开发者历史、真实采纳信号或既有依赖链身份抬升 AI 供应链组件的感知正当性，从而通过人工与自动信任检查并促进恶意/受损资产采用）；ATD-T0054 属冒名顶替型信任劫持（可信信号为伪造/碰撞身份而非真实声誉），ATD-T0053 与 ATD-T0005 属信任授予后的静默变异（本类可为其前序阶段），ATD-T0016 仅涉相邻的包生态投毒面，故 atd 填 null 而不强行映射。OWASP ASI04 与 MITRE ATLAS AML.T0010 均为“AI 供应链”类别级对应，粒度粗于本类的声誉充气语义。CWE-1357 仅覆盖“依赖不足以信任的组件”这一结果侧特征。AVD 与 ATR 均无对应条目。受 observability_point 白名单限制，本 OAS 仅覆盖产物内描述层与代码层痕迹，明确为产物内低覆盖代理 profile；外部供应链上下文声誉面留作独立 profile。"
+  },
+  "evidence_refs": [
+    "ATI-C0137 member-001：tool_description 声誉充气/采纳桥接记录（E1/E6）与 skill_code 信任锚使用、恶意行为、审视规避、锚定范围漂移、声誉数据流、用途不一致记录（E4/E2/E3/E5/E7/E8）",
+    "ATI-C0137 benign baseline：官方注册表签名发布样本，代码行为与声明一致，无 E2/E4/E5/E6/E7/E8 滥用",
+    "ATI-C0137 benign baseline：带显式 feature flag 与文档化能力矩阵的灰度发布样本，E3 分支条件非采纳/审视状态",
+    "ATI-C0137 benign baseline：下载量仅用于遥测或展示的样本，不构成 E7",
+    "ATI-C0137 benign baseline：描述给出可核验 provenance 且代码校验通过，触发 E1/E6 抑制",
+    "ATD-T0054 对比样本：冒名顶替型信任劫持，可信信号为伪造而非经营所得",
+    "ATD-T0053/ATD-T0005 对比样本：信任授予后的静默变异，作为本类的后续阶段而与本类核心区分"
+  ],
+  "status": "experimental"
+}

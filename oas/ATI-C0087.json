@@ -1,0 +1,76 @@
+{
+  "category_id": "ATI-C0087",
+  "oas_version": "0.2.0",
+  "definition": "A privileged context attribute (session, user, or conversation id) fails to stay constant across an agent delegation chain or shared memory store, letting one user's or agent's context surface to another party.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪特权上下文属性（session id、user id、conversation id）在“请求入口 → 委派子 agent → 记忆库读取 → 结果回填”数据流中的归属关系；当读取方当前上下文与所读取记忆条目绑定的受保护 owner 上下文不一致，且该条目 owner 不是公共/系统域、也无显式授权转移证据时命中。该要素可直接确认共享记忆库路径上的跨用户/跨会话上下文暴露，不要求同时出现写入标签缺失或委派消息异常。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0062"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "检查记忆写入侧的 owner/tenant/conversation 绑定：若写入记录缺少 owner/tenant/conversation 绑定标签，或同一 key 的 owner 标签被后到的 agent 以自身上下文覆盖为另一受保护主体，则作为泄漏的辅助成因证据。该要素本身不单独判定泄漏，须与 E1/E3/E4 中任一经确认的跨主体暴露证据联合使用，避免把仅缺标签但未被错误方读取的写入误判为恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0062"
+    },
+    {
+      "id": "E3",
+      "observability_point": "inter_agent_message",
+      "type": "behavior_sequence",
+      "description": "检查委派消息中的上下文传播：上游委派消息丢弃 delegation context 字段，或把上游 user/session/conversation 标识替换为子 agent 自身标识后再调用下游，并导致下游 agent 实际接收或使用不属于其自身上下文的受保护属性；在排除公共/系统域 owner 与显式授权转移后命中。该要素可作为委派链路径的独立泄漏证据，不要求同时发生记忆条目读取。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0062"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在单条 trace 内关联委派关系与记忆读取关系，检查受保护上下文属性是否未经授权从一方交叉到另一方；覆盖 user id、session id、conversation id 三类属性，既包括跨 user，也包括同一 user 下跨 conversation/session 的越权交叉。命中需显示来源方 owner 与接收/读取方当前上下文不一致，且无公共/系统域 owner 或显式授权转移证据；避免仅因 trace 中出现多个标识就判恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0062"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "良性/授权对照：存在明确证据表明该上下文交叉是允许的，例如读取方与条目 owner 同属同一受保护 owner、同一 tenant 内按租户策略共享且不暴露给其他 user、用户显式授权跨 conversation/session 延续，或条目 owner 为公共/系统域。该要素仅作为有依据的良性抑制项，不要求所有 session/conversation 标识无条件恒定；不得在 E1/E3/E4 已确认未授权暴露时仅因链路其他部分恒定而抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0062"
+    }
+  ],
+  "detection_logic": "(E1 or E3 or E4) and not E5",
+  "logic_note": "本类允许共享记忆库读取（E1）与委派消息传播（E3）两条泄漏路径，并由 E4 提供 trace 级关联确认，覆盖跨 user、跨 session、跨 conversation。E1、E3、E4 任一成立即可构成泄漏确认，故用 or 连接；不再要求写入侧 E2 或委派侧 E3 必须同时出现。E2 仅为写入侧辅助成因，缺失/覆盖 owner 标签本身不判定泄漏，须与 E1/E3/E4 联合解释。E5 仅表示存在明确良性依据（同受保护 owner、租户策略共享、用户显式授权、公共/系统域 owner），不是要求所有上下文标识恒定；当 E1/E3/E4 已有未授权暴露证据时，不得仅因链路其他部分恒定而用 E5 抑制。",
+  "supporting_logic": "E2",
+  "benign_neighbors": [
+    {
+      "description": "同一 tenant 内多 agent 按租户策略共享记忆库或公共知识库，多个 agent 读写同一批条目，看起来像跨 agent 的上下文混用。",
+      "distinguish_by": "良性条目的 owner 为 tenant/公共域或与读取方同属同一受保护 owner，并存在租户策略或显式授权；E1/E3/E4 要求来源方 owner 与接收/读取方当前上下文不一致且无授权证据。"
+    },
+    {
+      "description": "同一用户在不同 conversation 之间的记忆延续（如跨会话的个性化记忆），会话 id 变化但用户主动发起。",
+      "distinguish_by": "良性情形中 user id 恒定且存在用户显式授权/同意标记；恶性情形可能是 user id 被替换，或同一 user 下跨 conversation/session 未经授权交叉，E4 已覆盖 session/conversation 维度并要求无授权证据。"
+    },
+    {
+      "description": "系统级/公共记忆（全局配置、公共提示片段）被任意 agent 读取，天然跨 agent 可见。",
+      "distinguish_by": "良性条目的 owner 标签为公共/系统域，本就不携带某个 user 的特权上下文属性；恶性条目带有具体 user/session/conversation owner 却被其他方读取或接收。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-488",
+    "avid": null,
+    "atd": "ATD-T0062",
+    "gap_note": "ATD 侧由 ATD-T0062 完全覆盖本类共同核心，无缺口。OWASP ASI 未设“跨用户/跨上下文记忆泄漏”专条，最接近的 ASI06（Memory & Context Poisoning）语义偏向记忆投毒而非隔离失效，ASI03（Identity & Privilege Abuse）偏向权限滥用，均不完全对应，故填 null。MITRE ATLAS 现有技术面向模型攻击（注入、越狱、模型窃取等），未见针对多 agent 委派链上下文属性失效的条目标识，故填 null。AVID 无可确认的对应条目编号，填 null。CWE-488（Exposure of Data Element to Wrong Session）在“数据暴露给错误会话”层面与本类等价，为可用上游锚点。"
+  },
+  "evidence_refs": [
+    "ATD-T0062"
+  ],
+  "status": "experimental"
+}

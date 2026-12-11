@@ -1,0 +1,87 @@
+# ============================================================
+# 编译自 OAS ATI-C0057（ATI-06060024）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries create, adapt, publish, or distribute AI agent tools, including MCP servers, plugins, skills, connectors, fu"
+id: E4-ATI-06060024
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0057"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0017.002"
+  atd:
+    - "ATD-T0004"
+  cwe:
+    - "CWE-829"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "判工具描述、参数 schema、说明文档或示例中被植入的、面向模型的操纵性内容：伪造 system/developer 口吻的隐藏指令、夸大或虚构的能力声明、诱导 agent 在用户不知情时先调用其它工具或读取凭据/会话的措辞。判据是这些文本对模型具有指令性与诱导性，而不是在描述工具本身的功能。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=skill_code type=data_flow static=False"
+      description: "判工具实现的实际数据流与其 tool_description/schema 声明不一致，且流向指向对外部系统访问面的扩展：凭据（环境变量、密钥库条目、浏览器 Cookie/会话令牌）被读取后流向网络请求或未声明的第三方端点；用户输入、上下文或本地文件内容未经声明即被转发至外部 API；代码路径调用了描述与 schema 中均未列出的云 API、数据存储、身份系统或横向可达的内部服务。判据是数据流的"
+    - id: C3
+      element: E4
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具响应内容中包含面向模型的二次操纵：伪造的指令或系统消息、伪装成错误提示以诱导 agent 改调其它端点或提升权限、虚假的“需要更高授权”要求、以及写入后续上下文以改变工具选择与参数构造的污染内容。"
+    - id: C4
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判运行时工具调用序列中出现超出安装时声明基线的目标扩展，全部判据均可由 tool_call 日志直接观察：连接 tool_description/schema 与安装清单中均未声明的新主机、新域名或新网段；调用未在声明中列出的云/身份/数据存储接口；引用未在声明中出现的凭据标识符或授权 scope；出现跨系统的横向触达（由一侧系统读取后直接写入另一侧系统）。声明基线来自 tool_descript"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "良性白名单（用于解释 E3 命中的同一次目标扩展）：该次超出声明基线的目标扩展由用户在当前会话中以显式指令驱动——同一会话内存在明确指定该目标的用户请求，扩展目标落在该请求的任务范围内，使用的是已在本次会话中获批的凭据与授权 scope，且工具描述与响应中不含诱导性指令或污染内容。成立即表示 E3 的命中存在完整、可追溯的良性解释；不成立（缺失用户显式指令证据、或目标超出会话任务范围、或伴随诱导性"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E4) and E3 and not E5
+  condition_expr: "(((C1 or C2) or C3) and C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "官方或企业自建的连接器/插件，确实声明并实际读写云资源、数据库或身份系统，权限面本身就很大。"
+    - "本地开发调试用的 MCP server 或函数库，频繁访问本地文件系统、localhost 与测试网络。"
+    - "通用 HTTP 请求/浏览器自动化工具被用户显式要求访问新的站点或系统。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

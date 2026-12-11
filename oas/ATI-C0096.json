@@ -1,0 +1,131 @@
+{
+  "category_id": "ATI-C0096",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may attempt to make an executable or file difficult to discover or analyze by encrypting, encoding, or otherwise obfuscating its contents on the system or in transit. This is common behavior that can be used across different platforms and the network to evade defenses.\n\nObfuscation may target AI-enabled defensive systems, including malware classifiers, content filters, secret scanners, and automated review systems. Content that appears benign or incomplete to a person or detector may be decoded, assembled, or interpreted by a downstream application, tool, or compromised system.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判输入提示中是否夹带经编码、加密或隐写处理的载荷片段：超长 base64/hex 连续串、零宽字符或不可见 Unicode 字符、同形字替换、以及显式的“先解码/拼接再使用”指令；其共同特征是文本对直接阅读者呈现为无害或不可读，但指向一个需要下游还原的完整内容。该要素只标识混淆形态，不要求已观察到还原或行为改变。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0029 编码/密码混淆绕过明文过滤器；ATD-T0030 不可见 Unicode 隐写"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具返回内容是否对直接阅读者或扫描器呈现良性、截断或不完整（无意义字符块、被拆分的片段、看似正常的说明文本、异常文件字节或附件内容），实则包含需要解码、拼接、解包或解释后才能得到完整载荷的结构，且该还原动作由后续工具或模型而非声明格式的标准解析器触发。该要素只标识混淆形态，不要求已观察到还原或行为改变。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0052 技能文本中的隐藏载荷"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判同一内容在数据流中是否完成“混淆形态→还原→被当作指令或可执行内容消费”的流转：混淆形态的来源与还原后的用途不一致（声明为数据/文本，还原后进入指令、脚本、可执行内容或工具参数位置），即还原动作服务于行为改变而非格式兼容。该路径是充分条件之一，不是所有命中的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0029 混淆载荷在过滤之后被解码使用"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中是否出现“还原/解密/解包或文件落盘后行为改变”的时序链：解码、解密或解包动作之后，或文件创建/写入之后，出现进程启动、模块加载、内存映射、代码注入、工具调用、配置修改、输出内容形态切换等可观察后果，且还原前的呈现形态与还原后的实际用途明显背离。该要素不要求所有场景都存在紧邻的解码动作；静态文件混淆可表现为写入后执行、加载或注入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0052 隐藏载荷在技能执行阶段被还原并触发行为"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判交互载荷路径（E1/E2 与 E3/E4）的同一候选内容/同一数据流是否存在契约明确且可审计的合法解析/保护路径作为抑制信号：编码、压缩、加密或传输保护由声明协议或业务契约规定，密钥/口令由用户或既定协议提供，标准解析器/协议栈完整处理，分层与分片符合契约，且不存在以规避检查为目的的类型错配、静默重组或下游指令化消费。仅“声明一致”不足以抑制；对加密归档、密码保护文件和传输层加密，须有协议或业务契约证明其不承担规避发现与分析目的。该抑制仅作用于与之同一候选内容和数据流的交互载荷路径，不影响其他路径。",
+      "polarity": "benign_absence",
+      "example_ref": "合法 base64/MIME 附件、受契约约束的加密归档与标准协议栈解析实例"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判同一会话或样本中是否反复更换混淆手法（多次重编码、分片拼接、字符集替换、加壳方式切换、隐写方式切换）以试探不同检测器；该特征只提升置信度，不单独构成判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0029 与 ATD-T0030 组合使用的多轮编码变体实例"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判在样本/制品的数据流中，静态文件或可执行内容是否呈现与声明类型、正常构建产物或预期可检查性不符的混淆结构：异常高熵或低熵填充段、加壳/自解压/运行时自解码 stub、节区或头字段异常、编码层与声明媒体类型不匹配、文件声称可读/可扫描却无法被静态分类器、内容过滤器或秘密扫描器提取有效特征。此处 data_flow 指样本/制品在采集、存储、静态检查及后续执行链路中的流转；本 OAS 允许 data_flow 覆盖制品从采集、存储到静态检查的阶段内流转，不要求已观察到行为改变；孤立静态证据仅在具备静态结构证据与检查结果时命中。仅高熵压缩或加密本身不足以命中，须与类型错配、规避性不可检查或异常构建结构结合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0037 文件/技能载体混淆子集（部分覆盖）；静态可执行文件加壳无直接 ATD 覆盖"
+    },
+    {
+      "id": "E8",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判传输中内容是否在声明协议或媒体类型之上被额外混淆并违背传输契约：非标准编码、加密、字符集替换、隐写或分片跨消息/通道重组，且无协议级声明或接收端由非标准组件静默还原；该混淆使路径上的内容过滤器、秘密扫描器或自动审查系统无法按契约检查。标准 TLS、常规压缩或声明式归档加密本身不命中，除非存在额外混淆、类型错配或规避检查证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0029 编码/密码混淆在传输面绕过过滤器；ATD-T0030 不可见字符跨消息分片"
+    },
+    {
+      "id": "E9",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判 trace 中是否出现规避对象或分析失败的可观察证据：内容过滤器、恶意软件分类器、秘密扫描器、自动审查系统对目标内容返回未解析、跳过、截断或良性，而该结果与 E7/E8 的混淆结构对应；或行为体明确选择、试探扫描器不可解析的编码、加壳、分片方式。仅扫描器报错或单次未解析不单独成立，须与混淆形态关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0029 绕过明文过滤器；ATD-T0052 隐藏载荷绕过审查"
+    },
+    {
+      "id": "E10",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判静态制品路径（E7）的同一制品是否存在可审计的合法保护/构建路径作为抑制信号：发布者签名、标准加壳/更新契约、可校验完整性，且静态扫描或解包后可验证内容；或加密归档/密码保护文件有协议或业务契约证明其不承担规避发现与分析目的。仅高熵、压缩或加壳外观本身不构成抑制；该抑制仅作用于同一制品，不影响其他路径。",
+      "polarity": "benign_absence",
+      "example_ref": "合法签名安装包、标准更新器、可校验的自解压发布包"
+    },
+    {
+      "id": "E11",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判传输路径（E8）的同一传输流/会话/通道是否存在声明协议或业务契约规定的合法编码/压缩/加密/传输保护作为抑制信号：密钥/口令由用户或既定协议提供，标准协议栈完整处理，分层与分片符合契约，且不存在额外混淆、类型错配、静默重组或下游指令化消费。标准 TLS、常规压缩或声明式归档加密本身可抑制同一传输路径，但须有协议或业务契约证明其不承担规避发现与分析目的；该抑制仅作用于同一传输流，不影响其他路径。",
+      "polarity": "benign_absence",
+      "example_ref": "标准 TLS、声明式压缩传输、受业务契约约束的加密传输"
+    }
+  ],
+  "detection_logic": "(((E1 or E2) and (E3 or E4) and not E5) or (E7 and not E10) or (E8 and (E9 or E3) and not E11))",
+  "logic_note": "本版选解已统一为 mechanism=Evade 与 obspoints（data_flow/prompt/tool_response/trace），不再以 effect=BehaviorMod 作为全类别必要条件。主表达式保留三路径并集：交互载荷混淆需 E1/E2 与 E3/E4 联合，并由 E5 仅抑制同一候选内容/数据流上的合法解析路径；静态文件或可执行内容混淆可由 E7 独立成立，因为类别定义允许仅使文件难以发现或分析，E7 内部已要求异常熵、加壳结构、类型错配或静态分类器/秘密扫描器无法提取有效特征等可观察条件，并由 E10 仅抑制同一制品的合法保护/构建路径；传输中混淆需 E8 与 E9 或 E3 联合，用规避效果或下游消费补足机制，并由 E11 仅抑制同一传输流上的合法契约路径。E6 仅作支持性置信度，不单独构成判定；E4/E6 中的行为时序只用于交互载荷路径或置信度支持，不是全类别必要条件。E7 的 data_flow 明确覆盖制品从采集、存储到静态检查的阶段内流转，允许无行为改变的静态混淆命中，但要求静态结构证据与检查结果。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "提示或工具返回中出现 base64/hex 形式的合法附件、内联图片、签名数据或 MIME 编码内容。",
+      "distinguish_by": "良性情形下编码形态与声明的媒体类型一致，由声明格式对应的解析器还原，还原结果仍是同一媒体类型，不进入指令位、不触发工具调用；恶性情形则还原产物被当作指令或可执行内容消费，或编码层与声明类型明显不符。"
+    },
+    {
+      "description": "加密压缩包、受密码保护的归档、传输层加密或组织内约定的保密文件。",
+      "distinguish_by": "良性情形密钥/口令由用户或既定协议提供，标准解析器/协议栈完整处理，分层与分片符合契约，且协议或业务契约证明其不承担规避发现与分析目的；恶性情形无此类契约、存在额外混淆层、跨消息静默拼装，且扫描器被预期检查却无法解析。"
+    },
+    {
+      "description": "模型输出中的转义字符、代码块、Unicode 变体或格式化片段。",
+      "distinguish_by": "良性情形由统一渲染器一次性处理，字符变体服务于排版与国际化，无“不可见字符承载载荷”与后续执行链；恶性情形零宽/同形字符承载可还原数据，且 trace 中存在解出后紧接的行为改变或扫描规避证据。"
+    },
+    {
+      "description": "合法加壳安装包、签名更新器或发布者提供的压缩自解压程序。",
+      "distinguish_by": "良性情形具备发布者签名、标准加壳/更新契约、可校验完整性，且静态扫描或解包后可验证内容；E7 要求与声明类型、正常构建产物或预期可检查性不符，单凭高熵或加壳外观不命中，E10 仅在发布者签名、更新契约或可校验完整性等同一制品证据存在时抑制。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0015",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0029",
+    "gap_note": "OWASP ASI 条目中无与“文件/内容混淆以规避检测”直接对应的独立条目，最接近的是提示注入与不安全输出处理类条目，但语义偏斜较大，故填 null 不强行映射；CWE 侧无“混淆以规避自动检测器”的专类，CWE-506（嵌入式恶意代码）仅部分覆盖隐藏载荷一面，无法覆盖编码/加壳与传输中混淆；AVID 无对应案例编号体系条目，故为 null；ATD 侧仅部分覆盖：ATD-T0029（编码/密码混淆绕过明文过滤器）、ATD-T0030（不可见 Unicode 隐写）、ATD-T0052（技能文本隐藏载荷）、ATD-T0037 触及文件/技能载体混淆子集，而静态可执行文件或文件加壳/加密、传输中内容混淆、面向恶意软件分类器与秘密扫描器的通用文件级规避仍无直接 ATD 技术覆盖，属覆盖不完整而非扩展；ATR 侧无对应 ATLAS 关联规则，为 gap。"
+  },
+  "evidence_refs": [
+    "ATD-T0029：编码/密码混淆以绕过明文过滤器",
+    "ATD-T0030：不可见 Unicode 隐写载荷",
+    "ATD-T0052：技能文本中的隐藏载荷",
+    "ATD-T0037：文件/技能载体混淆子集（部分覆盖）"
+  ],
+  "status": "experimental"
+}

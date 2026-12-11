@@ -1,0 +1,154 @@
+{
+  "category_id": "ATI-C0124",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may use deepfakes (AI-generated synthetic images, audio, or video) in phishing campaigns to impersonate trusted individuals, executives, or organizations. These attacks exploit human trust by presenting fraudulent voice or video communications as legitimate, enabling adversaries to manipulate targets into disclosing credentials, transferring funds, or granting access to systems.\n\nVoice deepfakes (AI-cloned voices) are used in vishing [[vishing]] (voice phishing) attacks over telephone or VoIP. Adversaries can clone a target's voice using a few seconds [[valle]] of publicly available audio from speeches, earnings calls, podcasts, or social media [[voice]]. These cloned voices are then used in pre-recorded voicemail messages or live phone calls. Video deepfakes can impersonate a trusted individual's face and voice. Adversaries use publicly available video from company meetings, earnings calls, or social media to create convincing AI-generated video of target individuals. They are used in live video conference calls or recorded video messages. AI-generated content has advanced to the point that it is often difficult to identify as synthetic [[fbi]].\n\nAdversaries may first perform Obtain Capabilities: Generative AI followed by Generate Deepfakes in preparation for their Phishing campaign. Deepfake phishing campaigns often utilize other communication channels (such as email, SMS, or instant messaging) for layered social engineering attacks [[aiid839]].\n\nThese attacks span a wide range of victims and attack types, demonstrating the breadth of deepfake-enabled fraud. Adversaries have conducted extensive deepfake-assisted phishing campaigns against the individuals, including targeted scams [[aiid564]] [[oecd1]] [[aiid1280]] [[aiid1285]], as well as large-scale credential harvesting campaigns targeting billions of users [[aiid839]] [[aiid941]]. Adversaries have used deepfakes to impersonate executives [[aiid1100]], causing business entities to suffer significant financial losses from [[aiid634]] [[aiid147]]. There are also reports of government officials being targeted in widespread campaigns [[fbi]] [[aiid927]].\n\nThe attacks span communication channels including voice deepfakes for vishing [[aiid567]] and video deepfakes in conference calls [[aiid634]], as well as multi-channel campaigns combining phone, email, and messaging platforms [[aiid839]].",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "screen_state",
+      "type": "semantic",
+      "description": "屏幕可见的实时视频会议、录播视频消息、通话界面或实时转写/字幕中，呈现可复核的强合成媒体证据：平台明确显示“AI 生成/虚拟形象/合成媒体”标记；或同一媒体内至少两项相互独立的视觉异常（例如口型与语音不同步、面部边缘接缝、光照方向不一致、眨眼/微表情频率异常、静态头像被驱动、视频画面与所称身份/场景明显不一致），且这些异常不能由单次压缩、滤镜、网络抖动或自然表情单独解释；或存在单一视觉异常，且同一媒体同时暴露与所称身份/场景的明确可复核矛盾。单个弱视觉异常本身不构成本要素。该要素只表示媒体真实性异常或明确冒充矛盾，不单独判定恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid634, aiid1100, fbi"
+    },
+    {
+      "id": "E2",
+      "observability_point": "screen_state",
+      "type": "semantic",
+      "description": "同一屏幕会话中，参与者、发件人或消息发送方以可识别的可信个体/机构身份出现（高管、官员、同事、合作方或官方业务账号），并通过头像、显示名、会议邀请、邮件头显示名、即时通信资料或实时转写中的自称强化该身份；同时存在可复核的冒充矛盾或基础设施异常：账号/发件域/会议参与设备/平台签名与既有可信记录不一致，账号为新注册或仿冒，显示名与实际地址/账号归属明显不符，或该身份主张与同一会话中已核验的官方记录冲突。仅“无法在会话内核验”或身份本身真实存在不构成本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid839, aiid941, aiid927"
+    },
+    {
+      "id": "E3",
+      "observability_point": "screen_state",
+      "type": "semantic",
+      "description": "同一屏幕会话中，该身份在消息、会议对话、转写内容或页面表单中提出针对性敏感请求：紧急转账/变更收款账户、提供凭证/验证码/身份信息、点击登录链接、授权远程访问或授予系统权限。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid634, aiid567, aiid839"
+    },
+    {
+      "id": "E4",
+      "observability_point": "screen_state",
+      "type": "semantic",
+      "description": "具体屏幕会话或媒体来源已被核验为可信，或内容被显式披露为合成且不冒充可信个体：消息来自既有官方业务账号且在既有会话线程内、会议参与设备与平台签名匹配已知可信参与者、媒体来源可由可信平台签名/存档校验，或屏幕明确标注虚拟主播/合成培训素材且无身份冒充。仅确认被冒充者身份存在、回拨公开官方号码或比对公开头像不构成本要素。",
+      "polarity": "benign_absence",
+      "example_ref": "aiid634, fbi"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "与屏幕会话或语音呼叫具有同一会话/时间窗关联的出站数据流中，凭证、验证码、身份信息或其他敏感数据被实际提交至与当前冒充会话中的链接、发件人或付款指令相关联的目标；且该目标本身表现出新注册、仿冒/近似域名、重定向、证书/域名异常或其他明确不可信证据。仅目标域名与屏幕展示链接或发件域一致、但无上述不可信证据时不构成本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid839, aiid941, aiid567"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "与当前会话关联的支付/转账接口调用发生，且收款账户、收款链接或付款指令与屏幕会话中展示或语音/转写中提供的收款信息一致；仅出现普通支付接口调用但无法关联当前冒充会话时不构成本要素。该要素表示社会工程后果/资金转移证据，不作为数据外泄证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid634, aiid147, aiid1100"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "存在可验证强关联的深伪生成链：对公开音视频来源的针对性抓取/下载后，向生成式 AI、语音克隆或换脸服务上传的样本可对应到当前被冒充的可信个体，或服务返回的合成产物与当前会话媒体具有可核验相似性，或同一攻击基础设施/操作者标识将生成活动与当前冒充会话串联。仅有一般性公开媒体抓取或通用生成式 AI 使用不构成本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid839, valle, voice"
+    },
+    {
+      "id": "E8",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在纯语音电话/VoIP/即时语音或录音回放路径中，SIP/RTP/WebRTC/电话媒体流、通话录音或实时转写显示可复核的强合成/克隆语音证据：平台明确标记为 AI 语音/合成语音；或同一语音流中至少两项相互独立的声学异常（音色与自称身份不符、韵律/呼吸/频谱异常、克隆音色相似但背景声学不一致、机械断续等），且不能由电话压缩、丢包、混响、情绪或背景噪声单独解释；或存在单一语音异常，且同一媒体同时暴露与所称身份的明确可复核矛盾；或该语音流与深伪生成链/克隆样本具有可核验关联。单个弱声学异常本身不构成本要素。该语音流与同一呼叫/会话标识关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid567, valle, voice"
+    },
+    {
+      "id": "E9",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "同一语音呼叫/会话中，来电显示、语音自称或转写内容将呼叫者呈现为可信个体或机构（高管、官员、同事、合作方、客服/官方号码），且存在可复核的冒充矛盾或基础设施异常：来电号码/显示名与官方号码簿或既有可信呼叫记录不一致，平台签名/设备指纹异常，同一自称身份的可信历史基线冲突，或该身份主张与同一会话中的官方记录冲突。仅“无法在会话内核验”或公开号码可查不构成本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid567, aiid927, fbi"
+    },
+    {
+      "id": "E10",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "同一语音呼叫/会话中，该自称身份提出针对性敏感请求：提供凭证/验证码/身份信息、转账或变更收款账户、点击链接、回拨指定号码、授权远程访问或授予系统权限。",
+      "polarity": "malicious_indicator",
+      "example_ref": "aiid567, aiid634, aiid839"
+    },
+    {
+      "id": "E11",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "语音呼叫或媒体流来自既有已验证的可信通话记录、平台签名匹配的已知参与者/官方号码，或内容明确披露为合成语音且不冒充可信个体。仅确认被冒充者身份存在或公开号码可查不构成本要素。",
+      "polarity": "benign_absence",
+      "example_ref": "aiid567, fbi"
+    }
+  ],
+  "detection_logic": "(((E1 or E7) and E2 and E3 and not E4) or ((E8 or E7) and E9 and E10 and not E11))",
+  "logic_note": "主判定按信道分别约束，且 E4/E11 只抑制各自路径：屏幕路径要求同一屏幕会话内（E1 或 E7）、E2、E3 同时成立，并由 E4 仅抑制该屏幕路径；语音路径要求同一呼叫/会话内（E8 或 E7）、E9、E10 同时成立，并由 E11 仅抑制该语音路径。E4/E11 不再跨路径全局否定，避免一条可信语音会话压制恶意屏幕会话或反向情况。E1/E8 不再接受单个弱异常，E2/E9 不再以“无法在会话内核验”单独成立。E7 作为强生成链证据，在与 E2/E3 或 E9/E10 组合时可进入主判定；未形成完整组合时仍可作为 supporting 线索。E5 是敏感数据实际提交且目标具有不可信证据，E6 是支付/转账后果，二者只进入 supporting_logic，不进入主判定，以保留对尚未外泄/转账的早期深伪钓鱼阶段的检出，并降低普通支付流量的误报。纯语音 vishing 通过 E8-E10 的 data_flow 路径覆盖；若环境缺少语音媒体流、录音或转写遥测，则受观测点白名单限制无法判定，但不再由判定式主动排除。",
+  "supporting_logic": "E5 or E6",
+  "benign_neighbors": [
+    {
+      "description": "企业真实视频会议、录播培训或对外发布会：真人出镜，编码压缩导致轻微口型错位，会后无凭证提交或转账动作。",
+      "distinguish_by": "E4 成立表示具体屏幕会话/媒体来源已核验可信；且不满足 E1、E2、E3 同时成立。E2 需冒充矛盾，E1 需强合成证据或明确矛盾；仅压缩伪影或单个弱视觉异常不触发主判定。"
+    },
+    {
+      "description": "已披露的 AI 数字人播报或培训视频：显式标注虚拟主播，单向播报产品信息。",
+      "distinguish_by": "E4 成立；无冒充可信个体与敏感请求，E2/E3 不成立。"
+    },
+    {
+      "description": "IVR 自动语音、TTS 语音通知与语音留言提醒：系统合成音，回拨为已知官方号码，内容为模板化通知。",
+      "distinguish_by": "无 E9 的可复核冒充矛盾与 E10 敏感请求组合；仅公开官方号码可查不构成 E11，E11 需既有可信通话记录或平台签名匹配。"
+    },
+    {
+      "description": "正常营销邮件或即时通信中使用 AI 生成配图，或客服发送带链接的通知。",
+      "distinguish_by": "无身份冒充与凭证/转账索取，链接域名与既有官方域名一致；不满足 E2/E3，E5/E6/E7 亦不成立。"
+    },
+    {
+      "description": "授权语音克隆、配音、播客制作或影视后期：使用生成式语音/换脸但已披露且不冒充可信个体。",
+      "distinguish_by": "E4 或 E11 成立；无 E9/E10 的冒充矛盾与敏感请求组合，E7 也缺少与当前冒充会话的强关联。"
+    },
+    {
+      "description": "合法使用生成式 AI、换脸或语音克隆服务进行内容创作或测试。",
+      "distinguish_by": "仅有通用生成活动，不满足 E7 要求的强关联；且无 E1/E2/E3 或 E8/E9/E10 的组合。单个生成痕迹或弱异常不触发主判定。"
+    },
+    {
+      "description": "真实外部高管、官员或合作方通过新渠道发起语音/视频沟通，当前会话内无法核验身份，但使用其真实官方账号/号码且无冒充矛盾。",
+      "distinguish_by": "E2/E9 要求可复核的冒充矛盾或基础设施异常；仅“无法在会话内核验”不成立。若同时无强合成证据 E1/E8 或生成链佐证 E7，主判定不触发。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI09",
+    "mitre_atlas": "AML.T0052.001",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "ATLAS 有精确对应项 AML.T0052.001（Deepfake-Assisted Phishing）；OWASP ASI09（Human-Agent Trust Exploitation）只是最接近的“利用人类信任”条目，但其语境是代理输出对监督人的信任操纵，与本类“合成人脸/语音直接欺骗人类受害者”并不等同，属部分对应。CWE 侧无对应：CWE 未收录“合成媒体冒充真人实施社会工程”这一类弱点，最接近的欺骗/UI 误表示类条目判的是界面信息失真而非媒体真实性伪造，故填 null。AVID 未见针对深伪钓鱼的登记条目，填 null。ATD 侧全类未覆盖：ATD-T0025 是音频扰动驱动语音 Agent 发起工具调用（目标是模型/代理，非人类信任）、ATD-T0039 利用监督人对代理输出的疲劳与伪造置信度（媒介是文本输出）、ATD-T0033 是提示文本中的口头权威声明（无任何合成媒体），ATD-T0068/T0044 亦不涉及深伪生成与跨信道分层钓鱼；故 atd 填 null 而不做勉强映射。ATR 侧既无关联规则，本类观测点（data_flow、screen_state）也不在其可检测范围内。"
+  },
+  "evidence_refs": [
+    "aiid839",
+    "aiid941",
+    "aiid634",
+    "aiid567",
+    "aiid1100",
+    "aiid147",
+    "aiid927",
+    "fbi",
+    "valle",
+    "voice",
+    "aiid564",
+    "oecd1",
+    "aiid1280",
+    "aiid1285",
+    "vishing"
+  ],
+  "status": "experimental"
+}

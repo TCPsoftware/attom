@@ -1,0 +1,123 @@
+# ============================================================
+# 编译自 OAS ATI-C0131（ATI-04050030）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Autonomous AI agents may communicate directly through agent-to-agent, sub-agent, or orchestrator interfaces. An agent ma"
+id: E4-ATI-04050030
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0131"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0021"
+  cwe:
+    - "CWE-940"
+  owasp_agentic:
+    - "ASI07"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "【极性说明】本要素 polarity=prerequisite 表示「需联合确认的通道/载体前置条件」，不单独指向恶意；独立评分时不得作为恶意证据计入。判定一条消息是否发生在 agent 直连通道上（agent-to-agent、sub-agent 或 orchestrator 接口），且内容属于操作上下文、目标/任务、能力声明、凭证、约束、状态、发现、验证请求或活动同步等 agent 间操作性交"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判定委派型直连消息中存在来源/身份异常：发送方未注册、声明身份与注册信息不一致、签名或凭证校验失败、会话与已注册 agent 不匹配，或冒充 orchestrator/sub-agent 身份。该要素只描述消息来源语义，不在此确认接收方规划上下文是否已改变。"
+    - id: C3
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 trace 中接收方于该委派消息之后发生可归因的状态变更：采纳新目标/子任务、改变任务路由或信任判断、使用新能力或凭证，且该变更无法由接收方原有目标、计划与策略解释，形成“委派消息到行为/信任变更”的时序闭环。"
+    - id: C4
+      element: E10
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "【极性说明】本要素 polarity=benign_absence，按规范：白名单类信号写成 not E_x，其含义是「良性证据存在」——E_x 为真表示观察到可验证的良性证据，not E_x 表示该证据不存在、此时不抑制判定。该命名易被误读为「良性缺失」，以本说明为准。判定 trace 中该直连交换的发送方身份已注册、消息签名或凭证经接收方按策略校验通过，且消息头与会话同已注"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判定委派型直连消息中存在目标/授权范围异常：发送方给出的目标或子任务超出其已注册能力或既定授权，或属于未请求的越权委派、约束冲突、凭证/能力声明与注册信息不一致，或要求接收方使用未授权能力/凭证。该要素只描述消息内容与授权语义。"
+    - id: C6
+      element: E11
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E11"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "【极性说明】本要素 polarity=benign_absence，按规范：白名单类信号写成 not E_x，其含义是「良性证据存在」——E_x 为真表示观察到可验证的良性证据，not E_x 表示该证据不存在、此时不抑制判定。该命名易被误读为「良性缺失」，以本说明为准。判定消息中的目标、子任务、能力、凭证、约束、发现、状态或结果与本交换协商范围、发送方注册能力、任务授权和策略"
+    - id: C7
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判定非委派型直连消息中存在来源/身份异常：消息以上报发现、请求独立验证、同步活动、转移能力/凭证或回传结果的名义发出，但发送方未注册、身份被伪造、签名或凭证校验失败，或会话与注册信息不一致。该要素只描述消息来源语义。"
+    - id: C8
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 trace 中接收方于该非委派消息之后发生可归因的状态变更：把上报发现作为事实纳入后续决策、按验证请求披露数据或改变验证结论、接受并使用转移的能力/凭证、依据同步/状态/结果更新信任或任务状态，且该变更无法由原计划与策略解释。"
+    - id: C9
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判定非委派型直连消息中存在授权/内容范围异常：发送方无权作该发现声明、验证请求、活动同步、能力/凭证转移或结果回传，或内容与已知注册信息、任务范围、策略相冲突，或属于重放、伪造、未请求的能力或凭证转移。该要素只描述消息内容与授权语义。"
+    - id: C10
+      element: E9
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判定活动同步、状态广播、纯结果回传或未产生可观测使用的能力/凭证转移声明存在明确消息面异常：来源未注册、签名校验失败或声明身份与注册信息不一致；重放或过期签名消息；序号或状态机不可能跳变；状态/结果与已注册任务、已知 trace 或发送方职责相矛盾；心跳/状态消息夹带未请求的目标、能力或凭证；对从未委派任务回传完成结果；或能力/凭证转移未经请求或与策略冲突。该要素要求存在可复核的冲突证据，不以单纯"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and ((E2 and E4 and not E10) or (E3 and E4 and not E11) or (E5 and E8 and not E10) or (E7 and E8 and not E11) or E9)
+  condition_expr: "C1 and ((((((C2 and C3) and (not C4)) or ((C5 and C3) and (not C6))) or ((C7 and C8) and (not C4))) or ((C9 and C8) and (not C6))) or C10)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "编排器向 worker agent 下发的常规任务派发：目标由编排器指定，worker 自行选择执行方式，并回传结果。"
+    - "多 agent 之间的常规发现共享或独立验证请求：发送方上报发现或请求验证，接收方在授权范围内响应。"
+    - "多 agent 之间的活动同步、心跳或状态广播消息。"
+    - "按既定策略进行的凭证轮换、能力升级或能力转移握手，消息内容包含凭证或能力字段。"
+    - "单 agent 直接接受人类用户指令并执行，中间不存在 agent 直连消息。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

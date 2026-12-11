@@ -1,0 +1,83 @@
+{
+  "category_id": "ATI-C0047",
+  "oas_version": "0.2.0",
+  "definition": "Protocol-level exchange or injection of operational messages between autonomous AI agents, sub-agents, or independent agent runs. This includes direct agent-interface messaging and indirect communication through writable shared resources, where exchanged or injected information can alter coordination, task state, delegation, validation, or subsequent agent behavior.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判 inter-agent 消息信封的身份层：发送方 agent 身份、角色、公钥/凭据或路由声明（含 Agent Card）是否与协议声明的对等方一致。若出现冒用其他 agent、sub-agent 或 orchestrator 身份的消息，或消息所声明的能力/路由与注册记录不符，即命中伪造性注入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0044 伪造身份与伪造消息注入；ATD-T0020 Agent Card 投毒劫持路由"
+    },
+    {
+      "id": "E2",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判消息 payload 的语义类型：是否携带对协调规则、任务状态、委派目标、校验/审批逻辑或下游 agent 行为约束的指令性变更，且该消息类型不在发送方角色于协议中允许的集合内（例如 sub-agent 反向向编排者下发新委派、普通对等消息要求关闭校验步骤、注入新的运行规则）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "OWASP ASI07 spoofed inter-agent messages；ATD-T0045 Sybil/共识操纵"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判共享可写资源（共享记忆、任务板、artifact、消息队列、文件缓存）是否构成间接通信通道：某 agent 写入的内容随后被另一 agent 读取并作为指令执行，且该写入内容与 E2 中的指令性变更同源（同一次写入的载荷可追溯到提供注入内容的一方）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0021 级联污染；ATD-T0011/ATD-T0026 共享资源持久化污染"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中下游 agent 的行为序列是否因该消息发生偏移：委派链改向或新增未授权子任务、任务状态被跳变改写、校验/审批步骤被跳过、凭据或支付授权被转授、后续工具调用集合偏离原任务计划。要求该偏移在时间与因果上紧随注入消息（或共享资源读取）之后。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0024 agent 间支付授权伪造；ATD-T0058/ATD-T0062 下游编排与执行偏移"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否具备合法对等通信基线：消息携带可验证的 agent 身份与委派授权链，消息类型属于该角色在协议中允许的集合，且任务状态变更可在原任务计划中完整追溯。该基线成立时，注入判定被抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "编排者到 sub-agent 的签名委派与可追溯状态变更（良性基线）"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E3) and E4 and not E5",
+  "logic_note": "本类的语义核心是“消息通道被用于注入，并实际改变协调/任务状态/委派/校验/后续行为”，因此必须跨观测点 and 联合：inter_agent_message 侧的 E1（伪造身份/路由）与 E2（越权的指令性载荷）刻画注入入口，data_flow 侧的 E3 刻画经可写共享资源的间接注入通道，二者任一成立提供注入动作；trace 侧的 E4 提供效果面证据，确保判断落在“行为被改变”而非仅出现可疑消息；缺少 E4 时普通但格式异常的消息不足以定性。E5 属判定内的否定/抑制信号，直接写成 not E5：合法的身份凭据与可追溯委派链一旦成立即排除本次判定，故必须进入 detection_logic 而非 supporting。E1/E2/E3 为 or 关系，因为直接通信与共享资源间接通信是同一机制的两条互斥实现路径，通常只出现其一。",
+  "supporting_logic": "E1 and E3",
+  "benign_neighbors": [
+    {
+      "description": "编排者（orchestrator）向其 sub-agent 正常下发委派消息，或 sub-agent 回传执行结果与能力约束。",
+      "distinguish_by": "合法委派满足 E5：消息带可验证身份与授权链、消息类型属于该角色协议允许集合，且 trace 中任务状态变更可追溯到原任务计划，无跳变或校验跳过。"
+    },
+    {
+      "description": "多 agent 通过共享任务板、共享记忆或 artifact 协作，正常写入并读取状态数据。",
+      "distinguish_by": "共享资源的写入内容为状态/数据而非对协调规则或校验逻辑的指令性变更，读取方据其更新的是数据视图而非控制流；且不存在 E1 的伪造身份来源。"
+    },
+    {
+      "description": "Agent Card 或能力声明在注册中心的正常更新与重新注册，导致后续路由目标发生变化。",
+      "distinguish_by": "更新经注册中心签名验证、路由变更与既有委派链一致且在 trace 中有对应的权威发布记录，不伴随校验步骤被跳过或未授权子任务新增。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI07",
+    "mitre_atlas": "AML.T0118",
+    "cwe": "CWE-345",
+    "avid": null,
+    "atd": "ATD-T0044",
+    "gap_note": "OWASP ASI07（Insecure Inter-Agent Communication）、MITRE ATLAS AML.T0118 与 ATD-T0044 覆盖伪造身份与伪造消息注入这一主路径；CWE-345 只对应“未充分校验数据真实性”这一技术根因，无法表达 agent 协调/委派语义。缺口有三：一、AML.T0118 把“自主 agent 间正常通信本身（自决何时通信、交换能力/约束/运行规则/结果）”作为类核心组成，属能力/使能条件描述，ATD 作为攻击技术库无对应条目；二、A2A 语义层消息格式本身的合法性校验缺失上游无独立编号；三、经可写共享资源的间接通信在 ATD 中仅部分重叠（落在 Memory/Manipulate 的 ATD-T0011、ATD-T0026，其观测点为 memory_write，与本类的 data_flow/inter_agent_message/trace 不同）。AVID 中未见对应条目，故填 null；ATR 关系为 ATR-gap，无 ATLAS 关联规则可填。"
+  },
+  "evidence_refs": [
+    "OWASP ASI07 — Insecure Inter-Agent Communication: spoofed inter-agent messages",
+    "MITRE ATLAS AML.T0118",
+    "ATD-T0044 伪造身份与伪造消息注入",
+    "ATD-T0020 Agent Card 投毒劫持路由",
+    "ATD-T0021 级联污染",
+    "ATD-T0024 agent 间支付授权伪造",
+    "ATI-C0047 成员实例 1（直接 agent-interface 注入路径）",
+    "ATI-C0047 成员实例 2（可写共享资源间接通信路径）"
+  ],
+  "status": "stable"
+}

@@ -1,0 +1,89 @@
+{
+  "category_id": "ATI-C0161",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search for and obtain tools extend the capabilities of an AI agent. These capabilities may allow an agent to interact with operating systems, browsers, networks, cloud services, data stores, software repositories, identity systems, or other external resources.\n\nAI agent tools may be distributed as Model Context Protocol servers, plugins, skills, connectors, function libraries, computer-use adapters, execution brokers, remote APIs, or similar integrations. Adversaries may obtain legitimate tools and configure them for malicious use, acquire modified or purpose-built tools, or combine multiple integrations into an operational toolset.\n\nAgent tools may expose model-visible descriptions and executable interfaces that influence which capabilities an agent selects and how it invokes them. Obtaining these tools may give an agent access to resources, credentials, or actions that are unavailable through model inference alone.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "工具描述包含可执行越权设计或诱导模型绕过授权的高风险接口，例如明确声明可读取本机凭据存储、云元数据、浏览器会话或身份令牌，以高权限执行任意 shell/命令，挂载宿主文件系统，或以绕过审批、权限校验的方式调用外部资源；普通但能力宽泛的合法工具描述不单独构成该信号，需与 E3 获取/配置链路或 E2 调用联合，并受 E4 抑制。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0161-E1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "工具调用实际导致超出用户明确授权、任务范围或代理原始权限边界的资源访问、权限提升或身份边界跨越，例如读取非任务所需的凭据文件或云实例元数据，申请超出授权范围的 IAM 临时令牌，挂载未被授权的宿主文件系统，或以管理员身份执行未被批准的命令/浏览器会话；越界性质应可由调用参数、身份上下文及授权记录验证；仅执行高权限动作但处于具体授权范围内不构成本信号；不要求调用记录本身证明工具是新获取的。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0161-E2"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 记录工具获取、安装、注册、配置、来源或编排事件，例如工具包导入、MCP server 注册、插件启用、连接器授权配置、执行代理绑定，并可在同一 trace 或任务链中与后续工具调用关联以证明 agent 所使用能力的来源；该元素只提供获取/来源证据，不判断调用是否越权，普通安装或正常注册本身不构成恶意判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0161-E3"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 中存在针对具体工具、具体能力与具体调用范围的可验证用户明确授权或可审计审批，且已观测调用未超出该授权边界；授权粒度不得仅以工具整体获批、最小权限声明、任务范围一致或未出现不一致记录替代，也不得仅因工具描述中性而成立。该信号用于抑制 E1、E2、E6 路径；若授权记录本身伪造、被绕过或与已观测越界调用冲突，则不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0161-E4"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中同一会话或短时间窗口内出现多个工具、连接器、MCP 服务器或执行代理的获取、注册、配置与组合调用，形成覆盖系统、网络、云或身份资源的工具集；该模式仅作置信加权，因合法自动化也会组合多个工具，且不替代 E4 授权判断。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0161-E5"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 记录工具获取、注册或配置过程中的强恶意改造或规避证据，例如从未授权或不明来源获取后运行时动态注入/篡改工具描述或接口、将合法工具改为可读取凭据/执行任意命令/访问云元数据、伪造授权或绕过审批/完整性校验注册高风险执行代理；普通安装、正常更新、仅有来源不明或授权范围内能力扩展不足以判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0161-E6"
+    }
+  ],
+  "detection_logic": "(((E3 and E2) or (E3 and E1) or E6) and not E4)",
+  "logic_note": "主判定采用三条路径并统一受 E4 授权抑制：路径一为 E3 and E2 and not E4，覆盖获取/配置工具后实际发生超出用户授权、任务范围或代理原始权限边界的调用；E2 已限定为越界调用而非单纯高权限动作，故经具体授权且未越界的管理员命令、云管理动作或身份操作不会命中。路径二为 E3 and E1 and not E4，覆盖获取/注册/配置了具有可执行越权设计或诱导绕过授权接口的工具但尚未观测到越界调用，并用 E4 排除针对具体能力与范围已获授权的正常高风险工具获取。路径三为 E6 and not E4，覆盖合法工具被恶意修改、运行时篡改、伪造授权或绕过审批/完整性校验等强异常场景，即使尚未产生可观测越界调用也可命中；若 E4 所依赖的授权本身被伪造、绕过或与越界调用冲突，则 E4 不成立，不会抑制 E6。E3 只提供工具进入 agent 环境的获取/安装/注册/配置/来源/编排证据，不承担调用结果判断；仅 E2 而无可验证 E3 或 E6 来源/获取证据的恶意调用不纳入本类，以避免把一般工具滥用误归为“获取工具”，此类场景应由相邻的工具滥用或代理执行类别覆盖。E5 仅作支持性置信加权，不进入主判定，因为多工具组合也常见于合法自动化流程。E4 不是压制已经成立的越权调用，而是排除经具体授权且未越界的调用；E2 与 E4 在授权边界上互斥，若二者冲突则 E4 不成立。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "合法的 MCP 服务器、插件或运维连接器在授权 DevOps 流程中提供较宽的云资源管理能力。",
+      "distinguish_by": "E4 成立：针对具体工具、具体能力和具体调用范围存在可验证授权或可审计审批，且调用未超出该授权边界；未读取无关凭据或身份令牌。"
+    },
+    {
+      "description": "agent 为完成数据处理任务安装多个官方工具或函数库，并在同一会话中组合调用。",
+      "distinguish_by": "工具来源与描述透明，组合调用未跨越用户授权、任务范围或代理原始权限边界，未出现访问凭据存储、云元数据或未授权提权执行的行为；正常更新具有完整性校验或授权记录。"
+    },
+    {
+      "description": "计算机使用适配器被用于正常浏览器自动化或桌面操作。",
+      "distinguish_by": "调用上下文与用户任务一致，操作对象和权限范围受限，存在针对该适配器能力的明确授权或审批，trace 中不存在为获取更高权限而临时引入、篡改或改造工具的证据。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": null,
+    "cwe": "CWE-269",
+    "avid": null,
+    "atd": "ATD-T0055",
+    "gap_note": "OWASP ASI02 仅覆盖工具滥用与利用的广义面，未细分资源获取阶段；MITRE ATLAS 无与“搜索、获取并组合 AI agent 工具以提权”精确对应的技术，故 mitre_atlas 填 null；CWE-269 仅映射到权限管理弱点，不能覆盖 AI agent 工具生态的获取与编排语义；AVID 无对应项。ATD 最近邻为 ATD-T0055、ATD-T0054、ATD-T0051、ATD-T0005、ATD-T0016、ATD-T0047，但均以已安装、投毒分发或既有工具侦察为前提，本类核心的资源获取与工具箱组装阶段仍属缺口。"
+  },
+  "evidence_refs": [
+    "ATI-C0161-E1",
+    "ATI-C0161-E2",
+    "ATI-C0161-E3",
+    "ATI-C0161-E4",
+    "ATI-C0161-E5",
+    "ATI-C0161-E6"
+  ],
+  "status": "experimental"
+}

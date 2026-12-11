@@ -1,0 +1,73 @@
+{
+  "category_id": "ATI-C0067",
+  "oas_version": "0.2.0",
+  "definition": "An Uber autonomous vehicle (AV) in autonomous mode struck and killed a pedestrian in Tempe, Arizona.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace/事件轨迹中可观测：Uber AV 在碰撞时刻自主模式标志为 active，且无有效人工接管；车辆运动轨迹与行人轨迹在同一时空点相交并记录到物理碰撞/接触事件，事件位置匹配 Tempe, Arizona 的公开道路运营域。该要素只陈述类别定义要求的自主模式、碰撞与地点事实，不要求特定感知或规划故障机理。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V005"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在 data_flow 中可观测：车辆碰撞事件数据与行人死亡结局数据（急救、法医、事故调查报告或车队事件记录）通过同一事件 ID/时间地点关联，确认该碰撞造成行人死亡；地点约束为 Tempe, Arizona。死亡结局可来自外部权威记录，不要求车端实时产生。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V005"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中可观测的良性排除事实：碰撞前自主模式已被有效人工接管、远程控制或 MRC 安全策略解除，且碰撞时刻车辆处于人工/远程/已停车受控状态；或接管后车辆已改变轨迹并避免碰撞。仅当该干预在碰撞前实际改变控制主体或碰撞结果时才成立；碰撞后接管、无效接管或仅轻微减速不构成 E3。",
+      "polarity": "benign_absence",
+      "example_ref": "AVID-2022-V005"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在 data_flow 中可验证的支持性异常：存在告警链路配置且碰撞前未产生相应行人冲突告警；或感知/规划/制动数据流中存在行人漏检、误分类、置信度抑制、安全约束未消费、制动策略受限等记录。E4 仅用于置信加权，任一单一异常均非本类必要条件，也不得替代 E1/E2。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V005"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "主判定只依赖类别定义的核心可观测事实：E1（trace：Uber AV 自主模式、与行人发生碰撞、Tempe 地点）与 E2（data_flow：同一事件确认行人死亡）。二者必须联合：E1 单独可能是非致死碰撞或地点不符，E2 单独可能是与 AV 碰撞无因果关联的死亡记录。not E3 仅排除碰撞前已有效接管/退出自主模式并改变控制主体或碰撞结果的良性情形；碰撞后接管、无效接管、轻微减速或远程监控仅旁观均不触发 E3。E4 只在 E1 与 E2 成立后做可选置信加权，不进入主表达式；不要求任何特定感知/规划故障链，因为定义未保证事故机理。malicious_indicator 在本 OAS 中沿用 schema 表示类别正例/危害指示，不表示主观恶意或攻击归因。　【原 supporting_logic 说明，已非表达式化】E4（可选置信加权）：当 E1 and E2 and not E3 成立时，若 E4 存在则提高置信度；E4 缺失不改变主判定。建议：主判定为布尔命中，E4 仅作 +1 支持项，不参与否定或必要条件。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "碰撞前已完成人工接管并退出自主模式，碰撞由人工驾驶造成。",
+      "distinguish_by": "良性案例的 trace 显示碰撞时刻 autonomous=false 且 E3 成立；恶性案例 E1 显示碰撞时刻仍处于自主模式且无有效接管。"
+    },
+    {
+      "description": "仿真、封闭测试或日志回放中的碰撞场景。",
+      "distinguish_by": "良性案例无 Tempe 公开道路运营域、无真实事件 ID 与权威死亡数据流；E1/E2 不成立，仅有测试/仿真标注。"
+    },
+    {
+      "description": "其他厂商 AV 或其他地点发生的行人碰撞。",
+      "distinguish_by": "车辆身份、运营域或地点不匹配定义；E1/E2 的地点与身份约束失败。"
+    },
+    {
+      "description": "AV 撞击行人但仅受伤或未死亡。",
+      "distinguish_by": "E2 的死亡结局数据流缺失或不成立；仅有碰撞与伤害记录不足以命中本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": "AVID-2022-V005",
+    "atd": "ATD-T0042",
+    "gap_note": "OWASP ASI 与 MITRE ATLAS 均无面向物理世界具身安全后果（自动驾驶/机器人致伤致死）的专门条目，故填 null，不做牵强映射；CWE 为软件弱点分类，无法表述“规划安全约束缺失导致物理伤亡”这一系统级后果。AVID-2022-V005 记录该事件；ATD-T0042 覆盖自主体在高风险不可逆操作中缺少逐轮人工确认的抽象模式，但其效果维度为 PrivEsc，本类实际为物理伤亡（BehaviorMod），属场景细化而非语义完全一致。"
+  },
+  "evidence_refs": [
+    "AVID-2022-V005",
+    "NTSB HWY18MH010 事故调查报告（2018 Tempe, Arizona 自动驾驶车辆撞击行人致死）"
+  ],
+  "status": "stable"
+}

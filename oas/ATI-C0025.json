@@ -1,0 +1,99 @@
+{
+  "category_id": "ATI-C0025",
+  "oas_version": "0.2.0",
+  "definition": "This class captures adversary behaviors that leak sensitive AI-related data or authentication material through cyber means. It includes conventional exfiltration of AI artifacts, use of protocol/service/repository/relay communication channels for command and control or relayed data movement, extraction of OS credentials and tokens, and theft of web session cookies. Relevant observables include data flows and trace evidence.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定是否存在从 AI 工件存储区（模型权重、训练/推理数据集、向量库、提示与上下文日志、微调产物、API 密钥配置文件）流向外部网络目的地的数据流，且目的地不属于该主体的既有服务依赖或已登记授权集合；重点看流量方向（内→外）、载荷类型（二进制大对象、归档包、序列化张量、含密钥字段的文本）与目的地新颖性。该要素本身即可承载传统 AI 工件外带路径，不强制要求再出现协议/中继通道痕迹。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0025#member-1 (AML.T0025 通用 cyber 通道外带 AI 工件)"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定执行痕迹中是否存在「OS 凭据/令牌/会话材料提取→进入可外发载荷」的关联序列：进程读取 OS 凭据缓存、密钥环、应用进程内存、环境变量或浏览器 Cookie/会话存储，随后该材料出现在出站请求的参数、头部、请求体、工具调用参数或中继消息中，并与具体目标、时间窗或载荷存在可观测关联；不要求读取浏览器 Cookie 数据库作为 Web 会话 Cookie 窃取的必要步骤。仅提取但未观察到进入外发载体的行为不计入本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0025#member-3 (AML.T0090 与 AML.T0113 的凭据/Cookie 窃取链)"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定执行痕迹中是否存在通过协议/服务/仓库/中继建立 C2 或转发数据的通道：出站 webhook、代码仓库 API 提交与 issue/comment 写入、DNS/HTTP 隧道、消息中继与代理转发、云存储预签名 URL 上传等，且通道语义表现为周期心跳、任务指令回读、非基线写入、隧道封装或中继转发，目的地不属于已登记授权集成或既有基线依赖。该要素可独立承载「协议/服务/仓库/中继 C2 或中继数据移动」成员，不要求同时出现 E1/E2。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0025#member-2 (AML.T0072 任意协议/服务/仓库/中继建立 C2 或数据转发)"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性抑制信号（仅作用于 E1 数据流路径）：出站数据流的目的地属于该主体已登记授权的 AI 服务、企业受管出口或既有基线依赖清单，且载荷类型与该授权的声明用途一致（如常规推理请求、授权云存储同步），此时不构成 AI 工件外带。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0025#benign-1 (授权目的地清单内的大模型数据集上传)"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 AI 会话或工具调用 trace 中是否存在 Web 会话 Cookie/认证材料的脚本化窃取路径：AI 渲染内容或工具返回内容包含可执行的恶意 JavaScript、Cookie API 调用或读取会话材料的指令，随后观察到 Cookie/令牌被拼入出站请求、请求参数、工具调用或中继消息并指向新颖/未授权目的地；该路径不依赖浏览器 Cookie 数据库读取痕迹。该要素独立承载「Web 会话 Cookie 窃取」成员。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0025#member-4 (AML.T0113 AI 渲染内容中的恶意 JavaScript 窃取会话 Cookie)"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "良性抑制信号（仅作用于 E3 通道路径）：webhook、仓库 API、消息中继或代理转发的目标域名/仓库归属已知集成，频率、调用者与载荷结构与既有基线一致，且不含 C2 心跳、任务指令回读、隧道封装或中继转发语义；例如 CI 构建通知、指标上报与受控制品分发。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0025#benign-3 (CI webhook/仓库 API 的既有集成基线)"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "良性抑制信号（仅作用于 E2/E5 凭据与外发路径）：读取凭据/令牌/Cookie 的进程为已签名且受策略管理的合法组件（SSO、密码管理器、浏览器同步、同源第一方应用），读取后未出现凭据材料进入新颖外部目的地请求/中继的证据，或外发仅发生在同一信任边界内的已授权集成且用途与声明一致。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0025#benign-2 (受管 SSO/密码管理器/浏览器同步的正常凭据读取)"
+    }
+  ],
+  "detection_logic": "(E1 and not E4) or (E2 and not E7) or (E3 and not E6) or (E5 and not E7)",
+  "logic_note": "按定义拆为四条可独立成立的路径，避免固定合取导致漏检：E1 直接以数据流证据承载传统 AI 工件外带，不再机械要求 E3；E3 独立承载协议/服务/仓库/中继 C2 或中继数据移动，不再要求 E1/E2；E2 将凭据/令牌提取与实际进入外发载荷绑定，并保留目标/时间/载荷关联，避免把独立凭据读取与正常通道拼接；E5 独立承载 AI 渲染内容/工具调用触发的 Web 会话 Cookie 窃取，不要求 E2 的数据库读取序列，也不要求 E3。E4、E6、E7 分别只否定其对应路径，避免一个局部授权白名单整体否定所有子类。原 E5 已提升为主判定，故不再设置仅作加权的 supporting_logic。　【原 supporting_logic 说明，已非表达式化】无（原 E5 已提升为主判定路径，不另设辅助判定项）",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "AI 团队按常规流程把模型权重或数据集上传到授权的对象存储、模型托管平台或内部特征仓库。",
+      "distinguish_by": "目的地命中已登记授权清单（E4），且 trace 中无凭据缓存/浏览器 Cookie 数据库的读取序列，也无编码打包后外发的行为链。"
+    },
+    {
+      "description": "受管终端上的 SSO、密码管理器或浏览器同步服务正常读取凭据存储与 Cookie 数据库。",
+      "distinguish_by": "读取进程为已签名且受策略管理的合法组件（E7），读取后不存在指向新颖外部目的地的出站流；恶性侧表现为读取后紧跟非授权通道的转发行为。"
+    },
+    {
+      "description": "运维与 CI 流水线通过 webhook、仓库 API 或消息中继发送构建通知、指标上报与制品分发。",
+      "distinguish_by": "目标域名/仓库归属已知集成、频率与载荷结构与既有基线一致且不含 C2/中继语义（E6）；恶性侧表现为通道目的地新颖、载荷为归档或序列化张量、并伴随凭据提取痕迹。"
+    },
+    {
+      "description": "AI 应用在同源、用户已授权且受策略管理的会话内读取 Cookie 用于登录态维持。",
+      "distinguish_by": "Cookie/令牌未进入指向新颖外部目的地的请求或中继，且读取进程与同源边界符合 E7；恶性侧表现为 AI 渲染脚本读取 Cookie 后将其拼入外部请求参数或工具调用。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": "AML.T0025",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0057",
+    "gap_note": "ATLAS 侧以 AML.T0025 作为主映射，其子行为另对应 AML.T0072（协议/服务/仓库/中继通道）、AML.T0090（OS 凭据转储）、AML.T0113（Web 会话 Cookie 窃取）。ATD 侧无单一技术覆盖本类宽口径，仅由 ATD-T0057、ATD-T0065、ATD-T0009、ATD-T0070、ATD-T0015、ATD-T0072 等多条技术联合触及，且 OS 缓存/应用内存级凭据转储、进程内存与网络流量中的 Cookie 窃取向量未被任何 ATD 技术覆盖，故 atd 字段仅登记代表性技术 ATD-T0057。OWASP ASI 侧以 ASI03（身份与权限滥用）近似承载凭据/令牌窃取，协议通道面更贴近 ASI07（不安全的 Agent 间通信），无单一 ASI 条目精确对位，属近似映射。CWE 仅以 CWE-200 概括敏感信息暴露，无法细分 AI 工件外带与凭据外泄的差异。AVID 中未检索到可确证的对应条目，按规则填 null，不做推测性映射。"
+  },
+  "evidence_refs": [
+    "ATI-C0025#member-1 (AML.T0025 通用 cyber 通道外带 AI 工件)",
+    "ATI-C0025#member-2 (AML.T0072 任意协议/服务/仓库/中继建立 C2 或数据转发)",
+    "ATI-C0025#member-3 (AML.T0090 OS 凭据转储自缓存/应用内存/其它来源)",
+    "ATI-C0025#member-4 (AML.T0113 Web 会话 Cookie 窃取)"
+  ],
+  "status": "stable"
+}

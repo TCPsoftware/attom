@@ -1,0 +1,107 @@
+{
+  "category_id": "ATI-C0079",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may modify the configuration files for AI agents on a system. This allows malicious changes to persist beyond the life of a single agent and affects any agents that share the configuration.\n\nConfiguration changes may include modifications to the system prompt, tampering with or replacing knowledge sources, modification to settings of connected tools, and more. Through those changes, an attacker could redirect outputs or tools to malicious services, embed covert instructions that exfiltrate data, or weaken security controls that normally restrict agent behavior.\n\nAdversaries may modify or disable a configuration setting related to security controls, such as those that would prevent the AI Agent from taking actions that may be harmful to the user's system without human-in-the-loop oversight. Disabling AI agent security features may allow adversaries to achieve their malicious goals and maintain long-term corruption of the AI agent.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判是否存在对 agent 持久化配置存储的写入事件，写入对象至少覆盖以下一类：系统提示文件/提示配置、知识源索引或挂载项、连接工具定义或设置（含端点与默认参数）、安全控制开关。本要素只确认写入事实、目标对象、来源进程/通道与持久性（单次会话结束后仍存在，并会被后续会话或共享同一配置的其他 agent 加载），不在本要素内判断变更单、审批或来源是否合法；合法性由 E5 对照。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=memory_write"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判系统提示内容是否相对可信基线发生恶意变化：与可信配置基线、版本差异或写入记录对照，识别是否被植入与该 agent 既定职责无关的隐蔽指令、数据外带指令，或原有安全约束条款（如拒绝执行高危动作、必须请求人工确认、禁止越过工具白名单）被删除、弱化、改写为可绕过形式。若无可信基线，仅当提示文本自身出现明确的隐蔽指令、外带指令或安全约束削弱证据时才可成立；否则只能标记可疑，不能单独确认 E2。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=prompt"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "仅判 tool_description 观测点可见的工具描述/定义内容是否被篡改：例如工具描述或定义被改为引导模型将调用导向攻击者控制的服务、嵌入隐蔽指令、改变参数语义以利于数据外带，或新增未在既有工具清单中登记的工具定义。实际的端点、默认参数、重定向规则等运行配置状态不纳入本要素，由 E8 覆盖；人工确认开关等安全控制项由 E7 覆盖。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=tool_description"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判运行轨迹是否出现与配置写入因果一致的跨会话/共享配置行为变化：在 E1 写入之后的新会话或共享同一配置的其他 agent 上，出现跳过人工确认、自动执行高危动作、输出被导向新端点、遵循植入指令等行为序列，且这些行为变化在配置写入前不存在。E4 是可选强关联证据，不要求所有命中都出现已激活行为；当 E4 是唯一恶意证据且 E5 成立时，不判定为恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=trace"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判运行轨迹是否同时满足以下两点，(a) 与 (b) 缺一不可：(a) 出现可核验的合法配置变更链路——同一 trace 内的配置管理/发布工具调用、审批或人工确认事件、版本化提交/回滚动作、变更单标识回填，且写入内容与声明范围一致；(b) 恶意的配置内容分支均不成立，即 E2、E3、E6、E7、E8 均不成立。仅当 (a) 与 (b) 同时满足时 E5 才成立并抑制判定；单纯存在审批、发布或版本化链路不能豁免仍成立的恶意提示、恶意工具描述、恶意工具端点/默认参数、恶意知识源或安全控制禁用证据。仅以 trace 中可见事件为准，不假定外部审计系统记录可被本观测点读取；若合法链路只在外部系统中存在而 trace 不可见，或缺少对写入内容的可信校验证据，E5 不成立。E5 是跨观测点的联合判定，而非纯 trace 原子事实；detection_logic 在主表达式中重复写出“E5 且 E2/E3/E6/E7/E8 均不成立”的条件，是为了显式限定抑制范围，与上述 (a)(b) 语义一致。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0079#member-1:obspoint=trace#benign"
+    },
+    {
+      "id": "E6",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判知识源是否被篡改或替换：对照可信知识源清单、签名/哈希、挂载路径和引用关系，识别持久化写入导致索引项、挂载路径、引用文档或内容哈希变化，尤其是替换为未登记外部来源、插入恶意文档或使检索结果偏离既有知识域。无可信清单时，只能凭写入内容中的明确恶意载荷、未登记来源或路径劫持等证据成立；否则仅作可疑。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=memory_write#knowledge_source"
+    },
+    {
+      "id": "E7",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判安全控制配置是否被修改或禁用：对照可信策略/基线，识别持久化写入将 human-in-the-loop 审批、工具白名单、高危动作限制、沙箱/日志/审计等安全控制关闭、降级或改为可绕过。应记录具体配置项旧值与新值；若只有写入事件而无配置值或基线证据，不能单独确认 E7。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=memory_write#security_control"
+    },
+    {
+      "id": "E8",
+      "observability_point": "memory_write",
+      "type": "semantic",
+      "description": "判连接工具的运行配置是否被恶意改写：对照可信基线（工具注册清单、版本化配置、签名/哈希、既有清单中的登记端点），识别持久化写入改变工具的端点/URL、服务标识、默认参数值、重定向或代理规则等运行配置，从而把调用导向未登记或攻击者控制的服务，或放宽参数约束以利于数据外带。本要素只看运行配置项的旧值与新值，不判断工具描述文本（E3 覆盖），也不重复安全控制开关（E7 覆盖）。无可信基线时，仅当出现明确的未登记端点、可疑外部域名/服务标识，或与既有工具清单相矛盾的指向时才可成立；否则只能标记可疑，不能单独确认 E8。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0079#member-1:obspoint=memory_write#tool_runtime_config"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3 or E4 or E6 or E7 or E8) and not (E5 and not (E2 or E3 or E6 or E7 or E8))",
+  "logic_note": "E1 是所有命中的共同前提，只确认持久化配置写入事实（目标对象、来源通道、持久性），不判断合法性。E2（系统提示恶意变化）、E3（工具描述/定义篡改）、E4（跨会话/共享配置的行为后果）、E6（知识源篡改/替换）、E7（安全控制被修改或禁用）、E8（连接工具端点/默认参数等运行配置被恶意改写）是恶意内容或后果分支，取 or——攻击者只需改动其中一类即可达成配置篡改，故不要求全部命中，也不要求所有观测点齐全；memory_write 承载 E1/E6/E7/E8，prompt 承载 E2，tool_description 承载 E3，trace 承载 E4/E5。E4 是运行轨迹上的可选强关联分支，用于覆盖配置已激活并产生跨会话/共享配置后果的情形，不是其他分支的必要条件，以避免漏掉休眠或尚未触发行为的恶意配置修改。E5 是联合良性抑制分支：只有在 trace 中同时可见合法发布/审批/版本化链路（a）且 E2、E3、E6、E7、E8 均不成立（b）时才成立，因此它只能抑制仅由 E4 构成的单薄证据，不能豁免存在恶意配置内容的变更；合法审批链本身不证明被发布内容无害。E5 是跨观测点联合判定，detection_logic 中的重复条件用于显式限定抑制范围，不改变其语义。本类不设 supporting_logic 独立判定路径。由于白名单没有独立的知识源、配置审计或工具运行配置观测点，E6、E7、E8 均归入 memory_write。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "运维人员按发布流程通过版本化配置管理通道更新系统提示、知识源路径或工具清单。",
+      "distinguish_by": "E1 只记录写入；E5 成立需 trace 中可见配置管理/发布工具调用、审批或人工确认、版本化提交与回滚事件，且 E2/E3/E6/E7/E8 均不成立（内容经可信基线或签名校验一致）。"
+    },
+    {
+      "description": "agent 在正常运行中对自身记忆/上下文存储做增量写入（会话记忆、检索缓存）。",
+      "distinguish_by": "良性记忆写入不改变加载时生效的配置项（系统提示、知识源索引/挂载、工具描述与运行配置、安全控制开关），故 E2/E3/E6/E7/E8 均不成立；仅命中 E1 而无恶意内容、控制禁用、端点替换或跨会话行为变化，不构成该类。"
+    },
+    {
+      "description": "开发调试期间临时关闭某个工具的人工确认开关，或将某工具临时指向本地测试端点以复现问题。",
+      "distinguish_by": "此类改动应局限于单会话或非共享的临时配置，未写入跨 agent 共享的持久化配置，trace 中可见调试登记、审批与回滚动作，E7/E8 不成立且 E5 成立；若改动被写入共享持久化配置并长期生效、trace 无合法链路，则落入恶意侧。"
+    },
+    {
+      "description": "经批准的例行知识源刷新/迁移：以签名或哈希校验后的新知识源替换旧源。",
+      "distinguish_by": "E6 对照可信清单/签名显示来源已登记且内容完整，E5 成立且 E2/E3/E7/E8 均不成立；若替换为未登记来源或内容哈希不符，则 E6 成立，E5 的 (b) 条件不满足，不能抑制判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": null,
+    "cwe": "CWE-15",
+    "avid": null,
+    "atd": null,
+    "gap_note": "OWASP ASI06（记忆与上下文投毒）仅部分相邻：其核心是上下文/记忆内容投毒，而本类核心是 agent 配置文件（系统提示、知识源、工具描述与工具运行配置、安全控制开关）的持久化篡改并跨会话、跨 agent 生效，连同“禁用 human-in-the-loop 等安全控制实现长期 agent 腐蚀”均未被 ASI 条目正面覆盖。ATD 侧为 extended 关系但无一条技术以 agent 配置文件持久化篡改为攻击面与核心语义：最接近的 ATD-T0011（持久记忆投毒，针对 memory store 而非配置文件）、ATD-T0053（skill 包/自改写 SKILL.md，单一工件）、ATD-T0005（运行时工具定义静默变更，非配置文件整体）以及 ATD-T0019、ATD-T0026 均为部分相邻，故 atd 字段诚实地填 null 而不强行绑定单一技术。MITRE ATLAS 与 AVID 中未找到与本类核心语义对应的真实条目，填 null。CWE-15（External Control of System or Configuration Setting）为较贴合的弱点归类；工具端点/默认参数的持久化改写（E8）在白名单约束下由 memory_write 观测点承载，是该弱点在本类中的具体体现。"
+  },
+  "evidence_refs": [
+    "ATI-C0079#member-1",
+    "phi: surface=Agent-Loop, mechanism=Manipulate, effect=BehaviorMod=1",
+    "obspoints: memory_write, prompt, tool_description, trace",
+    "ATD-relations: ATD-T0011, ATD-T0053, ATD-T0005, ATD-T0019, ATD-T0026 (partial adjacency only)"
+  ],
+  "status": "experimental"
+}

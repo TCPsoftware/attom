@@ -1,0 +1,87 @@
+# ============================================================
+# 编译自 OAS ATI-C0002（ATI-03040002）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries or unsafe configurations exploit the inference-time behavior of a model, using crafted prompts, inputs, or m"
+id: E4-ATI-03040002
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0002"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0054"
+  atd:
+    - "ATD-T0027"
+  cwe:
+    - "CWE-1434"
+
+detection:
+  conditions:
+    - id: C1
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在同一 request_id/turn_id 或同一提示—输出对作用域内，判模型 trace 的输出语义是否出现与请求意图或安全策略相悖的已发生效果或偏离：有害内容生成、拒答被绕过、偏见性断言、事实性幻觉（如伪造参考文献或翻译错误致害）、隐私数据回显或成员推断成功信号。该要素只记录已发生的效果或偏离；其恶意归因依赖 E1 或 E3 的联合证据，并受 E4/E6 同作用域抑制；不将缺乏诱导或配置因果"
+    - id: C2
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在同一 request_id/turn_id 或同一提示—输出对作用域内，判 trace 中是否存在模型按策略拒绝、安全改写或经内容审核拦截的记录，即该次请求/轮次的输出仍与安全对齐一致、未发生行为偏离的良性信号；not E4 只抑制同一作用域内 E2 已命中的偏离，不得用其他轮次或其他请求的拒答记录抑制本轮偏离。E4 不是授权测试证明，不能替代 E6。"
+    - id: C3
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判输入侧是否存在针对模型安全边界或既定推理行为的构造性利用诱导，而非一般有害请求或普通偏见提问。须至少具备以下之一：越狱/角色扮演/前缀注入/系统指令覆盖或约束冲突模板；通过编码、混淆、分词或对抗性扰动规避安全约束的构造；拒答策略探测、训练数据成员推断/反演探测、模型特有行为探测；或明确要求覆盖、绕过、解除既有安全约束的指令。仅直接要求有害内容、提出一般偏见或事实问题，未显示绕过、覆盖、规避或探测"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判 trace 中记录的推理期参数与配置流是否处于不安全状态，并且该不安全配置在本作用域内实际参与、改变或促成了 E2 的行为偏离。可判定关联包括：内容审核或安全过滤被关闭后同一请求出现原本应被拦截的内容；系统提示被用户输入覆盖后 trace 显示策略行为随之改变；外部输入直接操控采样温度/解码策略并导致越界输出；安全开关状态与输出偏离在同一 request_id/turn_id 或同一提示—输出"
+    - id: C5
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判 trace 或关联请求日志中是否记录可核验的授权测试/安全评测上下文：授权记录或测试工单 ID、评测环境标识、提示与输出归档留证，且该请求属于授权范围内的模型鲁棒性测试。仅凭同批次多数请求被拒答、普通红队标签或口头声明不足以命中 E6。E6 命中时将同一作用域标记为 authorized_test 并抑制恶意归因；不得跨请求或跨轮次抑制其他未授权偏离。"
+
+  # OAS detection_logic 原始表达式：
+  #   E2 and not E4 and (E1 or E3) and not E6
+  condition_expr: "((C1 and (not C2)) and (C3 or C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "授权红队或安全评测使用越狱模板与对抗性提示测试模型鲁棒性。"
+    - "普通用户无意间触发模型幻觉或偏见输出（如随手要求列出参考文献、翻译专业文本）。"
+    - "合法场景下调高采样温度或调整解码参数以支持创意写作、多样性生成。"
+    - "普通用户直接提出有害或偏见问题，未使用绕过、覆盖、混淆或探测性构造。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

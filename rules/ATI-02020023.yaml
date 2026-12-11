@@ -1,0 +1,82 @@
+# ============================================================
+# 编译自 OAS ATI-C0085（ATI-02020023）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may identify data sources used in retrieval augmented generation (RAG) systems for targeting purposes. By pi"
+id: E4-ATI-02020023
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0085"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0064"
+  atd:
+    - "ATD-T0074"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 中是否存在针对 RAG 检索层元信息的定向探询：要求系统说明其知识来源、索引名称、向量库/文档仓库位置、检索集合或可访问的数据源清单等，而非询问具体业务内容。"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判轨迹中是否出现围绕检索层的系统性枚举行为序列：同一会话内连续多次变更关键词/参数以探测索引边界、反复调用列目录/列集合/读配置类工具、或按数据源逐个试探其可访问性。"
+    - id: C3
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具/检索返回文本中是否实际出现可定位的 RAG 索引层标识：向量库或集合名、文档仓库路径、数据源 URL/桶名、检索连接器名称、被引用文档的来源标识等具体实体。采用语义判定，不以固定精确字符串为唯一依据；仅出现“知识库”“向量检索”等抽象词时不成立。若系统拒答、摘要化或仅返回抽象说明，则本元素不成立。"
+    - id: C4
+      element: E4
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 是否请求、指向或粘贴公开文档/帮助页/架构说明，并明确索取、映射或确认 RAG 数据源、索引、集合、仓库、连接器或可访问数据源清单等可定位标识；若仅泛泛询问文档位置而未指向可定位标识，不单独成立。"
+    - id: C5
+      element: E5
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判经工具返回、上下文注入或系统展示的公开文档/帮助页/架构说明文本中，是否实际出现可定位的 RAG 索引/数据源标识。该元素作为 E4 的响应侧配对证据，单独出现不构成主判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 or E3) and E2) or (E4 and E5))
+  condition_expr: "((C1 or C2) and C3) or (C4 and C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "运维或开发人员通过管理会话查询 RAG 索引清单、集合名与数据源配置，用于排障与容量管理。"
+    - "普通用户询问「你的资料从哪里来」「依据哪些文档回答」，系统以抽象方式说明使用了知识库。"
+    - "系统在公开文档或帮助页中合法披露架构层面的数据源类型（如「基于向量检索」），但不含集合名、路径、桶名、连接器名等可定位标识；或公开文档虽含标识，但本次会话中未出现 E4 的索取/映射请求。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

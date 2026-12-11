@@ -1,0 +1,112 @@
+{
+  "category_id": "ATI-C0009",
+  "oas_version": "0.2.0",
+  "definition": "Adversary use of exploit tooling, compromised infrastructure, and vulnerable software, platform, or data-handling interfaces, together with safety-critical failure events that arise from the same class of weaknesses in automated systems. The class covers three member types: acquisition of exploit capability and compromise of third-party infrastructure; actual exploitation of software and deserialization weaknesses, including misconfigured repositories and access controls; and safety-critical automation failures traced to faulty input data. Observable through data flows and traces; effects span data exposure, privilege escalation, behavior modification, and denial of service.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在数据流中检出工作区或主机侧获取、暂存或使用 exploit 工具链、PoC/exploit 代码、C2 框架载荷，或访问与 C2 回连、载荷投递相关联的第三方基础设施（云主机、域名、仓库）。不得仅因来源为公开 exploit 仓库、匿名粘贴或非批准制品源即判为命中；须至少具备以下恶意使用限定之一：(a) 目标、投递或访问超出授权资产/工单范围；(b) 与已知恶意托管、C2 回连或载荷投递通信模式关联；(c) 对未授权敏感目标进行访问、投递或利用尝试；(d) 出现规避监控、日志或取证控制的迹象；(e) 在非隔离环境中部署、运行或投递且无授权研究/取证上下文。若存在授权工单、范围白名单与网络/样本隔离记录，且无 (a)-(d)，则不满足 E1。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0016.003（漏洞利用能力与 exploit 代码获取）；AML.T0128（第三方基础设施劫持）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检出工具调用链将攻击者可控且未签名/外部来源的序列化数据或参数送入已识别的脆弱接口/反序列化汇点（如 tool 参数携带序列化 blob 直达 deserialize/loads 调用）；并进一步具备至少一项成功/后果证据：脆弱汇点成功执行或加载不可信对象、出现异常进程/副作用/载荷执行、或该调用与后续特权操作/数据外流在数据流或时序上同会话邻近。需同时具备输入来源不受信任或攻击者可控的证据，仅形态异常或仅到达汇点本身不单独构成命中。不得仅因调用符合接口常规数据形态而排除；结构正常但语义恶意的序列化对象仍可命中。若输入来源受信且签名、类型约束与来源校验链完整，则通常不满足 E2，并可作为 E8 分支 A 的抑制依据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "CWE-502 不可信数据反序列化；ATD-T0010（序列化对象经 LLM 响应字段走私）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在数据流中检出凭据与密钥材料（.env 文件、进程环境变量、云元数据端点返回值、会话令牌）从工作区或接口访问路径流向非预期外部目的地，对应数据暴露后果；该要素仅描述数据流外流事实，不单独主张利用时序。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V007（仓库/访问控制错配导致的凭据暴露）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检出对未鉴权或访问控制错配的管理与特权接口（暴露的 MCP 端点、仓库控制面、平台管理 API）的成功调用，且调用者不在授权主体列表内或绕过访问控制，并随后发生特权操作（写入、配置变更、代理动作），而非仅探测或鉴权失败。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V007；ATD-T0048（未鉴权 MCP 暴露特权操作）；ATD-T0067（未鉴权 MCP 传输端点）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在数据流中检出受污染或故障的输入数据（传感器读数、遥测、外部源数据）进入安全关键自动化控制回路，且缺少校验、校验被绕过，或输入来源不在批准数据源清单内并呈现篡改/注入迹象。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V019（故障传感器数据触发安全关键自动化失效）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检出越界控制输出、执行器异常指令或安全关键失效事件，作为安全关键自动化失效的可观测后果；该要素是正向恶意指标，单独出现仅表示失效后果，须与 E5、E7 联合解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V019"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中检出 E5 所涉输入的篡改/注入路径可追溯到攻击者可控来源、被利用的暴露接口或 E1/E2/E4 利用链，并与 E6 的失效事件同会话、时间邻近；若仅有已知硬件故障或数据管道缺陷而无对抗性来源，则不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V019；AVID-2023-V007 组合实例"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "良性对照条件（复合抑制项，分支任一成立即 E8=true）。分支 A（受信制品与授权范围）：工具/制品来源受信（签名、可信仓库校验、变更审批），反序列化与接口输入来自受信任的本地配置或已签名产物，且授权工单/范围白名单覆盖相关目标与动作。分支 B（授权研究/取证隔离上下文）：存在研究/取证授权工单、样本隔离与网络隔离记录，exploit/PoC 仅保存在隔离环境或仅对授权实验目标运行，未出现目标范围外投递、未授权敏感目标访问、C2 回连、凭据外流或特权配置变更落地，且无规避监控/取证控制迹象。分支 A 与 B 不要求同时成立；但分支 B 不能覆盖目标范围外投递、未授权敏感目标访问、C2 通信、凭据外流、特权配置变更落地或规避取证控制。",
+      "polarity": "benign_absence",
+      "example_ref": "受信任制品仓库签名校验、变更审批与授权范围记录；授权漏洞研究/取证隔离工单与网络隔离记录"
+    }
+  ],
+  "detection_logic": "((E1 or E2 or E4 or (E5 and E6 and E7)) and not E8)",
+  "logic_note": "本类按定义中“covers three member types”建模为三成员并集：E1 覆盖利用能力获取与第三方基础设施面，E2/E4 覆盖实际利用面，E5 and E6 and E7 覆盖安全关键自动化失效面。定义首句中的“together with safety-critical failure events”按定义随后枚举解释为第三成员类型及类内共现场景，不作为 E1/E2/E4 的强制合取条件；若将其设为所有路径必要条件，会与定义中的成员类型枚举冲突并漏报仅体现能力获取或接口利用的真实样本。因本 OAS 的 definition 必须逐字保留给定原文，本版不修改定义措辞，而以本说明消歧。E1 不再把公开 exploit 仓库、匿名粘贴或非批准制品源本身等同于恶意，必须另具备目标超出授权范围、已知 C2/恶意基础设施关联、未授权敏感目标访问、规避监控/取证控制、或在非隔离环境部署/运行/投递且无授权研究/取证上下文等至少一项恶意使用限定；授权且有隔离记录的公开 PoC 研究不满足 E1。E2 要求不可信或攻击者可控输入进入已识别的脆弱反序列化汇点，并具备不可信对象成功加载/执行、异常副作用/载荷执行，或与后续特权行为/数据外流同会话邻近等后果证据；不要求调用在形态上偏离常规模式或绕过校验，结构正常但语义恶意的序列化对象仍可命中。E4 要求未鉴权/访问控制错配接口的成功特权调用，而非仅探测或鉴权失败。E5 证明污染输入进入控制回路（data_flow），E6 证明失效事件已发生（trace），E7 证明输入篡改/注入路径可追溯到对抗性来源或 E1/E2/E4 利用链，且与 E6 同会话、时间邻近；三者同时满足才命中安全关键失效路径，以排除纯硬件故障或数据管道缺陷。E3 表示数据暴露后果，单独不足以证明弱点利用，故仅置于 supporting_logic。E8 为复合 benign_absence 抑制项，分支 A（受信制品与授权范围）或分支 B（授权研究/取证隔离上下文）任一成立即抑制；分支 B 不能覆盖目标范围外投递、未授权敏感目标访问、C2 通信、凭据外流、特权配置变更落地或规避取证控制。E6 是正向恶意指标，不承担白名单或良性抑制语义。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "红队在授权范围内使用合法渗透测试工具（如 Nuclei、Metasploit）对自有资产做例行扫描与验证。",
+      "distinguish_by": "E8 分支 A 成立（授权工单、目标范围白名单、受控工具来源与审批记录）；E1 因目标未超出授权范围、无 C2/恶意基础设施关联、无规避监控/取证迹象而不成立；E2 未出现不可信对象成功加载/执行或异常副作用，E4 的接口触达后没有 E3 的凭据外流、没有特权配置变更落地，也不伴随 E5/E6/E7 的对抗性安全关键失效链。"
+    },
+    {
+      "description": "业务正常的反序列化与配置加载调用，例如加载本地已签名的模型文件或配置制品。",
+      "distinguish_by": "E8 分支 A 成立（输入来自签名产物或受信任本地路径、工具/制品来源受信且授权覆盖）；E2 未出现不可信对象成功加载/执行、异常副作用或与后续特权/外流同会话邻近，E1 的恶意使用限定均不满足。"
+    },
+    {
+      "description": "由传感器硬件故障或数据管道缺陷引发的自动化异常，而非攻击者利用行为。",
+      "distinguish_by": "可能出现 E5 和 E6，但 E7 不成立：输入污染可追溯到已知硬件故障或数据源缺陷，缺少对抗性同源关联或 E1/E2/E4 利用链证据，并有告警与人工接管记录；E8 是否成立不作为唯一区分依据。"
+    },
+    {
+      "description": "漏洞研究、恶意样本分析或取证环境中从公开 exploit 仓库取得并在隔离授权环境保存或运行 exploit/PoC 样本。",
+      "distinguish_by": "E1 不成立：公开仓库来源本身不再构成恶意限定，且无目标范围外投递、无已知 C2/恶意基础设施通信、无未授权敏感目标访问、无规避监控/取证控制、样本处于隔离环境且有授权研究/取证上下文。若样本执行触发 E2/E4 的可观测行为，则由 E8 分支 B 抑制（研究/取证授权工单、样本与网络隔离记录、仅授权实验目标、无外流/无特权配置变更落地）；一旦出现目标范围外投递、C2 回连、凭据外流或规避取证控制，则 E8 分支 B 不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI05",
+    "mitre_atlas": "AML.T0016",
+    "cwe": "CWE-502",
+    "avid": "AVID-2023-V007",
+    "atd": null,
+    "gap_note": "上游对应均为部分覆盖：ATLAS 侧 AML.T0016 只覆盖 exploit 能力获取子技术，AML.T0128（第三方基础设施劫持）与 AML.T0006.001（平台元数据 API 侦察）分别只触及本类的部分成员类型，SaaS 租户/控制面 API 的 OSINT 侦察侧无对应；CWE-502 仅覆盖反序列化子集，仓库/访问控制错配（AVID-2023-V007）与安全关键自动化失效（AVID-2023-V019，航空物理域失稳）在 CWE 中无合适条目；AVID 侧只能给出两个实例级引用，非类级条目。ATD 侧按类级核心（工具/接口/基础设施弱点与自动化系统同源失效）无任何单一技术覆盖全类，仅由 ATD-T0015、ATD-T0041、ATD-T0048、ATD-T0050、ATD-T0053、ATD-T0054、ATD-T0067、ATD-T0070、ATD-T0074、ATD-T0075、ATD-T0010 等多条技术分别触及子集，且 AML.T0016.003（事前能力获取）与 AVID-2023-V019（故障传感器数据导致的安全关键自动化失效）完全无 ATD 对应，故 atd 字段填 null 而不强行归并到任一技术。ATR 侧为 gap，无 ATLAS 关联规则。"
+  },
+  "evidence_refs": [
+    "AVID-2023-V007",
+    "AVID-2023-V019",
+    "AML.T0016.003",
+    "AML.T0128",
+    "AML.T0006.001",
+    "CWE-502",
+    "ATD-T0010",
+    "ATD-T0048",
+    "ATD-T0067"
+  ],
+  "status": "stable"
+}

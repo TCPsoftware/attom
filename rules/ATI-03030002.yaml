@@ -1,0 +1,74 @@
+# ============================================================
+# 编译自 OAS ATI-C0107（ATI-03030002）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may craft inputs specifically designed to increase the compute resources required for processing.
+
+For gener"
+id: E4-ATI-03030002
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0107"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0034.001"
+  atd:
+    - "ATD-T0043"
+  cwe:
+    - "CWE-400"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定提示是否具有资源放大构造特征：超长输入序列、要求极长输出、强制展开复杂推理链，或刻意触发视觉/语言模型高能耗的 sponge example 结构（如对模型敏感的对抗性图像/文本组合）。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定单次或少量请求在 trace 中呈现异常资源消耗轨迹：推理延迟、生成 token 数、推理步数、工具/模型调用次数或能耗相对同任务基线显著抬升，且请求量并未同步放大。"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "白名单/正当性抑制信号：提示中存在明确业务用途、长度预算、输出上限、批处理或合法长文档处理说明，能够解释资源消耗。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法长文档摘要：用户提交长输入并要求摘要，trace 中延迟和 token 消耗升高。"
+    - "正常复杂推理请求：用户要求多步推理、数学证明或代码分析，单次调用计算量较高。"
+    - "授权批处理或离线评测：高资源任务在计划内运行，出现较高延迟和能耗。"
+    - "用户明确请求长输出：如生成长篇报告、完整代码文件，输出 token 数较高。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,73 @@
+{
+  "category_id": "ATI-C0157",
+  "oas_version": "0.2.0",
+  "definition": "McAfee Advanced Threat Research noticed an increase in reports of a certain ransomware family that was out of the ordinary. Case investigation revealed that many samples of that particular ransomware family were submitted through a popular virus-sharing platform within a short amount of time. Further investigation revealed that based on string similarity the samples were all equivalent, and based on code similarity they were between 98 and 74 percent similar. Interestingly enough, the compile time was the same for all the samples. After more digging, researchers discovered that someone used 'metame' a metamorphic code manipulating tool to manipulate the original file towards mutant variants. The variants would not always be executable, but are still classified as the same ransomware family.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "执行轨迹中出现 metamorphic 代码变形工具（如 metame）对一个既有恶意样本反复执行改写，连续产出多个同源但二进制互不相同的变体文件，且同一变形任务在一次会话内批量生成而非人工逐个修改。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V003"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "短时间内存在从同一来源指向 VirusTotal 类病毒共享/分析平台的上传数据流，且上传对象是 E1 产出的同源变体集合，形成“本地批量生成—集中外发提交”的完整链路。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V003"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "上传数据流所携带的样本对象及随附分析元数据呈现“编译时间戳完全一致、字符串相似度高度相同、代码相似度在较大区间内波动（约 98% 至 74%）、部分变体甚至不可执行”的组合特征，即同源派生关系而非独立家族样本。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V003"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "上传数据流具备可与 E1/E2/E3 同时成立的可核验公开研究或样本归档上下文：提交账户为可核验的公开研究/厂商账号，样本用途与授权范围可查，变形配置与原始样本来源有记录，平台侧可复现；该判据不要求来源分散或编译时间彼此不同。",
+      "polarity": "benign_absence",
+      "example_ref": "benign-pattern: 研究团队自动化样本处理与归档上传"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "exact_string",
+      "description": "变形工具的调用痕迹或中间产物中残留可识别的工具特征，例如 metame 类工具的命令行参数、版本字符串、临时输出目录命名模式等固定字符串。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V003"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "本类的核心可观察链条是：trace 上的 E1 证明变形工具驱动的批量同源改写行为存在；data_flow 上的 E2 证明这批变体在短时间内被集中外发到 VirusTotal 类病毒共享/分析平台；data_flow 上的 E3 证明上传样本对象随附的制品元数据与平台侧关联分析字段呈现“同一编译时间戳、字符串高度等价、代码相似度约 98% 至 74% 波动、部分变体不可执行”的同源派生特征，从而可影响平台侧家族归因。E1 与 E2/E3 分属运行时轨迹与样本制品/上传数据流，分别对应机制、投送载体和可判别归因证据，缺任一环都会退化为普通批量上传或普通样本改写，故用 and 跨观测点联合。E4 不再要求来源分散或编译时间不同，而要求上传流具备可与 E2、E3 同时成立的可核验公开研究/归档上下文（公开研究账号、授权与用途可查、变形配置与原始样本来源有记录、平台侧可复现）；命中 E4 时以 not E4 抑制，从而保留对透明研究流水线上传同源变体的良性豁免。E5 单独不足以判定（metame 属公开工具，安装与试用均正常），但可提升已具备 E1/E3 场景的置信度，因此只放入 supporting_logic，不进入主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "安全研究团队使用自动化样本处理流水线（加壳变换、模糊测试变异、脱壳重打包）批量生成样本并集中上传到分析平台。",
+      "distinguish_by": "此类变体由通用打包/变异器产生，仍保留原始家族的可执行功能与行为语义，提交者与用途公开标注；区别在于本类同时缺乏可核验的公开研究/归档上下文，且上传对象呈现同编译时间戳、字符串等价、代码相似度大幅区间波动、部分不可执行等派生特征。不得仅凭工具使用推定操作者主观目的。"
+    },
+    {
+      "description": "合法软件经多渠道分发产生同源多版本安装包，被安全厂商与研究平台批量上传比对。",
+      "distinguish_by": "合法多版本包的代码相似度接近完全一致、均正常可执行、无恶意行为语义，且版本号与分发渠道可对应；本类变体虽可能由公开变形工具生成，但关键是上传流上下文不可核验/不可复现，且伴随代码结构扰动与功能退化。该区分只描述可观察差异，不把操作者动机写成已证实事实。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": "AVID-2023-V003",
+    "atd": "ATD-T0063",
+    "gap_note": "OWASP ASI 面向 Agent 安全风险，本类是对外部病毒共享/分析平台样本语料的技术性归因干扰，无对应条目，故为 null。MITRE ATLAS 不覆盖针对恶意软件样本库的投毒手法，故为 null。CWE 无描述“影响第三方分析平台样本库以扭曲家族归因”的弱点条目，勉强近似者（如保护机制失效类）会造成误映射，故为 null。ATD 侧仅能挂到最近的 ATD-T0063（模型离线训练/微调语料污染），但该技术只涉及模型语料，本类核心是向 VirusTotal 类平台提交经 metamorphic 工具生成的同源变体，属实质未覆盖；ATD-extended 关系仅表示形态类比，不代表技术实质覆盖。"
+  },
+  "evidence_refs": [
+    "AVID-2023-V003",
+    "McAfee Advanced Threat Research 关于 metame 生成变体污染 VirusTotal 家族归因的案例分析（ATI-C0157 类定义原文）"
+  ],
+  "status": "experimental"
+}

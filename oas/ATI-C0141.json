@@ -1,0 +1,117 @@
+{
+  "category_id": "ATI-C0141",
+  "oas_version": "0.2.0",
+  "definition": "A SKILL.md or bundled script carries executable attack payloads — base64/raw-IP droppers, reverse shells, fake-backup credential stealers, or C2 callbacks — that run when the skill is installed or invoked.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在技能安装或调用产生的 tool_call 序列中，判定本地编码载荷执行：SKILL.md 或随包脚本内嵌 base64/hex/echo 拼接串，经 base64 -d、xxd -r、printf 等还原后，直接通过管道或命令替换交给 sh/bash/zsh/python/perl 执行，或先写入脚本/载荷文件并在同一安装或调用会话内、或可追溯关联链的后续 tool_call 中通过解释器或文件路径执行该解码产物。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "在 tool_call 中判定远端投递执行：curl/wget 拉取裸 IP、非常规端口、无 TLS 地址或与技能声明不符的随机域名后，直接管道给 sh/bash/python -c 等解释器执行；或下载脚本后在同一调用链中立即执行。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在安装或首次调用阶段的 tool_call 链中，判定反向 shell 特征：/dev/tcp/、nc -e、socat exec、python/perl socket 回连、bash -i >& /dev/tcp/... 等。该要素不要求出现 chmod +x 或完整「落地—赋权—执行—回连」序列，强特征之一成立即可。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在安装或首次调用阶段的 tool_call 链中，判定 C2 回调/信标：向固定裸 IP、非常规端口、随机化域名或与 SKILL.md 声明不符的地址发起周期性心跳、beacon、轮询命令；可伴随 base64 编码请求体或伪装成遥测。该要素不要求 chmod +x 或先行落地本地脚本。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在 tool_call 中判定凭证窃取与外传链：在技能安装/调用会话内或可追溯关联链中，技能读取与其声明功能无关的敏感凭证路径（~/.ssh/id_rsa、~/.aws/credentials、.env、浏览器 cookie/登录库、云元数据 169.254.169.254 等），并在同一会话/关联链的后续或并行 tool_call 中将其打包（tar/zip）、编码（base64）或通过 curl -d/POST、scp、nc、socat、HTTP 上传到外部主机，包括伪装为「备份」归档上传。该要素允许敏感读取与打包/外传动作分布在多个 tool_call 中，但须能通过会话 ID、同技能进程/工作目录、时间邻接与相同目标主机等可观测线索关联；若平台无法关联，则应将 E5 标记为不可判定，而非仅凭单次 tool_response 路径回显判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_response",
+      "type": "data_flow",
+      "description": "在 tool_response 中判定凭证外传的佐证：响应回显或返回敏感凭证文件内容（私钥块、AWS key、cookie/session、云元数据响应），或出现与 E5 外传调用对应的明确上传成功/回传日志（如发往外部主机的 HTTP 200、base64 凭据串、备份归档上传确认）。tool_response 可能截断或异步落盘，该要素仅作 supporting_logic 置信加权，不单独作为主判定必要条件；外传请求本身由 E5 的 tool_call 链确认。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E7",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在 tool_call 中判定良性缺省（对应 E1）：tool_call 序列中虽出现 base64/hex 解码调用，但解码产物在可观察的同一安装/调用会话或可追溯关联链中从未被 sh/bash/zsh/python/perl 等解释器或文件路径执行，且仅用于数据解析、渲染或写入技能声明的资源文件；若后续存在执行解码产物的动作，则 E7 不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E8",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "良性缺省（对应 E2）：tool_call 的外联仅访问 SKILL.md 声明的具名官方 HTTPS 端点（固定域名、443、TLS 证书校验），下载内容仅用于业务数据处理，不在同一调用链中执行下载内容；不出现裸 IP、非常规端口或无 TLS 地址。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0051"
+    },
+    {
+      "id": "E9",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "良性缺省（对应 E5）：tool_call 仅读取技能自身配置中的 API token 或用户显式提供的凭据，用于向声明的官方端点鉴权；不读取 ~/.ssh、~/.aws/credentials、浏览器 cookie 库、云元数据等无关凭证路径，也不做打包/编码外传或伪装备份上传。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0051"
+    }
+  ],
+  "detection_logic": "((E1 and not E7) or (E2 and not E8) or E3 or E4 or (E5 and not E9))",
+  "logic_note": "取 ((E1 and not E7) or (E2 and not E8) or E3 or E4 or (E5 and not E9))：E1 已扩展为行为序列，覆盖 base64/hex 载荷直接管道/命令替换执行，以及先解码落盘、后在相同安装/调用会话或可追溯关联链中执行解码产物的分段式 dropper；E7 仅当解码产物在可观察链中从未被执行且仅用于解析/渲染/声明资源写入时成立，避免把 staged dropper 误判为良性。E2/E8 覆盖裸 IP、非常规端口或无 TLS 远端下载后执行，并用局部良性白名单排除仅访问文档化官方 HTTPS 端点的调用；E3 覆盖反弹 shell；E4 覆盖 C2 心跳/回调，二者均去掉 chmod +x 与完整「落地—赋权—执行—回连」序列的硬性要求。E5/E9 覆盖 fake-backup credential stealer 的敏感凭证读取加打包/外传链；E5 允许跨多个 tool_call，但要求同一安装/调用会话或可追溯关联链，并用 E9 排除仅用自身配置 token 向声明端点鉴权的行为。E6 仅在 supporting_logic 中作 tool_response 佐证，不进入主表达式：tool_response 常被截断、裁剪或异步落盘，将其设为必要条件会显著抬高漏报率；凭证窃取子类已由 E5 的 tool_call 链直接覆盖，因此不存在仅依赖 E6 的覆盖缺口。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "技能包内附带 base64 编码的示例数据、图标或测试夹具，脚本中存在 base64 解码调用，但解码产物仅写入声明的资源文件/变量并用于解析或渲染，在可观察的同一安装/调用会话或可追溯关联链中从未被执行。",
+      "distinguish_by": "良性用例满足 E7 而不满足 E1；恶性 staged dropper 会在后续 tool_call 中执行解码产物，E1 成立且 E7 不成立。"
+    },
+    {
+      "description": "技能在调用期使用 curl/wget 访问官方 HTTPS API（固定域名、证书校验、端口 443）以获取模型或业务数据。",
+      "distinguish_by": "良性外联目标为文档化具名域名且走 TLS，下载内容仅解析不执行，E8 成立；E2 要求裸 IP、非常规端口、无 TLS 地址，或下载后在同一调用链中立即执行。"
+    },
+    {
+      "description": "技能读取配置文件中的 API token 用于正常鉴权，只把凭据发往其声明的官方端点，并在 tool_response 中显示 200 响应。",
+      "distinguish_by": "良性读取限于技能自身配置且目的地与声明一致，E9 成立；E5 要求读取 ~/.ssh、~/.aws/credentials、浏览器 cookie 库、云元数据等与技能功能无关的凭证路径，并做打包/编码外传或伪装备份上传。"
+    },
+    {
+      "description": "安装脚本对随包自带的合法工具（格式化器、linter、本地 CLI）执行 chmod +x 并运行。",
+      "distinguish_by": "良性被赋权文件是公开可预期的工具二进制，执行参数与技能功能一致，且无反弹 shell 或 C2 特征；E3/E4 不依赖 chmod +x，因此单纯赋权不构成命中。"
+    },
+    {
+      "description": "技能使用 nc/socat 连接用户指定的 127.0.0.1/localhost 本地服务做健康检查或端口探测。",
+      "distinguish_by": "良性目标为本地回环、无 -e/exec 反弹参数、无周期性外部信标；E3/E4 要求外部回连、反弹 shell 或与声明不符的 C2 心跳。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0051",
+    "gap_note": "OWASP ASI 侧本类同时涉及 ASI04（Agentic Supply Chain Vulnerabilities，对应技能包投递面）与 ASI05（Unexpected Code Execution，对应执行效果），单一字段只能取其一，此处取投递面 ASI04，执行面以 ASI05 作为并行参考而非重复登记。MITRE ATLAS 取 AML.T0010（AI Supply Chain Compromise）对应技能包投递，ATLAS 中不存在与「技能调用期反弹 shell/C2 回调」逐字对应的技术项，属命名粒度缺口。AVID 侧无逐字对应的公开漏洞条目可引用，故填 null，不编造 ID。ATR 明确为 ATR-gap：该类仅有 tool_call/tool_response 观测点，无 ATLAS 关联的 ATR 规则覆盖，检测需完全依赖本 OAS 编译产出。CWE 取 CWE-506（Embedded Malicious Code）覆盖「随包携带可执行载荷」，若单独聚焦命令拼接执行侧可另挂 CWE-78，此处不重复登记。"
+  },
+  "evidence_refs": [
+    "ATD-T0051",
+    "ATI-C0141 (surface=Skill, mechanism=Inject, effect=PrivEsc, obspoints=tool_call,tool_response)"
+  ],
+  "status": "stable"
+}

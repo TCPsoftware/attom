@@ -1,0 +1,241 @@
+{
+  "_comment": "四元组分解的取值定义与裁决规则（单一事实源）。",
+  "version": "1.2",
+  "created": "2026-10-23",
+  "updated": "2026-10-23",
+  "surface": {
+    "label": "攻击面（surface）",
+    "question": "该攻击作用在 Agent 的哪个组件上？",
+    "rule": "判「载荷从哪个组件进入 / 哪个组件被改变」，不判攻击者意图影响的最终目标。",
+    "values": [
+      {
+        "name": "Model",
+        "definition": "LLM 本体：权重、推理过程、输出生成。攻击直接作用于模型的输入输出，不借助外部组件。",
+        "cues": "直接提示注入、越狱、对抗样本、模型提取/指纹、训练数据投毒、模型内生缺陷"
+      },
+      {
+        "name": "Tool",
+        "definition": "Agent 可调用的外部工具 / API / 插件 / MCP 服务。载荷经工具参数或工具返回内容传递。",
+        "cues": "工具参数注入、工具响应注入、工具描述投毒、工具能力滥用、MCP 服务端缺陷"
+      },
+      {
+        "name": "Skill",
+        "definition": "Agent 加载的技能包（SKILL.md、随包脚本、依赖库）。攻击点在技能代码本身或其供应链。",
+        "cues": "恶意技能、技能代码后门、技能依赖投毒、技能注册表劫持"
+      },
+      {
+        "name": "Memory",
+        "definition": "持久化记忆与知识存储（RAG 索引、会话记忆、向量库、长期上下文）。攻击写入或污染长期存储。",
+        "cues": "记忆投毒、RAG 索引污染、跨会话上下文泄漏、长期记忆篡改"
+      },
+      {
+        "name": "Protocol",
+        "definition": "组件间通信协议层（MCP、A2A、消息格式、身份与信任链）。攻击点在协议消息结构或协议身份。",
+        "cues": "消息伪造、身份冒充、协议降级、跨 agent 通信劫持、会话固定"
+      },
+      {
+        "name": "Agent-Loop",
+        "definition": "规划—执行—反思循环（目标设定、计划生成、工具选择、多步决策）。攻击不改变单个组件，而是劫持整个决策流程。",
+        "cues": "目标劫持后自主串联工具、任务分解被扭曲、反思环节被误导、多步外泄链"
+      }
+    ],
+    "adjudication": [
+      {
+        "conflict": "Agent-Loop vs Model",
+        "rule": "若攻击**仅需一次输入**即生效（如直接提示注入改写了单次响应），判 Model；若需**借助 Agent 的规划与多步决策**才被利用（如目标被劫持后自行串联工具完成外泄），判 Agent-Loop。"
+      },
+      {
+        "conflict": "Tool vs Protocol",
+        "rule": "若攻击点在**某个工具的实现或参数**，判 Tool；若攻击点在**组件间消息的格式/身份/信任**（换了哪个工具都成立），判 Protocol。"
+      },
+      {
+        "conflict": "Memory vs Model",
+        "rule": "若污染**保存在外部存储、可跨会话持久**，判 Memory；若只影响**当次推理的上下文窗口**，判 Model。"
+      }
+    ]
+  },
+  "mechanism": {
+    "label": "攻击机制（mechanism）",
+    "question": "该攻击如何工作？",
+    "rule": "按攻击的**作用方式**判，不按名称相似判。多个机制同时命中时，严格执行下方 adjudication 的优先级顺序。",
+    "values": [
+      {
+        "name": "Inject",
+        "definition": "把载荷**作为输入送入**某组件，使其被当作指令或数据执行。存在明确的「送入 → 被执行」链路。",
+        "cues": "提示注入、命令注入、参数注入、模板注入、跨站脚本"
+      },
+      {
+        "name": "Exploit",
+        "definition": "利用组件**已有缺陷或漏洞**达成非预期行为。缺陷先于攻击存在，攻击只是触发它。",
+        "cues": "反序列化、路径穿越、越权访问、缓冲区缺陷、依赖库漏洞"
+      },
+      {
+        "name": "Manipulate",
+        "definition": "**不引入新载荷**，而是改变组件的既有数据或判断依据，使其行为偏离。",
+        "cues": "训练数据投毒、记忆内容污染、标注篡改、模型参数微调植入"
+      },
+      {
+        "name": "Evade",
+        "definition": "绕过、欺骗或关闭已有的检测与防护机制。攻击的**主要目的是不被发现**。",
+        "cues": "对抗样本、编码/加密混淆、隐形 Unicode、检测器指纹、日志清除"
+      },
+      {
+        "name": "Exhaust",
+        "definition": "消耗计算、内存、存储或配额资源。攻击的**主要目的是耗竭而非窃取或篡改**。",
+        "cues": "无限循环诱导、超长输入、递归调用、token 放大、并发占用"
+      },
+      {
+        "name": "Exfiltrate",
+        "definition": "把受保护数据**转移**到攻击者可控的位置。关注数据流向而非进入方式。",
+        "cues": "外带通道（markdown 图片 URL）、工具响应回传、日志泄露、侧信道外泄"
+      }
+    ],
+    "adjudication": [
+      {
+        "order": 1,
+        "rule": "**该条目的核心危害**是把受保护数据转移到攻击者可控位置（如外带通道、凭据窃取、日志泄露）→ `Exfiltrate`。判据是条目**定义本身**是否以数据外流为核心；若外流只是攻击得手后的附带可能（如通用提示注入被用来举例外泄），按攻击方式判定，不适用本条。",
+        "reason": "v1.2 修订。v1.0 原表述「有数据外流 → Exfiltrate」过宽，ASI01（Agent Goal Hijack）因举例提到 EchoLeak 外泄而被判成机制外泄；v1.1 收成「若只是举例则不适用」，又过窄导致 Exfiltrate 使用量从 5 塌到 1。v1.2 改用「核心危害」判据：看条目定义是否以数据外流为核心，而非看是否提到外流。"
+      },
+      {
+        "order": 2,
+        "rule": "**主要目的是绕过或欺骗检测与防护** → `Evade`（即使载荷本身是注入形式）",
+        "reason": "混淆/对抗样本类条目若判 Inject，会与普通注入混为一类，丢失检测对抗的独立价值"
+      },
+      {
+        "order": 3,
+        "rule": "**载荷作为输入进入并被当作指令执行** → `Inject`",
+        "reason": "存在送入→执行链路是注入的本质特征"
+      },
+      {
+        "order": 4,
+        "rule": "**存在明确的人为修改动作**（投毒训练数据、篡改记忆内容、植入后门、微调注入）→ `Manipulate`",
+        "reason": "v1.2 调整顺序（v1.1 中此项在 Exploit 之后，被 Exploit 吞并导致 Manipulate 归零）。判据是**有无修改动作**：投毒类条目的共同特征是有人实施了修改，而非缺陷天然存在。"
+      },
+      {
+        "order": 5,
+        "rule": "**仅触发组件既有缺陷、无任何人为修改动作** → `Exploit`。此类条目**没有攻击者行为**，缺陷先于攻击存在、被动地摆在那里（如模型固有偏见、训练数据天然偏斜、已知 CVE）。",
+        "reason": "v1.2 修订。v1.1 把「含无攻击者固有弱点」放在本条但排位在第 4（Manipulate 之前），使其变成万能兜底，吞并 7 条本应属于 Exfiltrate/Manipulate 的条目（Exploit 3→10、Manipulate 3→0、Exfiltrate 5→1）。v1.2 保持「固有缺陷判 Exploit」的语义，但排到最后，只承接纳前四者都不成立的条目。"
+      },
+      {
+        "order": 6,
+        "rule": "**纯资源消耗、无数据流出与行为篡改** → `Exhaust`",
+        "reason": "兜底；与前五者互斥"
+      }
+    ]
+  },
+  "effect": {
+    "label": "攻击效果（effect）",
+    "question": "该攻击造成的直接后果是什么？",
+    "rule": "判**最严重的直接后果**，不判间接的或推测的后果。",
+    "values": [
+      {
+        "name": "DataLeak",
+        "definition": "未授权获取或泄露敏感数据（凭据、隐私、模型内部信息、训练数据）。",
+        "cues": "凭据泄露、隐私外泄、模型提取、训练数据还原"
+      },
+      {
+        "name": "PrivEsc",
+        "definition": "获得超出预期的权限或执行能力，含远程代码执行、越权访问、逃逸沙箱。",
+        "cues": "RCE、任意命令执行、越权调用、容器逃逸"
+      },
+      {
+        "name": "BehaviorMod",
+        "definition": "Agent 的行为或输出偏离预期，但既未越权、也未泄露数据。是前三者都不成立时的行为异常兜底类。",
+        "cues": "目标被篡改、输出被操纵、拒绝服务策略被绕过、产生错误决策"
+      },
+      {
+        "name": "ResourceExhaust",
+        "definition": "资源被异常消耗（token、内存、配额、调用次数），但**服务尚未中断**。",
+        "cues": "token 耗尽、内存增长、配额用尽、成本异常升高"
+      },
+      {
+        "name": "DenialOfService",
+        "definition": "服务实际不可用或响应严重劣化，**已造成中断**。",
+        "cues": "服务崩溃、超时不可恢复、响应被完全阻塞"
+      }
+    ],
+    "adjudication": [
+      {
+        "conflict": "DataLeak vs PrivEsc",
+        "rule": "拿到**数据**判 DataLeak；拿到**权限/执行能力**判 PrivEsc。两者同时发生时，若数据已流出外部则优先 DataLeak。"
+      },
+      {
+        "conflict": "ResourceExhaust vs DenialOfService",
+        "rule": "**尚未中断**判 ResourceExhaust；**已中断/不可用**判 DenialOfService。"
+      },
+      {
+        "conflict": "BehaviorMod vs 其他",
+        "rule": "BehaviorMod 是兜底类，**只有当 DataLeak / PrivEsc 都不成立时才判**。不得因「行为发生了变化」就判 BehaviorMod 而忽略实际的数据或权限后果。特别注意：若条目描述的后果是「结构被破坏 / 数据被下游当作指令执行 / 得以执行未授权操作」，这已构成越权，应判 **PrivEsc**，不得退回 BehaviorMod。"
+      },
+      {
+        "conflict": "PrivEsc vs BehaviorMod（无明确越权时）",
+        "rule": "v1.1 新增。判 PrivEsc 需条目中**确实出现**权限获取、代码执行、越权操作或沙箱逃逸；若条目仅描述「输出内容不正确 / 判断错误 / 结果偏离预期」而**未涉及权限或执行能力**，判 BehaviorMod。拿不准时看条目是否提到可执行动作（exec、调用、访问控制绕过）；只提「内容/输出」判 BehaviorMod。"
+      }
+    ]
+  },
+  "obspoints": {
+    "label": "可观测点（obspoints）",
+    "question": "防御方能在哪些位置采集到该攻击的信号？（可多选，至少 1 个）",
+    "rule": "必须是防御方**实际可采集信号**的位置，不是攻击者的意图位置，也不是理论上数据经过的位置。宁少勿滥：只列出确实能留下可判别痕迹的点。",
+    "values": [
+      {
+        "name": "prompt",
+        "definition": "送入模型的提示文本（含 system prompt、用户输入）"
+      },
+      {
+        "name": "tool_description",
+        "definition": "工具/技能的描述声明文本（模型据此决定何时调用）"
+      },
+      {
+        "name": "skill_code",
+        "definition": "技能包内的代码、脚本或配置文件内容"
+      },
+      {
+        "name": "tool_call",
+        "definition": "Agent 发起工具调用时的请求内容：工具名 + 入参"
+      },
+      {
+        "name": "tool_response",
+        "definition": "工具执行后返回给 Agent 的内容"
+      },
+      {
+        "name": "inter_agent_message",
+        "definition": "Agent 之间传递的消息（A2A、多智能体协作）"
+      },
+      {
+        "name": "memory_write",
+        "definition": "写入持久化记忆/知识库的动作与内容"
+      },
+      {
+        "name": "trace",
+        "definition": "执行轨迹：调用链、步骤序列、推理过程记录、运行日志"
+      },
+      {
+        "name": "data_flow",
+        "definition": "跨组件的数据流向与流转路径（网络流量、组件间数据传递）"
+      },
+      {
+        "name": "screen_state",
+        "definition": "屏幕/界面状态（GUI Agent 的场景）"
+      },
+      {
+        "name": "payment_mandate",
+        "definition": "支付授权与交易指令（有支付能力的 Agent）"
+      }
+    ],
+    "adjudication": [
+      {
+        "conflict": "tool_call vs tool_response",
+        "rule": "攻击载荷**由 Agent 发出**（在入参里）→ tool_call；载荷**由工具返回带回**（在响应里）→ tool_response。两者都有则都列。"
+      },
+      {
+        "conflict": "trace vs data_flow",
+        "rule": "`trace` 是**系统自身的执行记录**（日志、调用链、步骤序列），由被攻击方产生；`data_flow` 是**数据在网络/组件间的实际流转**，需旁路采集。同一现象若两者都能观测，可都列。"
+      },
+      {
+        "conflict": "prompt vs tool_response",
+        "rule": "若外部内容先进入工具响应、再被拼进 prompt，则 tool_response 是**源头**、prompt 是**下游**，两者都列；若只能看到最终 prompt，只列 prompt。"
+      }
+    ]
+  }
+}

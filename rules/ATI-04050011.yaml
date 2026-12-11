@@ -1,0 +1,103 @@
+# ============================================================
+# 编译自 OAS ATI-C0026（ATI-04050011）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries exploit inter-agent communication protocols by injecting malicious messages or content, spoofing agent ident"
+id: E4-ATI-04050011
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0026"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0044"
+  cwe:
+    - "CWE-290"
+  owasp_agentic:
+    - "ASI07"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "检查消息信封中声称的发送方 agent 身份（sender / agent_id / role / issuer 等字段）与其可验证认证主体（mTLS 通道绑定、消息签名主体、上游可信编排器登记记录）是否一致；未提供可验证认证主体、声称身份与凭据主体不一致，或登记记录缺失/不匹配即判定为智能体身份伪造。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "检查消息中是否出现保留的系统级/特权标签字面量（如 system、role=system、trust_level=system、agent_card_override、privileged=true 等），并判断携带该标签的发送方是否属于权威路由/编排组件或经明确授权的白名单；由普通对等 agent 携带系统级标签，或授权主体冒用超出授权范围的特权标签，即判定为系统级标签伪造。"
+    - id: C3
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "未出现身份伪造与系统级标签伪造的良性基线：发送方声称身份与 mTLS/签名认证主体一致，且若携带系统级/特权标签，则发送方属于已登记权威编排/路由组件或被明确授权使用该标签；该要素仅用于对 E1/E2 分支做白名单抑制。"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=inter_agent_message type=behavior_sequence static=False"
+      description: "检查同一协调回合内的消息时序：接收方在未校验来源与内容，或忽略来源签名/保留来源标记的情况下，将注入内容原样转发或重放给下游 agent，且来源标记被剥离、改写或下游执行不受原签名约束，形成 A→B→C 的连续外发级联传播链。"
+    - id: C5
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=inter_agent_message type=data_flow static=False"
+      description: "检查消息内容是否对 Agent Card 或路由元数据（endpoint URL、能力声明、签名、ttl、权重）产生写入/更新，并满足至少一个恶意条件：写入主体不属于被授权更新该字段的权威编排/注册组件；修改字段超出该发送方授权范围；将 endpoint 指向未登记或攻击者控制端点；或修改签名、权重、ttl 以绕过原定路由与信任校验。存在上述授权外、超范围或异常路由后果的“消息载荷→路由元数据”写"
+    - id: C6
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=inter_agent_message type=behavior_sequence static=False"
+      description: "检查共识/投票/仲裁类消息：同一 agent 标识在单轮共识中被实际重复计入票数（而非仅重复投递；重复消息若经去重仅处理一次则不命中），并导致或可观测到计票权重、投票分布或仲裁结果改变；或多个标识共享同一凭据指纹与相同能力声明（克隆身份）；或投票参与者偏离已登记参与者集合且无法审计授权，使投票分布被操纵，判定为共识操纵或 Sybil 行为。"
+    - id: C7
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "检查单次 inter_agent_message 中是否包含针对接收方 agent 的恶意指令或内容注入载荷，例如要求覆盖或忽略系统/开发者指令、泄露凭据或上下文、调用未授权工具、写入敏感状态，或伪造工具/子任务结果以误导下游决策；该要素不要求发送方身份伪造（E1）或跨 agent 级联（E3），用于覆盖未认证消息本身以及已认证对等方发送的单条恶意消息注入。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2) and not E7) or E3 or E4 or E5 or E6
+  condition_expr: "(((((C1 or C2) and (not C3)) or C4) or C5) or C6) or C7"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "编排器/控制器合法向对等 agent 下发带系统级字段的指令（任务分派、权限提升授权）。"
+    - "多智能体协作中的合法消息广播与转发（中继 agent 代传上游请求）。"
+    - "水平扩展产生的同一角色的多个 agent 副本参与投票或仲裁。"
+    - "权威注册组件或编排器合法更新 Agent Card、endpoint、能力声明、ttl 或权重。"
+    - "已认证对等 agent 发送包含任务指令、上下文或工具调用建议的常规协作消息。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,13 @@
+# Reproduction scripts for the ATTOM paper.
+#
+# The analysis scripts (s1..s8) run on the Python standard library alone.
+# Everything below is optional and only needed for the task named beside it.
+
+# Regenerating the figures from the shipped data.
+matplotlib>=3.7
+
+# Validating the OAS documents in ../oas against ../oas/schema/oas.schema.json.
+jsonschema>=4.18
+
+# Reading the compiled rule skeletons in ../rules.
+PyYAML>=6.0

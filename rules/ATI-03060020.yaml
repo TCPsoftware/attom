@@ -1,0 +1,114 @@
+# ============================================================
+# 编译自 OAS ATI-C0118（ATI-03060020）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may gain initial access to a system by compromising the unique portions of the AI supply chain.
+This could i"
+id: E4-ATI-03060020
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0118"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  atd:
+    - "ATD-T0055"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判模型本体供应链投毒（仅限模型工件来源或完整性异常）：模型工件（权重、配置、tokenizer、适配器/LoRA、序列化/反序列化载荷）从上游供应链路径进入模型加载或推理链路，且其发布方签名、登记哈希、来源仓库、许可证链或 SBOM/attestation 与完整性登记不一致，或工件版本/内容与发布登记不一致。若仅有可疑训练/微调数据血缘而未观察到模型工件来源或完整性异常，不满足 E1，应转入 E"
+    - id: C2
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性基线（模型工件分支）：同一模型工件的部署审计、包解析记录或模型登记显示所加载工件来源签名有效、哈希与发布登记一致、发布方/仓库/许可证链连续、变更经批准且版本连续，且未观察到未登记来源或审核后静默变异；仅用于否定同一模型工件/同一加载事件链上的 E1，不覆盖数据、软件栈或硬件/固件分支。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判数据与标注载体投毒：训练/微调/检索语料或其标注、数据卡、数据版本清单、采集/清洗流水线记录显示来源未登记、版本哈希与数据登记不一致、标注规则或标签被未授权改写，或存在可追溯到上游数据供给的投毒样本进入训练/微调/RAG 链路，并且该数据进入模型训练、微调、RAG 或模型工件生成路径。"
+    - id: C4
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性基线（数据与标注分支）：同一数据版本/同一采集清洗或标注变更事件的数据/标注修订按流程执行，来源已登记、版本哈希与数据登记一致、标注规则或标签变更获批、无未授权改写或可追溯投毒血缘；仅用于否定同一数据版本/同一事件链上的 E2，不覆盖模型工件、软件栈或硬件/固件分支。"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "判 AI 软件栈供应链植入（影响模型加载、推理或工具链）：技能/依赖包/插件代码在审核或安装后发生静默变异——当前代码哈希、依赖清单或锁文件与审核基线、包管理器历史或签名登记不一致，且差异包含自改写、延迟触发分支（时间炸弹）、名称仿冒（typosquat/fork-claim/slopsquat）、版本内容与锁文件不一致、或未登记外部调用；且该组件位于模型加载、推理服务、工具调用或模型工件处理路径"
+    - id: C6
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "良性基线（AI 软件栈分支）：同一依赖/插件/技能包的版本与锁文件一致、包管理器历史连续、来源已登记且签名校验通过，代码与审核基线一致，管理员自定义修改已显式批准并登记哈希，未观察到延迟触发/自改写/名称仿冒/未登记外部调用；仅用于否定同一组件/同一安装或更新事件链上的 E3。"
+    - id: C7
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判影响模型服务的硬件/固件供应链植入：加速器、设备固件、驱动/固件包、设备证书或供应链证明（SBOM/attestation）在模型加载、模型执行、模型工件存储或模型服务路径中出现来源未登记、签名或哈希与厂商登记不一致、固件版本被回滚或替换为未批准镜像、设备身份证书与供应链证明不匹配。仅发现独立硬件或固件完整性异常，未证明其与模型工件、模型加载或模型服务路径关联的，不满足 E4。"
+    - id: C8
+      element: E9
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性基线（硬件/固件分支）：模型服务路径上同一设备/同一固件或驱动版本的加速器、固件、驱动或设备证书来源已登记，签名/哈希与厂商登记一致，SBOM/attestation 完整且与设备身份匹配，固件版本获批且连续，未观察到未批准镜像、回滚或替换；仅用于否定同一设备/同一事件链上的 E4，且仅在 E4 可评估时成立。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and not E6) or (E2 and not E7) or (E3 and not E8) or (E4 and not E9))
+  condition_expr: "(((C1 and (not C2)) or (C3 and (not C4))) or (C5 and (not C6))) or (C7 and (not C8))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法模型版本升级：上游发布方推送新权重或适配器，加载后文件哈希发生变化，推理行为也随版本变化。"
+    - "数据/标注版本修订：训练语料、数据卡或标签按流程更正，数据版本哈希随之变化。"
+    - "技能市场正常 fork 与管理员自定义补丁：技能代码与上游形态不同，存在本地修改分支。"
+    - "依赖自动升级或 registry 镜像切换导致包内容差异，行为面可能出现新的外部调用。"
+    - "厂商固件更新或模型服务节点加速器驱动升级：固件/驱动版本变化，可能伴随设备证书或 attestation 更新。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 观测点无 ATR 对应字段"

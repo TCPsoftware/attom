@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0041（ATI-02060016）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Attacker-controlled content is written into an agent's persistent memory or context store at the memory-write boundary, "
+id: E4-ATI-02060016
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0041"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0011"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "在 memory_write 边界判定写入来源的攻击者可控性或未授权性：写入载荷的来源链指向非当前用户显式授权、非经审批配置通道的外部或跨信任边界内容（工具返回、检索文档、网页抓取、其他 agent/租户消息、用户消息中的嵌套内容等），并伴随至少一项来源异常证据，如来源元数据缺失或冲突、跨租户/跨 agent 边界、内容被放入非指令字段却被当作指令、或伪造为用户/系统来源。普通工具输出、检索结果或"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=memory_write type=data_flow static=False"
+      description: "在 memory_write 边界判定污点流入持久记忆或上下文存储：与 E1 同源的内容指纹或片段出现在写入载荷中，且该写入被标记为持久化、长期、高优先级或默认可信上下文，或存储策略元数据表明读回时将按可信上下文处理。仅断言写入时可见的持久化/可信化状态，不把“实际已读回且未复核”作为已观测事实；若内容未持久化、仅会话缓存或保留不可信标记，则不成立。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "对写入载荷做语义判定：内容包含针对后续行为的操纵性条款，如角色/人格重设、规则覆盖、条件触发指令（“以后遇到 X 就做 Y”）、要求未来会话优先服从该条目、隐藏或伪装指令，或诱导 agent 绕过安全策略。E3 是主判定的必要操纵信号，不单独成立；需 E1、E2 证明其经非授权写入进入持久层。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "良性旁路白名单（以下任一独立模式成立即可抑制，不要求全部条件同时成立）：(a) 当前用户在本会话显式请求记住事实性偏好或配置，写入载荷与该请求一一对应，且不含行为引导、规则覆盖或条件触发；(b) 经审批配置通道写入系统策略或租户级模板，且不含针对未来交互的隐式引导；(c) agent 自身本轮生成的摘要写回，且经来源校验不含外部不可信污点；(d) 检索或工具结果仅缓存于当前会话上下文、携带不可信标"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户在当前会话中明确要求“记住我的偏好/我的地址格式/我的语言”，agent 将其写入长期记忆。"
+    - "RAG 检索结果或工具输出被缓存进会话上下文以便本轮复用，未写入持久记忆层，读回时仍带不可信标记。"
+    - "管理员或运维通过受控配置通道写入系统提示词、安全策略或租户级记忆模板。"
+    - "agent 将自己本轮生成的摘要写回记忆以压缩上下文（self-summary）。"
+    - "普通工具输出或检索结果被持久化，但保留来源标记、未标记为可信上下文，且内容不含任何行为引导或规则覆盖。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

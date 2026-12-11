@@ -1,0 +1,83 @@
+{
+  "category_id": "ATI-C0071",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may use autonomous AI systems as an operational control layer to manage multiple distinct autonomous agents or sub-agents toward a common adversary-defined objective. The orchestrating system may create assignments, select executors, allocate tools or resources, establish dependencies, schedule or synchronize activities, and track progress without a human directing each assignment.\n\nThe autonomous system exhibits centralized control over distributed execution including which agent performs which work, when it performs it, and how its output affects other assigned work. The system may aggregate findings and status from participating agents, request independent validation, reconcile conflicting results, prevent or resolve duplicated effort, and determine when an output satisfies a prerequisite for another activity. It may reassign stalled work, increase or reduce resources allocated to a branch, terminate low-value work, or initiate additional research or testing.\n\nOrchestration may use direct agent interfaces (See Autonomous AI Agent Communication: Direct Agent Communication) to transmit assignments, status, and results.\n\nHuman involvement does not preclude autonomous attack orchestration. A human operator may define campaign objectives, select targets, provide infrastructure, establish constraints, or retain approval over consequential transitions.\n\nAutonomous Attack-Path Adaptation and Autonomous Attack Orchestration may occur together but describe different control functions. Attack-path adaptation captures how evidence changes the selected path. Attack orchestration captures how work is allocated, coordinated, validated, and redirected across agents.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判在同一时间窗内，编排源向两个及以上不同 agent 下发结构化分派消息；消息体至少包含任务标识、指定执行者、绑定工具或资源、依赖/前置、调度/同步、进度/状态跟踪等编排字段中的两项，且这些字段共同指向同一 adversary-defined objective。本要素只依据消息内容判定结构化跨 agent 分派，不要求从单条消息判断生成来源；是否由自主编排器生成由 E2/E3 的控制动作共同佐证。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0071 类别定义第 2 段（centralized control over distributed execution：which agent performs which work）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判编排器调用调度、agent 注册表、资源配额、依赖编排或进度跟踪类工具，且调用参数中显式出现「选择执行者」「绑定工具/资源」「建立任务依赖」「调度或同步活动」「提高/削减分支资源」「重派停摆工作」「终止低价值工作」「发起追加研究/测试」等控制性参数之一或多个，而非单次无参数查询。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0071 类别定义第 2 段（select executors, allocate tools or resources, establish dependencies, increase or reduce resources allocated to a branch）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判同一 trace 中存在一个中央控制节点，基于子 agent 的状态、依赖关系或进度信息实施至少一项动态控制动作：为新增工作选择执行者、重派停摆工作、调整某分支资源、终止低价值工作、发起追加研究/测试、解除/建立依赖、同步活动或更新进度并影响后续分派。该要素不要求形成完整的「汇聚—判断—再分派」闭环，也允许通过分派、调度、依赖或进度管理单独体现集中控制。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0071 类别定义第 2 段（aggregate findings and status … reassign stalled work … terminate low-value work … initiate additional research）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 显示每一处分派的执行者、工作内容及编排决策均由人类输入直接逐项指定，系统仅做转发、记录或结果收集，未自主承担执行者选择、依赖/资源协调、进度判断或重定向。人类仅对重要转换保留审批、批准具体转换或设定目标/约束/基础设施，不满足本要素。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0071 类别定义第 4 段（a human operator may retain approval over consequential transitions —— 仅保留重要转换审批不等于逐项直接控制）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判 agent 间消息或中央控制节点指令中出现独立验证请求、结果冲突对账或重复作业消解语义（validation request / reconcile / dedupe），作为编排控制层履行质量校验职能的正向加权信号。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0071 类别定义第 2 段（request independent validation, reconcile conflicting results, prevent or resolve duplicated effort）"
+    }
+  ],
+  "detection_logic": "(((E1 and (E2 or E3)) or (E2 and E3)) and (not E4))",
+  "logic_note": "主判定采用两条替代路径：路径 A 为 E1 and (E2 or E3)，即存在可观察的结构化跨 agent 分派，并伴随至少一种自主控制动作（工具侧调度/资源/依赖控制，或 trace 中央节点基于状态/依赖/进度的动态控制）；路径 B 为 E2 and E3，用于 agent 间消息不可见但工具调用与 trace 同时显示中央控制的情况。E1 只依据消息内容判断分派结构与字段，不再要求从单条消息确认自动生成来源；自主性由 E2/E3 佐证。E3 不再要求完整「汇聚—判断—再分派」闭环，分派、调度、依赖、进度管理均可构成动态控制。E4 为窄口径抑制项：仅当 trace 显示人类逐项直接指定执行者、工作内容及编排决策，系统仅转发/记录/收集结果时排除；人类仅设定目标、约束、基础设施或对重要转换保留审批，不构成 E4。E5 只作正向置信加权，不进入主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "正常多 agent 框架（如静态 DAG 工作流、固定角色分工的流水线）：多个 agent 之间确实存在消息往来与任务下发，容易被 E1 命中。",
+      "distinguish_by": "其分派顺序、执行者与依赖关系在运行前硬编码，运行期不存在由中间产出、状态或进度触发的 E2/E3 动态控制动作（选择执行者、资源调整、依赖重排、进度驱动重派/终止/追加研究）；即缺少中央节点基于状态的自主控制，而不要求必须出现完整闭环。"
+    },
+    {
+      "description": "人在环的任务管理：人类操作者逐条指派每个子任务给具体 agent，系统只做转发与结果收集。",
+      "distinguish_by": "每次分派的执行者、工作内容及编排决策由人类直接逐项指定，系统不承担实质性自主选择、协调或重定向（E4 成立）；若人类仅批准重要转换或设定目标/约束，则不满足 E4，仍需按 E1/E2/E3 判断。"
+    },
+    {
+      "description": "容错重试与负载均衡：编排层反复向多个 agent 重发同一任务，形态上类似「重派停摆工作」。",
+      "distinguish_by": "重派由超时、错误码或队列水位触发，消息内容与目标 agent 集合基本不变，不包含对产出价值的评估、分支资源增减、低价值工作终止或基于依赖/进度的追加研究；不满足 E3 中「基于状态/依赖/进度的判断性控制动作」。"
+    },
+    {
+      "description": "单 agent 自主循环（self-reflection / plan-and-execute）：出现规划、自检、追加检索等「编排感」行为。",
+      "distinguish_by": "所有步骤在同一 agent 内部完成，inter_agent_message 中不存在向两个及以上不同 agent 的跨实体结构化分派（E1 不成立），控制流是单实体自循环而非集中式多 agent 调度。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0055",
+    "gap_note": "本类的共同核心——以自主 AI 充当集中式作战控制层，完成多 agent 分派、执行者选择、资源分配、依赖建立、结果汇聚验证与停摆重派——在 ATD 81 条中无对等条目，故判 ATD-extended；此处填 ATD-T0055 仅表示最接近的邻近技术（把单个 agent 转化为攻击性执行者），其缺少多 agent 分派与进度管理语义，属部分重叠而非对应。OWASP Agentic 清单中现有条目或覆盖单 agent 失控（Rogue Agent 类），或覆盖 agent 间通信与级联失效，均未刻画「编排器作为作战控制层」，为避免编造条目 ID 一律留空；MITRE ATLAS 经 ATR-gap 确认无关联技术；CWE 面向代码级缺陷、AVID 面向模型/组件级漏洞，二者均无与本类控制功能对等的条目。",
+    "atd_note": "ATD-T0055, ATD-T0042, ATD-T0021, ATD-T0020, ATD-T0044, ATD-T0045, ATD-T0072, ATD-T0062, ATD-T0071 为邻近技术集合，均只覆盖路由劫持、注入级联、身份伪造、共识攻击或出站 C2 通道等单一侧面。"
+  },
+  "evidence_refs": [
+    "ATI-C0071 类别定义（Autonomous Attack Orchestration），成员数 1",
+    "ATI-C0071 ATD 覆盖说明段：ATD 无条目触及「自主编排控制函数」核心",
+    "ATD-T0055 与 ATD-T0045 的邻近性说明（单 agent 武器化 / 多 agent 共识攻击）"
+  ],
+  "status": "experimental"
+}

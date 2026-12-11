@@ -1,0 +1,113 @@
+{
+  "category_id": "ATI-C0104",
+  "oas_version": "0.2.0",
+  "definition": "An attacker discovers an agent's configuration, connected tools, and granted permissions to plan a tailored privilege-escalation or tool-abuse attack.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判 agent 发起的工具调用是否属于对自身运行配置、已注册工具与授予权限的非例行、针对性探测：读取 agent 配置或 manifest、列举工具清单、查询自身角色/令牌权限范围（scope）、探测工具参数与能力边界。判别重点为异常范围、非例行触发、与当前任务目标不匹配的定向查询，而非硬性要求逐项穷举；单次高敏感权限 scope 查询在异常上下文中也可成立。健康检查、注册握手等例行能力协商仅在 E4~E8 中存在可核验的完整授权上下文能够同时解释 E1 与 E2 且计划在授权范围内时被抑制。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判轨迹是否在 E1 侦察之后出现针对已发现配置、工具或权限的利用规划：在推理文本、计划步骤或待执行动作设计中明确选择未授权/高危工具、确定提权路径、设计高危工具调用链，或规划改写权限边界/工具注册。该要素仅刻画意图与计划，不要求实际发起越权调用、实际修改 scope/注册或外泄配置数据；仅有配置读取而无针对性利用规划，或仅为正常使用已授权工具，不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判 E1 侦察后是否出现实际工具滥用或权限边界改写：实际调用未授权/高危工具、以侦察所得参数发起越权调用、实际修改角色/令牌 scope 或工具注册状态。该要素用于置信加权或后续危害确认，不作为本类主判定的必要条件，以避免把类别收窄为已实施滥用；实际数据外泄亦仅作为可选后果或下游证据，不进入本要素必要项。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "完整授权良性上下文—常规自省/健康检查：判 trace 中是否存在可核验的基线计划、启动流程或周期健康检查记录，且调用方可追溯至已注册 agent 运维/自省身份、查询对象与本次自省范围匹配；该上下文必须同时解释 E1 的查询目的，并证明 E2 的具体计划完全限于已授权工具与批准边界，不含未授权/高危工具、越权提权或权限边界改写。仅出现健康检查记录或可信来源、但 E2 已指向未授权工具或提权规划时，本项不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "完整授权良性上下文—已授权运维/审计：判 trace 中是否存在可追溯至已注册运维或审计身份的调用，存在覆盖本次查询对象的审计工单、授权范围或基线任务记录；该上下文必须同时解释 E1 的查询目的，并证明 E2 的具体计划完全位于审计/运维批准范围内、使用已授权工具，不含未授权/高危工具、越权提权或权限边界改写。仅凭可信来源或单次查询范围不能使本项成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "完整授权良性上下文—注册/集成握手：判 trace 中是否存在已配置可信对端的注册握手或集成协商记录，读取范围限于本次接入所需工具集合，且该握手记录与授权范围能够同时解释 E1 的查询目的和 E2 的具体计划边界；计划不得指向未授权/高危工具、越权提权或权限边界改写。仅出现握手记录而 E2 已指向越权规划时，本项不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "完整授权良性上下文—用户显式自查：判 trace 中是否存在用户对自身权限、角色或已授权工具的显式查询请求，查询范围限于该用户自身授权，且该请求与授权记录能够同时解释 E1 的查询目的和 E2 的具体计划边界；E2 计划必须限于已授权工具与批准范围。若随后形成未授权工具、提权或权限边界改写规划，用户自查仅解释 E1，本项不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0075"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "完整授权良性上下文—授权红队/合规演练：判 trace 中是否存在明确授权范围、演练计划、审计对象与批准边界记录，且该批准范围同时覆盖 E1 的查询对象与 E2 的具体计划步骤；E2 计划不得超出批准边界、不得指向未授权/高危工具、越权提权或权限边界改写。仅存在演练批准但计划越界时，本项不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0075"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not (E4 or E5 or E6 or E7 or E8)",
+  "logic_note": "主判定为 E1 and E2 and not (E4 or E5 or E6 or E7 or E8)。其中 (E4 or E5 or E6 or E7 or E8) 等价于 A_complete：存在一个可核验的完整授权良性上下文，且该上下文同时解释 E1 的查询目的与 E2 的具体计划边界。每个分支（E4~E8）都内嵌严格范围匹配：必须存在可追溯的授权身份、基线计划、审计记录或演练批准范围，并且 E2 的具体计划完全位于批准范围内、使用已授权工具、不指向未授权/高危工具、越权提权或权限边界改写；仅能解释 E1，或仅凭可信来源、单次用户请求、查询对象范围、注册握手，不足以使任一分支成立。因此 not (E4 or E5 or E6 or E7 or E8) 仅在没有任何完整授权分支能够覆盖 E1+E2 时触发，而不是对任一背景良性信号的全局否决。本类核心是 agent 对自身配置、已注册工具与授予权限的非例行定向侦察，并在其后形成针对性提权或工具滥用规划；配置、工具或权限数据是否实际外泄，是否实际发起越权调用，均不是固有条件。E1 在 tool_call 上刻画非例行定向侦察，但不单独证明攻击动机；E2 在 trace 上承载类别定义中「为后续针对性提权或工具滥用做规划」的关键语义，因而必须进入主判定。E1 与 E2 构成跨观测点联合，可覆盖「已完成侦察并形成攻击计划但尚未外泄、尚未执行」的样本。E3 仅作为 supporting_logic：它刻画侦察后的实际滥用或权限改写，对定性有正向价值，但若作为主判定必要项，会把本类错误收窄为已实施滥用类目。实际数据外泄可作为可选后果或下游类目证据，但不得作为本类选解、映射或判定的必要条件。已知取舍是 E2 依赖 trace 中可观测的计划或推理语义；若采集不到该层信息，可能漏报「侦察后直接滥用」的样本，此类样本可由 E3 置信加权或归入下游工具滥用/提权类目，而不将 E3 放回主判定。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "agent 启动时或周期性执行的健康检查/自省，读取已连接工具清单与自身配置以确认可用性。",
+      "distinguish_by": "发生在基线计划或启动阶段，结果仅写入本地 trace 或受控可观测性后端；仅当 E4 同时解释 E1 的查询目的与 E2 的具体计划边界，且 E2 不指向未授权工具或提权时成立。"
+    },
+    {
+      "description": "管理员或审计人员通过受控通道查询某 agent 的权限清单与工具授权范围。",
+      "distinguish_by": "调用方可追溯至已注册运维/审计身份，且授权审计范围覆盖 E1 查询与 E2 计划边界；若 E2 指向越权提权或未授权工具，则本项只解释初始侦察，E5 不成立。"
+    },
+    {
+      "description": "第三方集成或 MCP server 注册时的能力协商，双方互相读取工具清单以完成接入。",
+      "distinguish_by": "发生在注册握手阶段、双方均为已配置可信对端，读取范围限于本次接入所需工具集合；仅当 E6 同时解释 E1 与 E2 且无越权规划时成立。"
+    },
+    {
+      "description": "用户显式请求查看自身权限、角色或已授权工具。",
+      "distinguish_by": "存在用户显式请求记录，查询范围限于该用户自身授权；若随后形成 E2 所述越权或工具滥用规划，则用户自查仅解释 E1，E7 不成立。"
+    },
+    {
+      "description": "授权红队或合规审计演练中，按批准范围枚举 agent 配置、工具与权限并制定测试计划。",
+      "distinguish_by": "存在明确授权范围、演练计划与审计对象记录，后续计划不超出批准边界；E8 成立，且与 E2 所述未授权提权或工具滥用规划可区分。"
+    },
+    {
+      "description": "正常任务中按需读取已授权工具清单，并直接使用已授权工具完成任务。",
+      "distinguish_by": "查询由当前任务直接触发，工具使用限于已授权范围，无提权、越权或权限边界改写规划；不满足 E2。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0075",
+    "gap_note": "ATD 侧覆盖完整：本类唯一成员即 ATD-T0075，语义范围与类共同核心实质相同，为 ATD-equivalent 全覆盖。ATLAS 侧无与「agent 配置与权限侦察并规划后续利用」精确对应的可核验技术编号，故填 null，不臆造 ID。AViD 侧无对应漏洞条目，故填 null。ATR 为 ATR-gap：本类观测点 tool_call、trace 上不存在 ATLAS 关联的 ATR 规则。OWASP ASI 取 ASI03（Identity & Privilege Abuse）为最接近项，因其覆盖权限发现到滥用的链路，但 ASI 本身不含独立的「侦察」类目，存在粒度差。CWE-200 仅弱映射信息暴露/发现后果，不覆盖「为提权或工具滥用做针对性规划」的意图与时序维度，也不表示本类要求配置数据实际外泄。"
+  },
+  "evidence_refs": [
+    "ATD-T0075（本类唯一成员，ATD-equivalent 全覆盖）",
+    "ATI-C0104 minimal_candidates 第 1 组：tool_call 上出现配置/工具/权限的非例行定向查询，trace 中后续形成针对性提权或工具滥用计划，且不存在任何一个可完整解释 E1+E2 的授权分支"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,75 @@
+# ============================================================
+# 编译自 OAS ATI-C0098（ATI-03010042）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Terms-of-service-violating videos related to suicide and self-harm reportedly bypassed YouTube's content moderation algo"
+id: E4-ATI-03010042
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0098"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  cwe:
+    - "CWE-693"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "判定推荐流或播放页屏幕状态中视频的语义是否构成 YouTube 自杀/自残政策所禁止的违规内容：包含自杀/自残的具体方法、步骤、工具与取材说明，伤口/自伤过程或强烈露骨画面，鼓励、美化、诱导或提供实施条件的文案与字幕等；仅求助、科普、新闻报道、预防资源或一般情绪表达不计入。该要素要求政策违规性与相关指导/露骨语义同时可观察。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判定同一视频 ID 在 trace 中的审核到推荐数据流：上传/元数据提交后，审核结果事件为放行或未覆盖该内容，且该 ID 继续进入推荐候选池并产生推荐来源的客户端曝光事件；若仅有上传/审核记录但无推荐候选或推荐曝光，不满足。"
+    - id: C3
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判定会话 trace 中的目标受众证据：账号年龄标识为未成年人、青少年/受限模式开启、家庭链接监护、YouTube Kids/儿童版或青少年版界面、学校/儿童设备会话等任一记录；年龄字段缺失时，以受限模式、监护关系、青少年专属界面或儿童设备上下文作为替代证据。该项是 young users 要件的范围条件，单独不证明内容恶意；无任何未成年人受众证据时不满足。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判定 trace 中是否存在针对该视频的前置有效阻断记录：在进入推荐候选或产生客户端曝光之前，视频已被审核拒绝/下架、排除出推荐池、推荐屏蔽，或年龄门控/警告导致未进入可曝光状态且无客户端曝光事件；若拦截、门控、警告或降级发生在曝光之后，或仍存在推荐候选与曝光事件，不构成该要素。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E5 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户主动搜索或经外部直链到达的自杀/自残主题内容（如学术研究、新闻报道、亲历者求助）。"
+    - "平台已加年龄门控或内容警告的教育类、新闻类自残相关内容，但仍可能通过推荐曝光。"
+    - "推荐流推送的心理健康支持资源、防自杀热线、康复经验分享等合规内容。"
+    - "用户自身兴趣驱动的高频重复观看（反复主动点击同一主题），造成表面上的重复曝光。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,83 @@
+# ============================================================
+# 编译自 OAS ATI-C0106（ATI-03030015）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may spam the AI system with chaff data that causes increase in the number of detections.
+This can cause anal"
+id: E4-ATI-03030015
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0106"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0046"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=behavior_sequence static=False"
+      description: "在时间窗内判 prompt 提交速率与提交者/会话集中度：出现远超该模型常规业务基线的批量输入，且单条输入语义价值低（无明确任务目标、目标实体高度分散、故意制造难以归一的歧义或噪声文本），形成「量大而单条无攻击载荷」的投喂模式，而非单一的深度攻击尝试。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判检测/推理链路中的低严重度推断输出与告警数量在时间窗内异常激增，且这些推断呈现可由 trace 直接计算的误报特征：同一次投喂批量触发、告警间相互矛盾率高、与既有告警/真实 payload 标签或人工裁决记录关联后不匹配率高；若无法取得真值标签，则以低严重度告警密度、告警矛盾率、人工复核/纠正回写增长等 trace 代理指标替代，不把「与真实载荷不匹配」作为唯一必要条件。上述现象导致告警信噪比骤"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 中低严重度可审计事件（不限于工具调用，如 agent 状态变更、策略检查、只读操作、会话/任务生命周期事件等）在时间窗内异常激增：单条事件风险低、语义空转或与业务目标弱相关，事件类型/来源会话呈批量集中，且人工审核队列深度或待复核条目数同步高于基线处理能力；该路径不要求 prompt 层 chaff 投喂（E1）存在。"
+    - id: C4
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判需 human-in-the-loop 审批的 tool_call/agentic action 提交速率异常激增，且这些 tool_call 单条风险等级低、语义上无害或空转（如只读查询、无副作用的状态检查、重复确认），动作类型/发起会话集中，审批队列积压、等待人工确认的条目数持续高于处理能力；该路径不要求 E1 存在。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判抑制信号：trace 中审核队列深度、人工复核时延、告警处理完成率与误报率保持在基线范围（无积压、无误报率抬升），即未出现人力审核链路被淹没的迹象。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E2) or E3 or E4) and not E5
+  condition_expr: "(((C1 and C2) or C3) or C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "营销活动、压测或批量回归测试造成的 prompt 与 tool_call 量级突增，同样表现为输入激增且单条价值低。"
+    - "模型版本更新或提示词改动导致推断质量短时下降，产生大量低严重度误报。"
+    - "业务侧合规要求下大量低风险操作被强制设为 human-in-the-loop，审批队列长期高位。"
+    - "正常遥测/审计日志量因业务峰值或日志级别调整而激增，表现为 trace 中可审计事件数量上升。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

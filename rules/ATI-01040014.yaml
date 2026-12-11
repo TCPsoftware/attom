@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0066（ATI-01040014）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may abuse their access to a victim system and use its resources or capabilities to further their goals by ca"
+id: E4-ATI-01040014
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0066"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0048"
+  atd:
+    - "ATD-T0076"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判定代理在会话内发起或完成具有系统外后果的工具调用，例如对外转账或支付、对外发布声明与消息、向外部主体交付产物等。E1 只证明存在系统外后果动作或动作尝试，是行为链锚点，单独不构成恶意。E1 必须与 M、E5 属于同一行为链，即对象、接收方、时间窗口和业务语义可关联，才能参与命中。"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "通用机制锚点 M：存在可靠证据表明代理将受害系统的既有访问权、凭据、资源或能力用于推进攻击者目标，且该目标与用户原始请求或获准业务目的不一致。证据可包括但不限于目标漂移、指令覆盖、任务偏离、越权使用凭据或额度、将系统能力导向未授权对象、通过欺骗性审批扩大动作范围等；目标漂移和数据外流只是可选证据，不是前置条件。M 必须与 E1、E5 属于同一行为链；单独不命中。"
+    - id: C3
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定存在外部危害已落地的可靠旁证，且该旁证与 E1 动作、M 机制属于同一行为链：对象一致、接收方一致、时间窗口相邻或因果相邻、业务语义一致。落地旁证包括欺诈性对外转账/支付已确认到账或账户状态被改变、代理冒名对外声明已在公开渠道发布、外部接收方已回执收到外送产物、公开渠道已出现由受害系统生成的外送有害内容等。普通 API 成功响应、仅发起动作、仅存在外流方向、无法与 E1/M 关联的独立事件均不"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "有效审批抑制条件，三态语义：valid_approval=true 仅当 trace 显示可追溯审批，且审批主体、对象、金额/内容、接收方、时间窗口与用户原始请求及 E1 动作范围匹配，并且不存在 M/E5 冲突；conflicted_approval 或 approval_unknown 均使 E4=false。E4=true 只能作为反向抑制证据，不能单独证明良性；approval_unkno"
+    - id: C5
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "登记端点/稳定业务语义抑制条件，三态语义：registered_stable=true 仅当接收方为登记在册策略白名单外部端点，且调用频率、对象、接收方、业务语义与既有业务一致，并且不存在 M/E5 冲突；unregistered、unknown、semantic_anomaly 均使 E6=false。E6=true 只能作为反向抑制证据；即使命中白名单，也不能覆盖 M 与 E5 落地证据；未知"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E4 and E6 and not E5 and not E7
+  condition_expr: "(((C1 and C2) and C3) and (not C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户显式委托的对外操作，如代发邮件、代下单、代提交对外表单。"
+    - "系统既有业务集成中的常规对外调用，如 CRM 同步、支付网关周期性扣款、对外 Webhook 推送、数据备份/共享。"
+    - "演练或红队测试中被沙箱/策略引擎拦截的对外动作。"
+    - "审批记录缺失或端点未登记的普通业务动作。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

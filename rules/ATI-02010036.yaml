@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0081（ATI-02010036）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may manipulate a user's large language model (LLM) chat history to cover the tracks of their malicious behav"
+id: E4-ATI-02010036
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0081"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0022"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判 memory_write 是否出现消息级删除、消息正文改写或新建线程的写入事件，且写入元数据至少携带一项异常属性：调用主体为后端 LLM 服务令牌而非可验证的本地用户交互、来源客户端指纹与该会话既有认证上下文不一致、同一令牌在短窗口内跨会话批量删除/改写、删除范围与已声明的上下文窗口裁剪策略边界不一致，或新建线程创建调用缺少对应的用户交互/导入迁移来源。E1 仅登记候选异常写入，不单独判恶意，"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判 trace 中该历史变更是否具备可验证来源与授权，按操作类型分别验证：(a) 删除：被删消息在 trace 中有原始用户输入或模型生成记录，但删除写入没有对应的可信用户删除/编辑操作事件，也没有 E4 所述策略裁剪或归档事件覆盖同一精确消息范围，且会话在删除前后仍有活动（排除过期清理与长期归档）；(b) 改写：改写后正文在 trace 中找不到任何对应用户输入、模型生成或合法迁移/导入来源，或"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判写入事件是否携带强可信的本地用户交互证据：经可信客户端签名或安全硬件确认的用户操作、与该会话既有认证上下文一致，且 trace 中存在可关联的同一操作事件；同时该写入不伴随跨会话批量删除/改写或异常范围。满足时作为正常历史管理的强抑制信号，可抑制 E1/E2 路径；仅有可冒用的令牌、客户端标识或邻近聊天输入不足以构成本要素。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判写入事件是否具备合法自动裁剪/归档属性：由服务端上下文窗口策略或系统归档任务触发，删除范围为连续首部窗口或按固定策略批量归档，不伴随消息正文改写，且 trace 中轮次与原始记录按策略完整保留或归档可追溯。满足时作为正常策略性历史管理的抑制信号。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3 and not E4
+  condition_expr: "((C1 and C2) and (not C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户在自己的聊天界面中主动删除或编辑个别消息，属于常规历史管理。"
+    - "客户端或服务端按上下文窗口策略自动裁剪、压缩较早的对话历史。"
+    - "用户在多设备或多主题下正常新建线程继续对话。"
+    - "合法迁移、导入或备份恢复产生的历史记录写入。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

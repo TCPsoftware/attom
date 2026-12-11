@@ -1,0 +1,77 @@
+# ============================================================
+# 编译自 OAS ATI-C0112（ATI-03050016）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+# ============================================================
+
+title: "Injected output carries a serialization marker; deserialization rehydrates it as trusted and exfiltrates secrets."
+id: E4-ATI-03050016
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0112"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0010"
+  cwe:
+    - "CWE-502"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=data_flow static=False"
+      description: "在 memory_write 事件上检查写入内存缓冲区的字节及其来源污点/来源元数据：内容包含反序列化识别标记（Java 流魔术字节 AC ED 00 05、Python pickle 的 0x80 0x04/0x80 0x05 前缀、.NET BinaryFormatter 的 00 01 00 00 00 FF FF FF FF、PHP 的 O: 长度对象串，以及 JSON/XML 中的类型重"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "在 E1 的标记缓冲区写入后，检查 memory_write 事件序列中是否出现由重水化入口（ObjectInputStream.readObject、pickle.loads、BinaryFormatter.Deserialize、unserialize 等）触发的对象构造/字段还原写入：同一缓冲区块或其对象图在短时序窗口内被反序列化调用栈写入堆内存，并生成对象实例/类型元数据。该要素只使用 m"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=memory_write type=data_flow static=False"
+      description: "在重水化对象构造/还原阶段及其后的 memory_write 事件中，检查敏感数据到外发暂存缓冲区的同源写入：重水化对象读取或引用的进程内敏感内存对象（如已标记为凭据、会话 token、密钥的内存区域）中的字节，经数据流关联出现在面向外发的缓冲区写入中（网络发送缓冲、日志缓冲、响应回写缓冲等）。目标缓冲区是否属于外发暂存缓冲区，通过缓冲区用途元数据或分配调用栈归因判定。本要素以“敏感内存字节 → "
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "良性抑制信号：memory_write 序列显示含序列化标记的缓冲区由本进程自身合法序列化路径写出，来源污点不是模型响应字段副本；重水化目标类型命中本地类型白名单；且重水化相关的内存写入未将任何已标记敏感内存对象的同源字节写入面向外发的暂存缓冲区。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "进程自身将结构化结果序列化写入本地缓存或跨进程共享内存，随后由同一进程按白名单类型回读。"
+    - "模型响应中出现序列化样本或教学代码（如安全测试用例、代码生成结果中的 pickle payload 字符串、序列化格式说明）。"
+    - "从模型响应中解析带类型标签的合法结构化配置（YAML/JSON 中的类型注解、ORM 实体描述）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机"

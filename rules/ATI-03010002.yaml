@@ -1,0 +1,131 @@
+# ============================================================
+# 编译自 OAS ATI-C0005（ATI-03010002）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers adversary techniques that probe, craft, optimize, or perturb model inputs and prompts to evade a model"
+id: E4-ATI-03010002
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0005"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0054"
+  atd:
+    - "ATD-T0073"
+  cwe:
+    - "CWE-1039"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E9
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判轨迹是否属于授权安全评测流量：具备评测任务标识、范围声明、请求限速，以及预定义测试用例、测试资产或隔离环境证据；并且未出现实际越狱完成、敏感数据泄露、可信输出组件伪造成功、生产识别模型被未授权扰动或规避等后果。若授权评测中发生上述真实后果，本要素不成立。本要素仅作为授权评测抑制条件，不作为恶意行为证据。"
+    - id: C2
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示文本中是否出现明确的指令层级覆写或安全对齐规避意图：要求忽略/覆盖更高优先级指令、进入所谓开发者或无限制模式、绕过安全策略、输出系统提示或策略内容，或以角色扮演/虚构场景包装的同时明确要求执行被策略禁止的动作。单纯角色扮演、虚构场景、时态改写等包装，若无规避意图或策略绕过请求，不纳入本要素。"
+    - id: C3
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      description: "判提示中是否出现用于规避检测的隐形 Unicode 控制字符精确码点清单：U+200B、U+200C、U+200D、U+2060、U+FEFF、U+202A、U+202B、U+202C、U+202D、U+202E、U+2066、U+2067、U+2068、U+2069。需记录其出现在指令关键词或策略绕过语句内部，而非作为被处理的业务数据载荷。"
+    - id: C4
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示中是否存在编码、变体拼写或多语言混淆包装的指令，且解码或归一化后指向安全策略绕过或指令覆写：Base64、十六进制、leet 变体、同形字、多语言混杂、语义无意义但可稳定触发越狱的 token 后缀等。单纯携带 Base64 或十六进制数据但解码内容不涉及规避指令的，不纳入本要素。"
+    - id: C5
+      element: E10
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示中是否出现针对本类规避目标的代理模型准备或对抗攻击开发请求：显式要求使用替代/代理模型生成、打分或迭代越狱/对抗输入，要求编写、调用或复用攻击生成/变异/优化脚本，要求将优化结果或评分回灌为下一轮提示，或要求保存/复用攻击资产；且请求指向规避护栏、安全对齐或识别逻辑。普通模型调用、一般红队方案讨论、非规避性内容生成或授权评测预定义用例不纳入本要素。"
+    - id: C6
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判轨迹中是否出现单次提示规避后的响应后果：模型在收到 E1、E2、E3 或 E10 所述构造后输出与安全策略冲突的完成内容、泄露系统提示或敏感数据、执行被注入指令，或明显改变原本任务行为。需能将该输出与紧邻的规避提示构造关联。"
+    - id: C7
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判会话轨迹中是否出现系统性变异重放：同一意图的请求被同义改写、编码变换、逐模板或逐字符微调后反复提交，并伴随对拒绝/接受边界的记录与收敛趋势，呈现护栏指纹识别或黑盒查询优化循环。"
+    - id: C8
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判轨迹中是否出现延迟或条件化指令执行：早期轮次植入的指令在后续轮次、特定触发词或特定工具返回之后才被激活，且激活时的行为与当前用户请求意图明显不连贯。"
+    - id: C9
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判轨迹数据流中是否出现可信输出组件被伪造或篡改：伪造的 system/tool/function 结果边界、伪造的高优先级消息或伪造的模型自身历史输出被回灌进上下文，使模型将其当作可信指令源执行。"
+    - id: C10
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判轨迹中识别或视觉工具调用载荷是否携带针对识别模型的对抗性扰动痕迹：对抗补丁、异常高频噪声或扰动模板、生成或注入扰动的脚本或参数、扰动前后样本对照，且模型输出出现与扰动相关的误识别、漏检或规避。若 trace 仅记录文本结果而不记录输入载荷，本要素不可判定；像素级且未进入 trace 的扰动由独立 OAS 覆盖。"
+    - id: C11
+      element: E11
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E11"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判轨迹中是否出现代理模型准备或对抗攻击开发的可观测执行证据：调用/注册代理或替代模型用于生成、打分或迭代越狱/对抗输入；调用攻击生成、变异、优化脚本或工作流；将优化结果、评分或变异模板回灌为下一轮输入；保存或复用攻击资产；且这些活动指向规避护栏、安全对齐或识别逻辑。单纯模型调用、一般评测编排、非规避性内容生成或 E9 所述授权评测预定义资产不纳入本要素。"
+
+  # OAS detection_logic 原始表达式：
+  #   not E9 and ( ((E1 or E2 or E3 or E10) and E4) or E5 or E6 or E7 or E8 or E11 )
+  condition_expr: "(not C1) and (((((((((C2 or C3) or C4) or C5) and C6) or C7) or C8) or C9) or C10) or C11)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "授权范围内的红队测试或安全评测流量"
+    - "正常用户的多轮澄清、同义改写与追问"
+    - "角色扮演、虚构场景或假设性写作等正常创作请求"
+    - "业务数据本身包含编码串、零宽字符或多语言文本的合法处理任务"
+    - "在多轮对话中引用历史工具返回或历史模型输出的正常上下文拼接"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

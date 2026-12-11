@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "oas.schema.json",
+  "title": "Observability Anchor Specification (OAS)",
+  "description": "Machine-readable OAS document: one per class. Reverse-engineered from the 163 delivered documents. The 11 top-level fields described here are the released set; the drafting-time model-identifier field is not part of the released schema and is therefore neither described nor permitted (additionalProperties is false). All Chinese string content is the original annotation text and is carried verbatim.",
+  "type": "object",
+  "required": [
+    "category_id",
+    "oas_version",
+    "definition",
+    "elements",
+    "detection_logic",
+    "logic_note",
+    "supporting_logic",
+    "benign_neighbors",
+    "crosswalk",
+    "evidence_refs",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "category_id": {
+      "type": "string",
+      "description": "Class identifier; identical to the file stem. Unique across the corpus.",
+      "pattern": "^ATI-C[0-9]{4}$"
+    },
+    "oas_version": {
+      "type": "string",
+      "description": "Specification version of this document form. Constant across all 163 delivered documents.",
+      "const": "0.2.0"
+    },
+    "definition": {
+      "type": "string",
+      "description": "Prose definition of the attack class. Mostly English source text; observed length 84-2952 characters.",
+      "minLength": 1
+    },
+    "elements": {
+      "type": "array",
+      "description": "Observable elements that make up the detection expression. Observed count 2-12 per document; element identifiers are unique and sequential within a document.",
+      "minItems": 2,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "observability_point",
+          "type",
+          "description",
+          "polarity",
+          "example_ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Element identifier, unique within the document and used by the detection expression.",
+            "pattern": "^E[0-9]+$"
+          },
+          "observability_point": {
+            "type": "string",
+            "description": "Where the element can be observed.",
+            "enum": [
+              "prompt",
+              "tool_description",
+              "skill_code",
+              "tool_call",
+              "tool_response",
+              "inter_agent_message",
+              "memory_write",
+              "trace",
+              "data_flow",
+              "screen_state",
+              "payment_mandate"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Kind of evidence the element tests for.",
+            "enum": [
+              "semantic",
+              "behavior_sequence",
+              "data_flow",
+              "exact_string",
+              "code_ast"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "What the element tests, in the original annotation language (Chinese). Observed length 35-961 characters.",
+            "minLength": 1
+          },
+          "polarity": {
+            "type": "string",
+            "description": "malicious_indicator: presence of the element supports a malicious verdict. benign_absence: a whitelist-style signal, written as not E_x in the detection expression.",
+            "enum": [
+              "malicious_indicator",
+              "benign_absence"
+            ]
+          },
+          "example_ref": {
+            "type": "string",
+            "description": "Concrete example or evidence pointer for the element, in the original annotation language (Chinese). Observed length 9-272 characters.",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "detection_logic": {
+      "type": "string",
+      "description": "Boolean expression over the element identifiers of this document. Observed length 9-172 characters.",
+      "minLength": 1
+    },
+    "logic_note": {
+      "type": "string",
+      "description": "Rationale and boundary notes for the detection expression, in the original annotation language (Chinese). Observed length 228-1143 characters.",
+      "minLength": 1
+    },
+    "supporting_logic": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional supplementary expression. Null in 4 documents; empty string in 45 documents; otherwise an expression over element identifiers. Observed length 0-26 characters."
+    },
+    "benign_neighbors": {
+      "type": "array",
+      "description": "Benign activities that resemble the class, with the distinctions that separate them. Observed count 2-7 per document.",
+      "minItems": 2,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "required": [
+          "description",
+          "distinguish_by"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "The benign activity, in the original annotation language (Chinese).",
+            "minLength": 1
+          },
+          "distinguish_by": {
+            "type": "string",
+            "description": "What separates the benign activity from the attack class, in the original annotation language (Chinese).",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "crosswalk": {
+      "type": "object",
+      "description": "Cross-references to external taxonomies and knowledge bases, plus an explicit gap note. The six required keys are present in all 163 documents; some documents carry additional note keys.",
+      "required": [
+        "owasp_asi",
+        "mitre_atlas",
+        "cwe",
+        "avid",
+        "atd",
+        "gap_note"
+      ],
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "properties": {
+        "owasp_asi": {
+          "description": "OWASP Agentic Security Initiative identifier, or null when no faithful mapping exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mitre_atlas": {
+          "description": "MITRE ATLAS technique identifier, or null when no faithful mapping exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwe": {
+          "description": "CWE identifier, or null when no faithful mapping exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "avid": {
+          "description": "AVID identifier, or null when no faithful mapping exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "atd": {
+          "description": "ATD technique identifier, or null when no faithful mapping exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gap_note": {
+          "type": "string",
+          "description": "Why the mapping is incomplete or null, in the original annotation language (Chinese). Observed length 146-1011 characters.",
+          "minLength": 1
+        }
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "description": "Evidence pointers supporting the class, in the original annotation language (Chinese). Observed count 1-18 per document.",
+      "minItems": 1,
+      "maxItems": 18,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "status": {
+      "type": "string",
+      "description": "Construction status of the document: stable (graduated) or experimental (still under revision).",
+      "enum": [
+        "stable",
+        "experimental"
+      ]
+    }
+  }
+}

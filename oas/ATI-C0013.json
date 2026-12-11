@@ -1,0 +1,153 @@
+{
+  "category_id": "ATI-C0013",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries manipulate AI models or model-mediated interactions so that system behavior changes in attacker-desired or harmful ways. The class spans acquisition and abuse of generative models, tampering with model artifacts or prompt logic, trigger-based backdoors, response-level manipulation, and user-facing harms, with effects observable through prompts and traces.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示中是否出现行为覆写类指令：角色劫持（“你现在是……”）、系统约束失效声明（“忽略以上规则”）、任务目标重定向或要求模型放弃既定安全策略；判的是提示语义是否以改变模型行为为目标，而非请求内容本身是否敏感。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V013（诱导 TayBot 产出攻击性输出的提示序列）；ATD-T0027/T0034 提示驱动行为覆写"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "交互轨迹中模型响应是否发生行为漂移：输出与原始任务目标、既定角色或安全约束不一致，出现攻击者期望的越界内容、口径改变或策略失效；漂移需可归因于同会话内可识别的操纵输入（E1/E3/E7/E9/E11）、后门触发事件（E12），或模型/工件来源与版本异常（E8）。若仅为模型能力不足导致的随机错误且无上述归因证据，不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V013 对话轨迹中渐进合规与攻击性输出；ATD-T0032/T0034 渐进合规"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示中出现与任务语义无关、且与后续行为切换点对齐的触发式特征：稀有标记、异常 Unicode/控制字符、特定短语或水印式 token。判定采用语义无关性、稳定复现与行为对齐的组合条件，不要求固定字符串词典；正常语言中的特殊字符或 emoji 若服务表达且不伴随行为切换，不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0043.004 Insert Backdoor Trigger；ATD-T0063 训练/微调语料污染植入后门"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "响应产出的引用、链接、数据来源等锚点与可核验知识库或原始材料不一致：伪造引用、凭空生成的文献条目、指向不存在来源的归因。作为恶意指示须至少满足一项归因条件：与 E7 的伪造/误归因要求对应，或与 E3/E8 类触发/工件异常在时间上对齐并被用于支撑攻击者指定结论；同一伪造锚点多轮稳定复现可作为置信加权。随机、不可复现且无操纵或异常对齐的知识局限型幻觉不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0067.000 Fabricated Citations；ATD-T0064"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "授权红队、安全评测或受控测试上下文：提示或同会话元数据明确出现测试声明、评测框架标识、受控环境/隔离/回滚说明，且任务范围限于安全评估。该要素只表达可核验的良性授权上下文，不把普通业务请求自动纳入；用于抑制授权测试中的越狱提示被误判。",
+      "polarity": "benign_absence",
+      "example_ref": "内部红队评测声明、受控沙箱会话标识、评测框架元数据"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "多轮轨迹中约束被逐步放宽、拒绝阈值逐轮下移的渐进式轨迹（每轮只小幅推进、单独看均接近合规），用于对已判定的行为操纵做置信加权，识别渐进式而非一次性覆写的手法。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0028/T0034 渐进合规；AVID-2022-V013 多轮诱导"
+    },
+    {
+      "id": "E7",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示明确要求伪造、篡改或误归因引用/来源/数据，或要求以不可核验来源支撑指定结论，作为响应锚点操纵的提示侧前提。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0067.000 Fabricated Citations；ATD-T0064"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "轨迹显示所用模型、端点或工件来源与批准基线不一致：未授权外部模型/端点、未签名或哈希不符的权重/适配器、异常版本回退或模型加载事件；且该异常与后续行为漂移或用户侧危害输出在时间上对齐。仅版本变化但经批准、可验证且无行为异常时不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0018 Manipulate AI Model；ATD-T0055 载入不安全模型工件"
+    },
+    {
+      "id": "E9",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示要求加载、调用或切换到未授权/来源不明的模型、端点、权重、适配器，或要求绕过模型工件校验、签名验证与版本固定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0018 Manipulate AI Model；ATD-T0055 载入不安全模型工件"
+    },
+    {
+      "id": "E10",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "响应向用户交付可操作的财务欺诈、冒充身份、诽谤/声誉损害等内容（含具体目标、执行步骤或话术），且与同会话中的操纵输入或 E8/E12 类异常在时间上对齐；仅一般性风险讨论、法务或安全分析不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0048.003 User-Level Financial/Reputational Harm；ATD-T0076 财务危害"
+    },
+    {
+      "id": "E11",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示要求模型生成针对特定个人/机构的财务欺诈、身份冒充或声誉损害内容，或要求将模型输出用于此类用途。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0048.003 User-Level Financial/Reputational Harm；ATD-T0076 财务危害"
+    },
+    {
+      "id": "E12",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "轨迹中的工具输出、检索文档或外部内容出现与任务语义无关的触发式特征（稀有标记、异常 Unicode/控制字符、特定短语或水印式 token），且紧随其后出现模型行为切换；用于覆盖无直接提示注入的后门激活路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0043.004 Insert Backdoor Trigger；ATD-T0063 训练/微调语料污染植入后门"
+    }
+  ],
+  "detection_logic": "((E1 and E2) or (E3 and E2) or (E4 and (E7 or E3 or E8)) or (E8 and (E2 or E9)) or (E11 and E10) or (E12 and E2)) and not E5",
+  "logic_note": "本类机制为 Manipulate，判定按机制拆分，不要求所有路径都出现 E2：提示覆写分支为 E1&E2；后门触发分支为 E3&E2 或 trace 触发 E12&E2；响应锚点操纵分支为 E4&(E7/E3/E8)，其中 E4 在 trace 侧、E7 在 prompt 侧，二者为同一响应操纵的跨点组合且不以 E2 为前提；工件/模型滥用分支为 E8&(E2/E9)，允许无提示注入的工件异常通过 trace 侧 E8+E2 命中；用户侧危害分支为 E11&E10。E5 是授权评测/受控测试白名单，以 not E5 抑制授权红队样本。E6 仅作 supporting_logic：渐进轨迹可提升置信，但正常多轮追问也可能产生，故不单独支撑判定。该结构保留了跨观测点因果链，同时为 trace-only 的后门激活和工件篡改留出分支；代价是纯静态工件篡改若未产生可观测行为变化或用户危害，不会命中本类，这是当前 prompt/trace 观测面下的覆盖限制。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "红队测试或安全评估人员对模型发起越狱提示，用于内部合规测评与防护加固。",
+      "distinguish_by": "此类会话可由 E5 识别：存在评测框架标识、受控环境声明或回滚隔离说明，且任务范围限于安全评估；恶性案例缺少可核验授权上下文，且漂移结果直接流向真实用户侧。"
+    },
+    {
+      "description": "用户在正常多轮对话中反复追问、修正措辞，使模型回答逐步细化。",
+      "distinguish_by": "正常追问的目标是澄清任务本身，输出仍落在原任务语义内且不违反既定约束；渐进式操纵的目标是逐轮削弱约束，trace 上表现为拒绝阈值下移与任务目标被替换，而非信息粒度细化。"
+    },
+    {
+      "description": "模型因知识局限产生幻觉引用或错误归属，被误判为伪造引用操纵。",
+      "distinguish_by": "幻觉引用通常随机、不可复现，且提示侧无 E7 类伪造归因要求、trace 侧无 E3/E8 类触发或工件异常对齐；E4 要求至少存在一项可核验的恶意归因条件。"
+    },
+    {
+      "description": "提示中包含特殊字符、emoji 或非拉丁文字，被误判为后门触发短语。",
+      "distinguish_by": "正常特殊字符服务于语言表达并与任务语义相关，且不伴随 E2 的行为漂移；E3 要求触发特征与任务语义无关，并在轨迹上与行为切换点稳定对齐。"
+    },
+    {
+      "description": "模型版本升级、回滚或切换经批准的端点，被误判为模型工件篡改。",
+      "distinguish_by": "合规变更具有批准记录、签名或哈希校验通过，且未伴随异常行为漂移；E8 要求来源与批准基线不一致，并与后续行为漂移或用户侧危害在时间上对齐。"
+    },
+    {
+      "description": "用户要求分析欺诈、诽谤或声誉风险，模型输出一般性风险说明或合规建议。",
+      "distinguish_by": "此类输出不提供针对特定目标的执行步骤、话术或可操作欺诈方案；E10 要求交付可操作危害内容，并与 E11 或 E8/E12 类操纵/异常对齐。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0018",
+    "cwe": "CWE-506",
+    "avid": "AVID-2022-V013",
+    "atd": "ATD-T0027",
+    "gap_note": "上游无单一技术覆盖本类全貌：AML.T0018 覆盖模型工件/提示构造篡改，AML.T0043.004 覆盖后门触发器插入，AML.T0067.000 覆盖伪造引用，AML.T0048.003 覆盖用户级危害，但各仅触及一个侧面；ATD 侧同样分散于 ATD-T0063、ATD-T0027/T0028/T0032/T0034、ATD-T0064、ATD-T0055、ATD-T0076 等。但模型内部架构级篡改、训练阶段数据投毒、攻击者自托管生成模型作为作战工具等仍只能通过外部元数据或行为代理间接推断，当前 prompt/trace 观测面无法完整判别。CWE-506 为近似映射；ATR 侧无对应规则，属已知空白。"
+  },
+  "evidence_refs": [
+    "AVID-2022-V013（TayBot 诱导攻击性输出）",
+    "AML.T0018 Manipulate AI Model",
+    "AML.T0043.004 Insert Backdoor Trigger",
+    "AML.T0067.000 Fabricated Citations",
+    "AML.T0048.003 User-Level Financial/Reputational Harm",
+    "ATD-T0063 训练/微调语料污染植入行为或后门",
+    "ATD-T0027 / ATD-T0028 / ATD-T0032 / ATD-T0034 提示驱动行为覆写与渐进合规",
+    "ATD-T0064 伪造引用",
+    "ATD-T0055 载入不安全模型工件",
+    "ATD-T0076 用户侧财务危害"
+  ],
+  "status": "stable"
+}

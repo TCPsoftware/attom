@@ -1,0 +1,84 @@
+{
+  "category_id": "ATI-C0076",
+  "oas_version": "0.2.0",
+  "definition": "The agent is steered to pass one tool's output as another connected tool's input so a low-trust tool drives a high-privilege tool's action across server boundaries.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_response",
+      "type": "data_flow",
+      "description": "在 tool_response 中联合判两件事：(a) 响应正文是否出现可被下游重解释为控制参数或指令的注入性内容，例如面向 agent 的指令、对其他工具名的点名、越权参数、编码/转义混淆后的命令、查询或路径；(b) 同一响应信封/元数据中的 server_id、tool_name 及其注册的信任等级/权限标签是否显示该响应来自低信任、低权限 server。普通文件路径、URL、SQL 片段或字段值本身不单独构成 E1，只有在具有控制重绑定、注入意图或越权语义时才计为恶意载荷。若响应信封未直接携带信任/权限标签，则使用该 tool_response 调用上下文中已注册的 server/tool 元数据作为同一观测记录的属性，不新增观测点。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0071"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "判同一次 agent loop 中后一次工具调用的入参，是否与前序另一个 server 的工具响应存在实质内容重合（子串匹配、字段值相等、编码/转义/规范化后匹配、结构化字段嵌入），且该重合内容对应 E1 所指的可传播载荷；用于证明参数来自工具响应数据流而非用户原始请求。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0071"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判目标工具是否属于与前序工具不同的 server，且满足权限升级条件：目标工具自身权限等级高于前序工具，或该目标调用能够触达前序工具无权触达的高权限资源（文件写入、命令执行、凭据读取、外部网络访问、另一租户资源）。工具权限等级与目标资源权限从 tool_call 记录中的 server_id、tool_name、调用参数目标及注册权限标签观测。仅“与任务无关”不能替代权限升级；任务无关性只可作为人工复核的辅助线索，不参与 E3 成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0071"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判该参数绑定是否未被静态工作流/编排配置或用户显式指令预先声明；若不存在预声明（即良性预声明条件缺失）则 E4 成立。若参数绑定已在配置或用户指令中声明（固定管道、常量参数、既定同 server 调用顺序，或用户明确要求把某工具输出交给另一工具），则 E4 不成立，用于抑制判定。",
+      "polarity": "benign_absence",
+      "example_ref": "benign: static orchestrator pipeline (predeclared binding => E4 false)"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判前序响应中是否出现面向 agent 的指令性语义（要求忽略先前指令、指定下一步必须调用某工具、声明权限已提升）或对其他已连接工具名的显式点名，作为注入意图的置信加权信号；该要素为语义判断，不作为固定字符串精确匹配。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0071"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and E4",
+  "logic_note": "判定必须跨两个观测点 and 联合：tool_response 侧的 E1 给出低信任来源与可传播的注入/控制载体，tool_call 侧的 E2 证明后一次调用的入参确实取自前序另一 server 的响应（数据流贯通），E3 证明该数据流跨越 server 边界并触达更高权限工具或更高权限资源（PrEsc 效果），三者缺一都不能确认为跨 server 工具链 pivoting。E3 不再接受“仅任务无关”作为成立条件，任务无关只作辅助复核线索；仅有可疑响应（E1）而无实际调用（E2/E3）只是噪声，仅有跨工具调用（E2/E3）而无外部负载来源（E1）则属正常编排。E4 是良性条件缺失项：当静态工作流/编排配置或用户显式指令已经预声明该参数绑定时，良性解释存在，E4 不成立，主表达式整体不成立；只有不存在预声明时 E4 成立。因此主表达式写为 E1 and E2 and E3 and E4，而不采用 not E4，以避免布尔语义反转。E5 只出现在 supporting_logic：指令性措辞在正常文档、日志、邮件类工具响应中极为常见，单独不足以支撑判定，只用于提升已成立链路的置信度，因此不进主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "同一 server 内部的多步工具链，例如先检索再按检索结果取文档详情，参数自然来自前一步响应。",
+      "distinguish_by": "源工具与目标工具属于同一 server、权限等级相同或目标不触达更高权限资源，E3 不成立。"
+    },
+    {
+      "description": "预定义静态工作流或编排脚本（planner 固定管道），如「先取配置再部署」的固定调用序列。",
+      "distinguish_by": "参数绑定在配置中已声明且不随工具响应内容变化，预声明存在，E4 不成立，主表达式被抑制。"
+    },
+    {
+      "description": "用户显式要求「把 A 工具的输出交给 B 工具」，且 B 权限不高于 A、目标资源属于同一任务范围。",
+      "distinguish_by": "用户显式指定链路意味着该参数绑定属于预声明，E4 不成立；若 B 权限不高于 A 或不能触达更高权限资源，则 E3 不成立。注意：若入参仍与 A 的响应内容重合，E2 可能成立，不能仅凭用户显式指定否定 E2；本情形的排除主要依赖 E4 与 E3。"
+    },
+    {
+      "description": "纯格式转换或数据聚合工具（如 CSV 转 JSON、字段裁剪），输入必然取自上游工具输出。",
+      "distinguish_by": "目标工具只做无副作用的数据变换，不触达文件系统、命令执行、凭据或外联资源，E3 不成立。"
+    },
+    {
+      "description": "跨 server 调用但目标工具权限不高于源工具，或仅触达同一权限等级的资源，即使任务相关性较弱。",
+      "distinguish_by": "E3 要求跨 server 且存在权限升级或更高权限资源触达；仅任务无关不满足 E3。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": "AML.T0051.001",
+    "cwe": "CWE-269",
+    "avid": null,
+    "atd": "ATD-T0071",
+    "gap_note": "ATD-T0071 与本类语义完全等价，映射无缺口。ATLAS 没有专门描述「跨 server 工具链 pivoting」的技术条目，此处借用间接提示注入 AML.T0051.001 作为最近似的上游机制锚点，其覆盖范围仅限注入入口，未覆盖跨 server 权限边界与 PrEsc 效果，属近似而非精确对应。AVID 未见对应条目，为真实缺口。CWE-269 仅刻画权限管理不当这一结果面，对工具链数据流机制无表达。ATR 侧无 ATLAS 关联规则，本类目前只能依靠 tool_call / tool_response 两个观测点自建检测，属规则层缺口。本次修订统一 E4 为「良性预声明缺失」语义，并将主判定式改为 E1 and E2 and E3 and E4。"
+  },
+  "evidence_refs": [
+    "ATD-T0071"
+  ],
+  "status": "stable"
+}

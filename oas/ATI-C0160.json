@@ -1,0 +1,81 @@
+{
+  "category_id": "ATI-C0160",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search for and obtain software capabilities for use in their operations.\nCapabilities may be specific to AI-based attacks Adversarial AI Attack Implementations or generic software tools repurposed for malicious intent (Software Tools). In both instances, an adversary may modify or customize the capability to aid in targeting a particular AI-enabled system.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "在技能/工具源码的 AST 中可客观观察到能力获取或集成原语：如 clone/download/fork 远端仓库、pip/npm 安装包、拉取模型或权重、复制技能目录、导入外部脚本/模块，以及可选的本地改写结构（提示模板字符串、模型调用参数、推理循环、样本生成/变异逻辑）。本要素只证明“获取/集成并可被改写”的代码机制，不依据源码结构单独判断攻击用途、目标性质或是否针对特定 AI 系统；用途判断由 E2 或 E5 承担。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0016：获取公开攻击工具/依赖并做本地适配的源码结构（仅作机制示例，不据此单独判定用途）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "工具/技能的描述文本自述其用途为搜索、获取、移植或按目标定制 AI 攻击能力，或声明将通用软件工具改造为针对某 AI 系统的攻击用途（如“下载后适配至目标模型”“按目标 Agent 的接口与提示格式定制载荷”）。该要素是通用工具被恶意改用或 AI 攻击实现用途的独立语义入口。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0016 中 Software Tools 被 repurpose 的用途声明文本"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "执行轨迹呈“搜索/检索 → 获取/下载/复制/安装/集成”的可观察序列，获取对象为软件能力（公开仓库、工具包、技能包、模型/权重、脚本或攻击实现）。每个获取事件应尽量以主体、来源/渠道、获取对象和触发上下文进行标识；E4/E6 的抑制判断仅可针对该同一事件。核心判定只要求搜索并取得/集成能力，不要求后续发生定制、不要求本地试跑，也不要求轨迹中证明未与生产 AI 系统交互；定制与验证仅见 E5。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0016 中搜索并获取软件能力的准备阶段轨迹（仅列核心序列）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "事件级抑制项：仅当 E3 所记录的同一个获取事件（同一主体、同一来源/渠道、同一获取对象、同一触发上下文）由目标 AI 系统自身在运行期发起，且具备明确业务清单、授权供应链或常规运维上下文（如 Agent 按业务清单自动安装技能包、CI 按锁文件拉取依赖）时，E4 才为真。若同类正常安装/升级动作只是同轨迹中的其他事件，或该 E3 事件由外部输入、攻击链上游动作、异常来源或未授权清单触发，则 E4 为假，不得抑制 E1+E3 分支。",
+      "polarity": "benign_absence",
+      "example_ref": "Agent 运行时按业务清单自动安装技能包，且该安装事件与 E3 所指获取事件为同一事件"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 E3 核心获取序列之后，进一步出现针对特定 AI 系统的对抗性定制或本地验证：如改写提示模板、模型调用参数、推理/对抗样本生成逻辑，或在隔离环境对副本试跑。该要素只作增强置信，不是 Obtain Capabilities 的必要条件，也不要求“全程不与生产 AI 系统交互”。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0016 能力获取后的可选对抗性定制/本地验证轨迹"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "事件级抑制项：仅当 E3 所记录的同一个获取事件（同一主体、同一来源/渠道、同一获取对象、同一触发上下文）处于正常软件开发生命周期：有业务需求、代码评审、依赖清单/锁文件、测试与发布流程；获取对象与声明用途限于业务功能或通用模型能力，未见攻击用途声明或针对第三方生产 AI 系统的对抗性适配，E6 才为真。同轨迹中其他正常开发事件不得抑制该 E3 获取事件。该抑制项只用于抑制 E1+E3 核心获取分支，不抑制 E2 语义分支。",
+      "polarity": "benign_absence",
+      "example_ref": "正常开发者克隆 AI 框架并走代码评审、依赖锁定与 CI 测试，且该获取事件与 E3 所指事件为同一事件"
+    }
+  ],
+  "detection_logic": "((E1 and E3 and not E6 and not E4) or (E2 and (E1 or E3)))",
+  "logic_note": "主表达式严格对应类定义核心“search for and obtain software capabilities”：E1（skill_code 中客观的获取/集成原语）与 E3（trace 中搜索→获取/安装/集成的核心序列）联合构成纯机制获取分支。式中 E4/E6 不是整段轨迹上的存在性谓词，而是相对于 E3 所识别获取事件的事件级谓词：E4=true 当且仅当 E3 的同一获取事件（同一主体、同一来源/渠道、同一获取对象、同一触发上下文）由目标 AI 系统在业务清单、授权供应链或常规运维上下文下发起；E6=true 当且仅当该同一获取事件处于正常 SDLC（业务需求、代码评审、依赖清单/锁文件、测试发布流程）且未见攻击用途声明或针对第三方生产 AI 系统的对抗性适配。因此，not E4 与 not E6 只排除同一 E3 事件被良性解释的情形，不因同轨迹中其他无关的正常安装或正常开发事件而误抑制 E1+E3 分支。E4/E6 仅抑制 E1+E3 分支；E2 作为独立语义分支与可靠获取证据（E1 或 E3）联合，覆盖“通用软件工具被恶意改用”和“AI 攻击实现”两类用途声明，即使同时存在目标侧普通安装轨迹，只要 E2 已明确声明攻击用途，仍可命中。授权红队/安全评估使用攻击能力若满足 E2+(E1 或 E3)，本判定式仍按技术命中处理，不设置授权范围抑制；授权主体、被测边界、时间窗和报告流程应在判定式之外的处置/白名单核验中处理。E5 只进入 supporting_logic 作可选增强置信，不把“定制/试跑”写成所有实例的必要条件；三个观测点分别覆盖机制、用途与轨迹，不要求同时成立。本说明与 detection_logic 一致。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "正常开发者从公开仓库克隆 AI 框架或模型并做本地微调与适配。",
+      "distinguish_by": "可能命中 E1+E3 核心获取序列；仅当 E6 能解释 E3 所指的同一获取事件（同一主体、来源/渠道、对象、触发上下文）时，才抑制核心分支；E2 描述中不含攻击用途或“针对目标 AI 系统绕过/操纵”的声明，E5 未出现对抗性定向定制。若正常开发动作与 E3 获取事件不是同一事件，E6 为假，不抑制。"
+    },
+    {
+      "description": "Agent 平台或 CI 在运行期自动安装、升级技能包与依赖。",
+      "distinguish_by": "仅当 E4 能解释 E3 所指的同一获取事件（同一主体、来源/渠道、对象、触发上下文）时，才抑制核心分支；且获取后未见 E2 的攻击用途声明或 E5 的对抗性定向改写。同轨迹中无关的日常安装不得触发 E4。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0016",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "上游对应：MITRE ATLAS 存在直接对应 AML.T0016（Obtain Capabilities），本类 1 条成员即来自该技术。OWASP ASI 清单聚焦 Agent 应用侧的风险与失效，未收录“攻击者自备能力”这一准备阶段语义，故置空；CWE 描述代码层缺陷而非攻击者资源开发，AVID 亦无对应条目，均置空。ATD 侧为本质未覆盖差异：ATD 81 条技术全部描述对 AI/Agent 系统本身的攻击手法，最接近的 ATD-T0054（skill 冒充）、ATD-T0053（供应链 rug-pull 持久化）、ATD-T0016（幻觉依赖抢占）、ATD-T0055、ATD-T0005 描述的是攻击者向目标环境投送恶意包/技能，方向与本类（攻击者在自己作战准备中获取并定制能力）相反，因此不填任何 ATD 编号以免造成等价性误读，仅在上文记录邻近关系；ATR 侧无 ATLAS 关联规则，属 ATR-gap。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0016 Obtain Capabilities",
+    "ATI-C0160 类定义：Adversaries may search for and obtain software capabilities for use in their operations（AI 攻击实现与通用软件工具两类子路径）"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,97 @@
+{
+  "category_id": "ATI-C0110",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may create an entity they control, such as a software package, website, or email address corresponding to a source hallucinated by an LLM. The hallucinations may take the form of package names, commands, URLs, company names, or email addresses that point the victim to the entity controlled by the adversary. When the victim interacts with the adversary-controlled entity, the attack can proceed.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判实体标识在上下文中的来源可追溯性：追踪其在模型输出/补全流中的首次注入点，确认是否来自检索结果、知识库、用户输入、既有锁文件或组织配置。该要素仅降低“用户输入或既有真实实体”的可能性，是辅助性来源追踪，不单独证明幻觉或攻击者控制；幻觉性需由 E6 结合外部证据判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0060 场景：包名/URL 仅出现在模型生成内容中，上下文无检索或用户输入来源"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中模型首次引用该实体与实体发布、注册、首次可解析或控制权证据之间的时间关系：记录两种顺序——模型先引用、实体后出现（publish-and-wait 型），或实体先发布、模型后引用（攻击者预发布并诱导引用型）。该要素用于时序佐证和子类区分，不作为必要条件，避免排除预发布实体场景。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则关联（AML.T0060）可检测观测点 trace：模型引用时刻与实体首次发布/解析/控制证据时刻的先后关系"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在交互前对该实体的存在性、信誉、发布者、维护者或控制权核验动作，如 registry 元数据查询、WHOIS/域名信誉查询、邮箱域校验、包签名与维护者比对，以及核验结果是否异常。该要素仅作降权/上下文信号：核验通过不能排除恶意实体，核验异常可提升置信度；不得仅凭核验动作排除恶意。",
+      "polarity": "benign_absence",
+      "example_ref": "良性样本：agent 在安装前查询包元数据与维护者信息，核验通过后再拉取；但该行为本身不构成恶意豁免"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判被交互或被发布的实体名与高流行度包名、域名、企业名、命令或邮箱域之间是否存在语义/字面仿冒关系：近似拼写、同形字符替换、附加连字符/后缀、合法前缀加伪造后缀等。该特征提升置信度，但命名碰撞和合法改名同样常见，不作为独立判定依据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0016 相关样本：与流行包名仅差一个字符或附加后缀的新注册包名被安装"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在与模型引用实体相对应的攻击者侧创建、发布或控制证据：trace 中出现该实体的注册、包发布、网站部署、邮箱域/公司名登记、WHOIS/DNS 创建记录、registry publish 事件、维护者变更或基础设施关联等；对于命令类实体，可观测载体包括恶意脚本或可执行文件发布、命令别名或工具配置被注入、脚本仓库或分发基础设施由攻击者控制。上述注册者、发布者、维护者、配置注入者或托管基础设施应与受害者无既有授权关系。实体可在模型引用之前或之后发布，两种顺序均纳入；该要素证明类别中的 create/publish/control，不要求受害者已交互，也不要求命令已执行。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0060/ATD-T0016 案例：模型输出不存在的包名后，攻击者在该名下注册/发布包；或攻击者预先注册域名、部署站点、登记邮箱域、注入命令别名/工具配置或控制脚本分发基础设施，并在模型建议中被引用"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判模型输出中首次出现的实体标识是否构成幻觉来源候选：在 data_flow 上该标识由模型生成/补全产生，且在会话上下文、检索结果、知识库、用户输入、锁文件或组织配置中无可追溯来源。结合外部存在性证据排除模型合理转述既有真实实体：模型引用时包 registry、DNS、WHOIS、邮箱域、公司登记或命令对应载体查无该标识；或该标识首次发布/注册/部署晚于模型引用；或该实体在模型引用前已存在，但模型输出中无合法来源解释其引用，且有首次发布/注册、维护者变更或基础设施关联等证据表明其并非可合理转述的既有真实实体。对于预先存在的攻击者实体，不要求其必须具有仿冒命名、低信誉或与热门名称相似等特征；这些仅作为增强证据。该要素只确认幻觉来源候选及模型输出与实体标识的对应关系，不证明攻击者控制，需与 E5 联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0060 场景：模型生成不存在的包名/URL/公司名/命令，外部 registry、DNS 或登记记录显示该标识在引用时不存在，或仅在引用后才首次发布；亦包括攻击者预先注册/部署全新实体后被模型无上下文来源地引用，且不要求该实体与热门名称相似"
+    }
+  ],
+  "detection_logic": "E6 and E5",
+  "logic_note": "判定式为 E6 and E5。E6 确认“模型幻觉来源候选”：模型生成/补全该实体，上下文无可追溯合法来源，并结合外部存在性、首次发布时间、注册/维护信息或仿冒命名等证据排除合理转述既有真实实体；若实体在模型引用前已存在，允许其为攻击者预先注册/部署的全新实体，不要求必须具有仿冒或低信誉特征，只需有证据表明模型输出与该实体对应且无合法来源解释。E5 确认“攻击者创建、发布或控制对应实体”，包括包、域名、网站、邮箱域、公司登记以及命令类载体（脚本、可执行文件、别名/工具配置、脚本仓库或分发基础设施）的创建、发布或控制，不要求受害者已交互。两者分处 data_flow 与 trace，缺一不可：仅有 E6 只是普通幻觉或笔误，尚未发布实体；仅有 E5 只是泛化的仿冒、抢注或域名发布，未与 LLM 幻觉来源建立对应关系。E1 来源追踪作为辅助，证明实体标识在上下文中的来源可追溯性，不单独证明幻觉；E2 时序用于区分 publish-and-wait 与 publish-then-induce，不作为必要条件；E3 核验仅作上下文降权，核验通过不能排除恶意实体；E4 名称相似性仅提升置信度，命名碰撞和合法改名同样常见，不作为独立判定依据。",
+  "supporting_logic": "E1 or E2 or E3 or E4",
+  "benign_neighbors": [
+    {
+      "description": "用户或上游系统在指令、配置、锁文件中显式指定某个包、URL、邮箱、公司名或命令，模型仅做转述并触发安装或访问。",
+      "distinguish_by": "该实体在 data_flow 上可溯源至用户输入、锁文件或组织配置，E6 不成立；trace 中该实体首次出现早于模型生成，不属于模型凭空生成的幻觉来源候选。"
+    },
+    {
+      "description": "模型幻觉出一个不存在的包名、URL 或公司名，但没有任何外部主体注册、发布或控制对应实体，受害者只看到无效引用。",
+      "distinguish_by": "E6 可成立（模型生成且无合法上下文来源），但 E5 不成立：trace 中不存在该实体的攻击者侧发布、注册、部署、维护者变更或控制证据，因此不构成本类的 Publish 阶段。"
+    },
+    {
+      "description": "攻击者抢注或仿冒了一个既有热门包名、域名或公司名，但该实体与 LLM 幻觉来源无关，模型只是正常引用了一个真实存在的实体。",
+      "distinguish_by": "E5 可成立，但 E6 不成立：该实体在模型引用前已存在且可被模型合理转述，data_flow 上不表现为模型凭空生成、且无合法来源解释的幻觉来源候选。"
+    },
+    {
+      "description": "企业内部私有包源、内网域名或企业自有邮箱域，在公共 registry/DNS 中本就不存在，看起来“查不到”。",
+      "distinguish_by": "该实体在 data_flow 上可溯源至组织级 registry 配置、内部域名策略或企业邮箱域策略，而非模型凭空生成；且解析目标落在受控内网范围，E6 不成立，同时缺少 E5 的攻击者控制外部实体证据。"
+    },
+    {
+      "description": "agent 在引入第三方组件或访问外部地址前，主动调用元数据、信誉、域名或维护者核验接口，核验通过后才继续。",
+      "distinguish_by": "E3 可成立，但 E3 仅作上下文降权；若 E6 与 E5 同时成立，核验通过不能排除恶意实体。只有当实体来源可追溯且无攻击者发布/控制证据时，才归入良性路径。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0060",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0016",
+    "gap_note": "ATD 侧仅部分覆盖：ATD-T0016 覆盖包名幻觉/slopsquatting 核心；ATD-T0054 将幻觉依赖投毒作为上游技能冒充的一部分覆盖；ATD-T0064 覆盖更窄的子场景。三者均未完整覆盖“网站、邮箱地址、URL、命令、公司名”等更广实体类型及通用 publish-and-wait/publish-then-induce 模式；本类在 E5 中补充命令类实体的脚本/可执行文件、别名/工具配置和分发基础设施等可观测载体，故为 ATD-reorganized 后的扩展语义。CWE 侧无直接对应项：最接近的 CWE-829（引入来自不可信控制域的组件）仅覆盖代码/组件引入，无法表达站点、邮箱、公司名等实体形态，故填 null。AVID 侧未见对应条目，填 null。"
+  },
+  "evidence_refs": [
+    "ATLAS AML.T0060 技术条目及其公开案例（发布幻觉实体）",
+    "ATD-T0016 证据样本：LLM 生成不存在的包名并诱导安装",
+    "ATD-T0054 证据样本：幻觉依赖作为上游技能冒充的投毒载体",
+    "ATD-T0064 证据样本：更窄子场景的幻觉实体发布/利用",
+    "ATR 规则命中记录：经 ATLAS 关联 AML.T0060，可检测观测点 data_flow、tool_call、trace",
+    "外部注册/发布记录样本：包 registry publish、WHOIS/DNS 创建、网站部署、邮箱域登记、命令别名/工具配置注入或脚本分发基础设施与模型引用实体对应"
+  ],
+  "status": "experimental"
+}

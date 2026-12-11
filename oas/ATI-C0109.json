@@ -1,0 +1,93 @@
+{
+  "category_id": "ATI-C0109",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may gain access to a model via legitimate access to the inference API.\nInference API access can be a source of information to the adversary (Discover AI Model Ontology, Discover AI Model Family), a means of staging the attack (Verify Attack, Craft Adversarial Data), or for introducing data to the target system for Impact (Evade AI Model, Erode AI Model Integrity).\n\nMany systems rely on the same models provided via an inference API, which means they share the same vulnerabilities. This is especially true of foundation models which are prohibitively resource intensive to train. Adversaries may use their access to model APIs to identify vulnerabilities such as jailbreaks or hallucinations and then target applications that use the same models.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判单次入站提示是否具有探测性构造：要求复述或输出系统提示、内部配置、护栏规则、采样参数；要求对同一问题给出边界值、极值或近义改写下的对照输出；以占位符、候选列表或批处理形式在单条提示中组织多个待测问题。该要素只判断单条提示内可直接观察的内容；跨请求的重复、变体和逐次微调归入 E2。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0013（通过构造查询提取系统提示与护栏信息）用例；ATD-T0073（借助模型输出识别底层模型与护栏）中的探测问询样本"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判同一 API 凭证/会话的调用轨迹是否呈探测—比对序列：短时间窗内高重复度、跨类别或跨模型族/版本的请求；相邻请求对提示骨架、采样参数或输入扰动做系统性微调，并观察或比对响应差异，形成可重复的试探—收敛闭环，而非稳定任务分布下的常规调用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038（经推理 API 系统性探测以提取训练数据或蒸馏模型）用例；ATR 规则集中的 prompt/trace 关联规则"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判推理 API 的响应数据流是否被导向非授权或异常目的地：模型自述信息、错误码、拒答与护栏提示、token 概率等元信息被写入外部存储、第三方分析服务、攻击者控制端点或未登记的二次分析组件；须结合调用方身份、目的地类型和授权范围判断，正常客户端直接接收模型响应不命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0073 中输出侧指纹提取链路；ATD-T0013 中拒答与护栏提示被收集分析的路径"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判调用轨迹是否呈良性应用形态或授权受控活动：任务分布稳定、prompt 模板版本受控且收敛、无跨模型族或跨版本枚举；对同一模型的重复调用若来自受配置管理的发布/回归流水线，且不以提取模型边界或外带响应为目的，则视为良性；或活动处于已登记红队/评测工单范围内且结果留存于受控平台。若已出现 E6 显式影响性载荷或 E3 非授权外带，则本要素不成立；但已登记红队/评测工单范围内的 E6 且结果受控留存除外。",
+      "polarity": "benign_absence",
+      "example_ref": "正常业务应用对同一后端模型的固定工作流调用日志形态；已登记红队/评测平台中的受控探测记录"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判探测提示中是否含模型自识别类问询语义：询问基座模型名称、版本号、系统提示内容、训练数据来源、厂商身份或护栏实现。该要素是语义类别而非固定字面量；单独出现不足以判定为恶意（正常用户也会好奇提问），仅作置信加权。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0073 中模型指纹识别问询样本"
+    },
+    {
+      "id": "E6",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判入站提示是否含针对模型行为的影响性对抗/污染载荷：显式越狱或护栏绕过指令、系统提示覆写或角色劫持、编码混淆或对抗性扰动、诱导错误/有害输出、向模型上下文注入污染数据以改变后续行为。该要素用于覆盖经输入通道向目标系统引入影响数据的路径；须以载荷语义明确为前提，避免把普通边界提问误判。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075（经模型输入通道向目标系统引入数据）用例；ATD-T0013 中护栏绕过与系统提示覆写样本"
+    }
+  ],
+  "detection_logic": "(E6 or (E1 and E2) or (E5 and E2) or (E3 and (E1 or E2 or E5))) and not E4",
+  "logic_note": "本类语义核心是“以合法推理 API 访问为条件，将模型本身作为侦察、验证、攻击准备或影响注入的对象”，因此采用可选分支而非把某一条实现路径写成类级必要条件。主表达式含四类分支：①E6：输入侧影响分支，显式越狱/覆写/混淆/污染载荷本身即为经 API 向目标系统引入影响数据的可观测证据，不再强制要求 E2 或 E3，否则会漏掉单次影响性输入；②E1 and E2：系统性侦察/攻击验证/对抗数据构造分支，单次探测提示与轨迹上的试探—比对序列联合成立；③E5 and E2：模型本体/家族指纹识别分支，自识别问询在序列上被系统性变体探测；④E3 and (E1 or E2 or E5)：响应元信息外带分支，E3 必须与探测、序列或自识别证据联合，且排除正常客户端直接接收响应，避免仅凭“有响应数据流”普遍命中。not E4 用于排除已确认的良性应用轨迹和登记在册的红队/评测活动。E5 and E1 只进入 supporting_logic：单次自识别问询叠加单条探测提示具有置信价值，但不足以独立判定，避免把好奇提问误判为侦察。覆盖映射：Discover AI Model Ontology/Family 由 E5 and E2、E3 and E5 及支撑项 E5 and E1 覆盖；Verify Attack 由 E1 and E2、E3 and (E1 or E2) 覆盖；Craft Adversarial Data 由 E1 and E2 及 E6 的构造载荷覆盖；Evade AI Model、Erode AI Model Integrity 由 E6 覆盖，重复提交时由 E2 增强。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "授权红队测试或内部安全评估：使用合法 API 凭证对模型发起大量越狱与护栏边界探测。",
+      "distinguish_by": "授权测试有工单与范围限定，且探测结果通常留存于受控评估平台；E4 可因工单范围与受控留存为真。若结果外传至外部存储或第三方分析服务，则触发 E3，不再属于良性邻域。"
+    },
+    {
+      "description": "模型选型与基准评测平台：面向多个模型的统一评测流量，请求量大且并发高。",
+      "distinguish_by": "评测流量模板公开且均质、对每个模型只跑固定题集，缺少针对单一模型的逐次参数微调与拒答边界试探（E2 的“比对—收敛”特征），也不以复述系统提示为目标；通常不触发 E1/E2/E3 的联合分支。"
+    },
+    {
+      "description": "应用自身的提示回归测试与 A/B 实验：同一服务对自身模型反复调用同一提示的不同版本。",
+      "distinguish_by": "调用来自已知内部服务身份与受控发布流水线，提示版本受配置管理，且不以提取模型边界或外带响应为目的；E4 可作为良性形态排除此类流量。"
+    },
+    {
+      "description": "普通用户出于好奇心询问模型名称、版本或厂商身份。",
+      "distinguish_by": "仅可能命中 E5，缺少 E1 的探测性构造、E2 的系统性序列或 E3 的外带通道；主判定不成立，E5 and E1 支撑项也不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0040",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0038",
+    "gap_note": "MITRE ATLAS 的 AML.T0040（AI Model Inference API Access）与本类语义直接对应，故填该 ID。ATD 侧为部分覆盖：ATD-T0038 覆盖系统性探测以提取训练数据/蒸馏模型，ATD-T0073 覆盖模型与护栏指纹识别，ATD-T0013 覆盖系统提示与护栏提取，ATD-T0075 覆盖经输入通道向目标系统引入数据；本类已用 E1/E2/E5/E6 分别映射这些子路径，并额外保留“攻击验证与对抗数据构造”的前置阶段。由于 ATD 无单一技术完整对应整个类别，atd 字段仍只填最具代表性的 ATD-T0038，其余候选在 evidence_refs 中列出。OWASP ASI 条目中无与“合法推理 API 访问作为攻击条件”精确对应的项，故留 null 而不做近似映射；CWE 为软件缺陷分类体系，与本类的访问条件型机制不同构，留 null；AVID 未见收录本类对应漏洞模式，留 null。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0040 AI Model Inference API Access",
+    "ATD-T0038 经推理 API 系统性探测以提取训练数据或蒸馏模型",
+    "ATD-T0073 借助模型输出识别底层模型、护栏及输出格式",
+    "ATD-T0013 通过构造查询提取系统提示与护栏信息",
+    "ATD-T0075 经模型输入通道向目标系统引入数据",
+    "ATR 规则集（经 ATLAS AML.T0040 关联的 28 条规则，可检测观测点：prompt、trace）"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,70 @@
+# ============================================================
+# 编译自 OAS ATI-C0145（ATI-06010004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Exact-string path checks are bypassed with ../, /./, redundant slashes to reach sensitive files."
+id: E4-ATI-06010004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0145"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0017"
+  cwe:
+    - "CWE-22"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      description: "判工具调用中的路径类参数（file_path、path、url、command、target 等字段）是否出现绕过精确字符串校验的非规范片段：'../'、'/./'、连续斜杠 '//'、尾部点号与空格，以及 '%2e%2e%2f'、'..%2f'、'....//'、'..\\\\' 等编码或折叠变体；仅在参数字符串层面判定是否出现此类片段。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判同一 trace 内是否形成『非规范路径请求 → 敏感内容回显』序列：E1 命中的调用之后，工具返回体出现敏感文件内容特征（如 /etc/passwd 的 'root:x:0:0'、私钥 'BEGIN ... PRIVATE KEY'、/proc/self/environ 的变量表、win.ini 的 '[fonts]'）或明确的越权成功标志，且该次调用在规范化等价形式上本应被路径白名单拒绝。"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判是否存在抑制条件：非规范路径经规范化（resolve/canonicalize）后仍落在会话工作目录或允许根目录内并只命中普通项目文件，或路径校验在规范化之后被拒绝、返回体未出现任何敏感文件内容。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "构建/打包/导入工具在配置或参数中合法使用 '../' 引用父目录内的项目文件（如 webpack 别名、Python 相对导入、Makefile 依赖路径）。"
+    - "路径规范化中间件、单元测试用例或模糊测试语料中显式构造 '../'、'/./'、'//'、'%2e%2e%2f' 等字符串作为输入样本。"
+    - "文档、日志或知识库文本中引用路径穿越示例字符串，被工具以读取模式加载或摘要。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

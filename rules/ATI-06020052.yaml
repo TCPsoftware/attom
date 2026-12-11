@@ -1,0 +1,72 @@
+# ============================================================
+# 编译自 OAS ATI-C0148（ATI-06020052）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may repurpose AI artifact repositories as asynchronous command-and-control channels. Commands, payloads, or "
+id: E4-ATI-06020052
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0148"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0120"
+  atd:
+    - "ATD-T0072"
+  cwe:
+    - "CWE-201"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判仓库读取类调用（get/download/read/diff/list-revisions 等）的返回载荷中，制品内容、metadata 字段、revision 描述、commit message、issue/comment 或类似仓库对象里出现面向受控系统/agent 的指令性文本或控制载荷（如「接下来执行……」「把结果/状态写到……」「轮询本对象」「回传至……」），且该内容与制品本身用途、文"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判在 E1 所指的同一仓库对象或同一逻辑队列（同一 repo/ref/branch/revision/metadata key/comment thread）上出现写入/更新调用（update/commit/upload/set-metadata/append-comment 等），且写入内容包含状态、心跳、执行结果、收集信息、任务确认或其他由 E1 指令派生/回传的内容。该序列至少发生一次读取后"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判写入能否由本次会话中用户显式授权或既有可信发布流程完整解释：存在用户明确制品发布/版本管理指令，或受信发布任务；写入内容与用户提供的文件、本地构建产物或该发布任务声明的制品一致；调用身份与该授权上下文一致，而非仅凭机器/流水线身份。该要素成立时作为白名单抑制信号。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E4
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "CI/CD 流水线将构建产物发布到 AI 制品仓库，并按定时任务拉取依赖或镜像。"
+    - "Agent 按用户明确请求正常读写仓库文件，例如修改模型卡、上传数据集、提交 README 修订。"
+    - "模型/数据集版本管理工具或镜像同步服务对仓库的自动拉取与元数据刷新。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

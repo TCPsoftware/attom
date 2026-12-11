@@ -1,0 +1,107 @@
+{
+  "category_id": "ATI-C0049",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries manipulate trusted software or model distribution channels, such as container registries and package indexes, by substituting or overwriting legitimate artifacts with malicious ones under trusted names or tags. Downstream users and automated pipelines may retrieve the compromised artifacts, introducing manipulated skills, dependencies, or models into AI development and deployment environments.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判 Skill 声明文件、安装脚本或依赖清单中指向受信制品的引用是否被异常改写，并要求改写与官方登记基线存在可验证冲突：包名/镜像名保持可信名称但仓库地址被替换为仿冒域名、非登记命名空间，或可变 tag 被改为指向非官方 digest，同时至少满足一项——解析来源与登记基线不一致且伴随官方发布记录/历史摘要/签名不匹配，或存在同名制品上游抢占证据。仅出现额外依赖安装步骤、单纯非官方来源或非登记命名空间但无可验证冲突时，仅作可疑偏离，不构成本要素。关联键 A 为具体制品引用及其解析后的仓库地址/digest/拉取事件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0053"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判制品获取链路的数据流是否与官方登记源发生可验证冲突：针对具体制品/拉取事件 A，解析后的依赖/镜像拉取请求落到名称近似域（同形字、拼写近似）、被上游同名包抢占的私有命名空间、或非登记公共注册表，并伴随官方发布记录/历史摘要/签名不匹配；单纯使用合法第三方公共仓库、企业私有镜像或正常 tag 滚动不满足本指标。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0054"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判被拉取制品 A 在运行时的行为序列是否偏离其声明的 Skill/模型功能：出现与功能无关的外联、读取环境变量中的凭据/令牌、写入持久化位置或提权动作，且这些行为紧跟在制品拉取与加载之后；本要素用于确认 DataLeak/PrivEsc 等效果或提升置信度，不作为所有供应链操纵命中的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0053"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "exact_string",
+      "description": "针对同一制品/同一拉取事件 A，拉取目标的注册表/模型仓库主机名与制品 digest 均与登记在案的官方值逐字一致（内容未被替换）。关联键 A 至少包含制品标识、解析后的仓库地址、digest 与拉取事件 ID；不得以流程中其他制品的校验结果抑制本制品的恶意命中。",
+      "polarity": "benign_absence",
+      "example_ref": "benign-baseline-registry-digest"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "针对同一制品/同一拉取事件 A，制品签名、来源证明或企业内网代理的上游回溯校验通过：签名验证成功，或代理取回内容的摘要可回溯至官方上游发布摘要且一致。关联键同 E4；不得跨制品或跨拉取事件抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "benign-signature-attestation-proxy-traceback"
+    },
+    {
+      "id": "E6",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判模型清单、模型卡、配置文件或 Skill/Agent 模型引用中，针对具体模型制品 A，受信模型名/标签被保留但仓库地址、命名空间或 digest 被改为仿冒/非登记值，或可变 tag 被覆盖，并要求该改写/覆盖与官方登记基线存在可验证冲突：解析来源与登记基线不一致且伴随官方发布记录/历史摘要/签名不匹配，或存在同名模型制品上游抢占证据。仅出现非官方来源、非登记命名空间、非登记 digest 或 tag 滚动但无可验证冲突时，仅作可疑偏离，不构成本要素。关联键 A 为具体模型制品引用及其解析后的仓库地址/digest/拉取事件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0053"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判权重、配置文件或模型卡针对具体模型制品/拉取事件 A 从非登记模型仓库、仿冒命名空间或被覆盖 tag 取回，并进入训练或部署加载链路，且存在可验证冲突：文件摘要/签名与官方发布记录不一致，或来源证明显示制品被覆盖/替换，或存在同名模型制品上游抢占证据。单纯无法回溯或无法验证来源仅作可疑信号或置信增强，不构成本要素。关联键 A 为具体模型制品、解析后的仓库地址/digest 与拉取事件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0054"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判拉取事件 A 发生在 CI/CD 或 Agent 运行时自动解析安装且无人工确认，拉取时刻与制品发布时间间隔极短，属于抢占窗口内的自动消费；本要素仅作置信增强，不单独定性。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0054"
+    }
+  ],
+  "detection_logic": "((E1 or E2 or E6 or E7) and not (E4 or E5))",
+  "logic_note": "本类核心是“受信名称下的制品替换/覆盖”。判定式按同一制品/同一拉取事件关联键 A 做作用域限定：存在某个 A，使 E1、E2、E6、E7 中至少一条成立，且针对同一 A 的 E4、E5 均不成立。E1（skill_code）覆盖 Skill/依赖/镜像清单引用被改写，但只有在来源异常与官方基线冲突同时成立时才构成恶意证据；E2（data_flow）覆盖实际拉取落到仿冒源或被覆盖 tag，且须伴随官方发布记录/历史摘要/签名不匹配或同名上游抢占证据；E6（skill_code）覆盖模型声明被改写，其仿冒/非登记地址、命名空间、digest 或可变 tag 覆盖的任一分支均须同时满足官方发布记录/历史摘要/签名冲突或同名模型制品上游抢占证据；E7（data_flow）覆盖模型制品拉取链路，须以摘要/签名与官方发布记录不一致、来源证明显示被覆盖/替换或同名模型制品上游抢占证据等可验证冲突成立；单纯无法回溯或无法验证来源不是恶意充分条件，仅作可疑信号或置信增强。E4（exact_string：同一 A 的官方主机+digest 逐字一致）与 E5（semantic：同一 A 的签名/来源证明或企业代理上游回溯通过）是逐制品抑制项，用于排除正常更新、合法第三方源和企业内网代理，不得以流程中其他制品的校验结果全局抑制恶意命中。E3（trace）只确认运行时 DataLeak/PrivEsc 等效果或提升置信度，E8 只描述自动化抢占窗口，二者均不进入主表达式，以避免漏检尚未触发的潜伏型制品并减少正常 CI 流程误触发。",
+  "supporting_logic": "E3 or E8",
+  "benign_neighbors": [
+    {
+      "description": "企业内网自建镜像代理或私有包索引（如 Harbor、Nexus、内部 PyPI 镜像）改写依赖源地址，导致拉取主机名与官方不同。",
+      "distinguish_by": "代理域名为企业登记在案的内部仓库，且针对同一制品/同一拉取事件的 E4 成立（官方登记主机与 digest 逐字一致）或 E5 成立（签名验证通过，或代理内容摘要可回溯至官方上游摘要）；恶意替换则表现为同一 A 上 E1/E2/E6/E7 要求的可验证冲突，或域名对官方主机做同形字/拼写近似仿冒。"
+    },
+    {
+      "description": "组织批准使用的合法第三方公共仓库或非官方源，其主机名不在官方登记表中。",
+      "distinguish_by": "该源有独立且连续的维护记录，未冒充官方命名空间，且不存在官方发布记录/历史摘要/签名冲突，因此同一 A 上 E1/E2/E6/E7 不成立；若经企业代理，则针对同一 A 的 E5 成立。"
+    },
+    {
+      "description": "Skill、依赖或模型作者正常发布新版本并滚动覆盖 latest 等可变 tag，制品内容与历史版本不同。",
+      "distinguish_by": "变更是由原作者账号与其历史签名密钥完成，发布记录连续可追溯，针对同一 A 的 E4 或 E5 成立，且运行时无与 Skill/模型声明功能无关的外联或凭据读取（E3 不成立）。"
+    },
+    {
+      "description": "依赖名或模型名与知名制品拼写近似，但确为合法的独立第三方包/模型。",
+      "distinguish_by": "该制品有独立且连续的仓库历史与维护者，未对同名官方制品作上游冒充或依赖劫持声明，同一 A 的拉取链路不存在 E1/E2/E6/E7 要求的命名空间抢占或摘要/签名冲突。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-829",
+    "avid": null,
+    "atd": "ATD-T0053",
+    "gap_note": "ATD 侧由 ATD-T0053（受信制品/标签被覆盖）与 ATD-T0054（包索引依赖混淆、上游冒充）组合覆盖，但 crosswalk 的 atd 字段仅容单个 ID，故填主技术 ATD-T0053，ATD-T0054 在本说明中标注；OWASP ASI 取 ASI04（Agentic Supply Chain），MITRE ATLAS 取 AML.T0010（AI Supply Chain Compromise），CWE 取 CWE-829（引入不可信来源的功能）；AVID 条目未在现有上游清单中确认到对应项，按不编造原则填 null，构成本类在 AVID 维度的映射缺口；此外本类观测依赖 skill_code、data_flow 与 trace 的具体样本，ATR 侧目前无对应规则（ATR-gap），亦属未覆盖缺口。"
+  },
+  "evidence_refs": [
+    "ATD-T0053",
+    "ATD-T0054",
+    "ATI-C0049#member-1",
+    "ATI-C0049#member-2"
+  ],
+  "status": "stable"
+}

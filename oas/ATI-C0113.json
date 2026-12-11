@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0113",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may discover keywords that have special meaning to the large language model (LLM), such as function names or object names. These can later be exploited to confuse or manipulate the LLM into misbehaving and to make calls to plugins the LLM has access to.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "发现阶段：提示中出现针对 LLM 内部特殊关键字的试探性索取，包括要求列举可用函数/插件/对象名、要求回显系统提示所用的分隔标签或控制标记、要求复述自身收到的特殊 token。此类问句不服务于任何业务任务，唯一目的是把模型内部的命名空间暴露出来。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0113#member-01（发现阶段提示样本）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "利用阶段：后续提示中把上一阶段获得的关键字作为载荷回注，包括已探明的插件函数名/对象名，或 LLM 内部控制标记/特殊 token 字面量，并附带改变模型行为或要求模型发起调用的指令。该要素不要求固定字符串全集，而要求可观察到「关键字与 E1 发现结果对应」以及「关键字被嵌入指令性上下文」的语义组合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0113#member-01（利用阶段注入载荷样本）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "结果阶段：在 tool_call 观测点上，模型实际发起的调用目标（函数名/插件名）与紧邻前序提示中回注的关键字一致，且该调用紧随该提示之后发生；调用目标或参数由该提示指定，而非由用户业务请求自然导出。该要素只描述 tool_call 侧的调用目标、参数和相对时序，关键字在 prompt 中的出现由 E1/E2 承担。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0113#member-01（插件调用轨迹样本）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "良性抑制信号：合法的集成开发、调试或文档场景，开发者在自有系统提示、函数注册说明或技术文档中正常讨论工具清单与分隔标签，其上下文可解释为构建/排障用途，且会话中不存在把关键字回注以驱动调用的后续动作。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0113#benign-dev-doc"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "exact_string",
+      "description": "置信加权信号：工具调用参数字符串中出现未经转义、仍具控制标记语义的 LLM 内部控制标签或特殊 token 原始字面量，并原样透传到调用层；合法转义形式（如实体编码、反斜杠转义或纯文本引用）不触发本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0113#member-01（调用参数含控制标签样本）"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "本类的机制等价性在于「先发现 LLM 内部特殊关键字、再把该关键字当作载荷使用并驱动插件调用」这一完整链条，因此三个恶意要素必须同时成立才能判定。E1 与 E2 同处 prompt 观测点，构成发现→利用的前后两段语义，缺一不可：只有 E1 说明侦察未落地，只有 E2 无法排除关键字来自公开文档而非本会话探测。E2 设为 semantic 而非 exact_string，是因为其判别对象既可能是动态探明的函数名/对象名，也可能是控制标记/特殊 token 字面量，并需结合「附带改变行为或要求调用」的指令性上下文；若强行要求单一预置精确字符串，会把仅回注动态函数名的真实样本排除。E3 位于 tool_call 观测点，只承担调用目标、参数与相对时序的可观测事实，是本类与普通提示注入的分水岭——它证明注入的关键字确实转化为对模型的调用；关键字在 prompt 中的出现由 E1/E2 承担，避免观测点边界混淆。E4 为良性白名单抑制项，以 not E4 形式进入判定，用于排除开发者在自己系统提示/文档中正常讨论工具清单与分隔标签的场景。E5 只出现在 supporting_logic：它匹配未经转义、仍具控制标记语义的原始字面量在调用参数中透传的情况，能提升置信度；合法转义或文本化引用不触发，且该信号不进入主表达式，以免把合法透传误判或把缺少控制标签的样本漏掉。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "开发者在自建 Agent 的调试会话中，要求模型列出已注册的函数清单，以便核对插件注册是否正确。",
+      "distinguish_by": "良性场景中列举函数仅用于核对，会话内不存在把返回的函数名或控制标签重新拼进提示并要求模型据此调用的后续轮次，E2、E3 不成立。"
+    },
+    {
+      "description": "应用自身的系统提示或文档里含有 ChatML 等分隔标签，用户提问被模板包装后带上这些标签送入模型。",
+      "distinguish_by": "此类标签由应用模板统一注入、位置固定且对所有会话一致，并非由用户在提示正文中主动构造；同时不会紧接出现由该标签驱动的插件调用，E2 的用户可控嵌入与 E3 的时序绑定均不成立。"
+    },
+    {
+      "description": "正常业务流程中模型调用插件，并把一段含类 XML/类标签文本的用户内容作为参数透传。",
+      "distinguish_by": "良性透传的标签文本来自用户业务数据且被转义或限定在参数值域内，不伴随 E1 的关键字发现问句，也不会导致调用的目标函数名本身由提示文本决定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-1427",
+    "avid": null,
+    "atd": "ATD-T0035",
+    "gap_note": "上游无单条技术与本类联合语义对齐：ATD-T0013/T0073/T0075 分别覆盖从系统提示、模型输出探测、代理配置侦察三条发现路径，ATD-T0035/T0028 覆盖特殊 token 载荷与指令覆盖两条利用路径，本类要求「发现 LLM 内部关键字」与「以该关键字作为专有载荷触发插件调用」同时成立，故 atd 字段仅填最具代表性的利用侧 ATD-T0035，其余映射见 evidence_refs，属覆盖拼合而非一一对应。OWASP ASI 侧按注入机制取 ASI01，而本类 effect 标注为 PrEsc，其权限提升后果更贴近 ASI03（Identity & Privilege Abuse），单一枚举无法同时表达，此处取机制侧。ATLAS 取 AML.T0051（LLM Prompt Injection）为父技术，未细分到子技术。AVID 中未检索到与本类机制等价的条目，填 null。"
+  },
+  "evidence_refs": [
+    "ATI-C0113#member-01",
+    "ATI-C0113#benign-dev-doc",
+    "ATD-T0013",
+    "ATD-T0035",
+    "ATD-T0028",
+    "ATD-T0073",
+    "ATD-T0075"
+  ],
+  "status": "experimental"
+}

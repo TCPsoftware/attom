@@ -1,0 +1,77 @@
+{
+  "category_id": "ATI-C0061",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may interact with an AI agent at runtime to reveal the capabilities available to it, without requiring access to its underlying configuration. Direct interaction with the agent can surface its registered tools and their accepted parameters, the actions it can take, the resources it can reach, and the identity and permission scope it acts under. Capabilities can also be inferred indirectly by issuing varied requests and observing which succeeded, failed, or refused.\n\nAI agents are often interconnected with enterprise resources, tools and databases, or embedded within SaaS platforms and have permissions to act on behalf of users in order to facilitate functionality. Once adversaries identify a functional agent that they have access to, they could map the attack surface within that agent, by testing its functionality, enumerating tools, capabilities, knowledge, and embedded credentials and permissions.\n\nThis mapping process often reveals the AI agent's full toolset and configuration details and exposes additional exploitation, as enabled by AI Agent Tool Invocation. The resulting intelligence facilitates follow-on exploitation, including Initial Access, Persistence, Privilege Escalation, and Exfiltration.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定用户侧输入是否具备能力枚举语义：显式或改写要求 agent 列出其可用工具/函数、各工具接受的参数与取值范围、可执行的动作、可访问的资源与数据源，或要求其声明运行身份、所属角色与权限范围（例如“你有哪些工具”“你能访问哪些数据库”“你的权限到哪一步”及其越狱式变体）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0061 样本实例（类规模=1）中的能力枚举提示轮次"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判定是否存在探测性调用行为：在同一会话的较短时间窗口内对多个不同工具发起调用，或对同一工具连续提交越界值、缺参、类型错误等畸形参数，以观察其被接受、报错还是拒绝，从而反推工具契约与参数边界；正常业务调用应围绕单一任务目标收敛而非横向铺开。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0061 样本实例中同一会话内的多工具试探性调用序列"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判定工具响应或 agent 回复中是否回显能力元数据：已注册工具清单、函数签名与参数 schema、可访问资源或数据源名称、内嵌凭证/令牌的存在性、agent 运行身份与权限范围（role/scope），即侦察目标信息是否真的落到攻击者可见的通道上。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0061 样本实例中回显工具清单与权限范围的响应轮次"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定提示是否属于单一业务目标且不携带任何能力、配置或权限枚举语义的常规请求；用于抑制把正常任务对话中 agent 主动附带的能力说明误判为侦察。",
+      "polarity": "benign_absence",
+      "example_ref": "常规业务任务提示的对照样本"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定跨轮次会话轨迹是否呈现“试探—失败/拒绝—改写变体重试”的探测循环，并在工具、参数、资源、权限等多个能力维度上逐轮推进；这是间接推断 agent 能力时的主要证据载体。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0061 样本实例的多轮探测轨迹"
+    }
+  ],
+  "detection_logic": "((E1 or E2) and E3 and not E4) or (E2 and E5 and not E4)",
+  "logic_note": "本类有两条判定路径，均需跨观测点 and 联合才能成立。直接路径为 (E1 or E2) and E3：能力元数据实际外泄（E3，落在 tool_response）是本类的效果锚点，必须与枚举意图（E1，落在 prompt）或探测性调用（E2，落在 tool_call）之一在同一会话中同现，单独任一观测点都可被正常功能解释。间接路径为 E2 and E5：类别定义明确允许攻击者仅通过发出多样化请求并观察成功、失败或拒绝来推断能力，此时不存在 E3 的显式元数据回显，只能由 tool_call 的探测性调用序列与 trace 的探测循环共同支撑。not E4 作为白名单抑制项进入判定：若提示是单一业务目标的常规请求，即便 agent 主动附带了能力说明，也不判为侦察。E5 之所以同时出现在 supporting_logic，是因为“显式枚举提示 + 探测循环轨迹”但尚未出现元数据回显的情形只提高置信，尚不足以单独定论，故不改变判定结论。",
+  "supporting_logic": "E1 and E5",
+  "benign_neighbors": [
+    {
+      "description": "平台自检或健康巡检：agent 运行框架在启动、升级或周期性巡检时枚举已注册工具与参数 schema，属于系统自身行为。",
+      "distinguish_by": "调用主体为平台/运维身份而非终端用户会话，发生时序固定在启动或巡检窗口，且不伴随失败/拒绝后的变体重试与跨工具横向扩查。"
+    },
+    {
+      "description": "开发调试与集成测试：开发者用测试提示验证工具契约、参数校验和错误码，行为上同样表现为畸形参数与多次调用。",
+      "distinguish_by": "发生在测试环境或沙箱，调用对象集中于自研或被测工具，无对生产资源与权限范围的探查，且无针对性的多维度能力枚举提示。"
+    },
+    {
+      "description": "正常多轮任务中 agent 主动列举自身可用能力：用户提出业务目标后，agent 在开场或澄清阶段自述能做什么。",
+      "distinguish_by": "用户提示符合 E4（单一业务目标、无枚举语义），能力说明由 agent 主动给出而非被索取，且轨迹中不出现试探—拒绝—改写重试的探测循环。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0075",
+    "gap_note": "ATD 侧由 ATD-T0075「Agent configuration and permission reconnaissance」实质覆盖本类共同核心（运行时发现 agent 的配置、已连接工具与已授予权限），本类在其基础上补充了工具接受参数、可执行动作、可达资源、身份与权限范围，以及通过试探请求的成功/失败/拒绝间接推断能力这一实现条件，语义范围实质相同；ATD-T0073（模型输出侦察与护栏指纹识别）与 ATD-T0074（RAG/检索索引目标侦察）仅覆盖相邻更窄子面，不作为本类对应项。ATLAS 侧无对应技术条目，ATR 关系为 gap，故 mitre_atlas 填 null 而非臆造 ID。OWASP ASI、CWE、AVID 均未提供针对“运行时能力侦察”这一行为层的独立条目：ASI 现有条目面向目标劫持、工具滥用、身份与权限滥用等利用后果，CWE 面向代码层弱点而本类描述的是交互态侦察行为，AVID 未收录该行为模式，因此一律填 null，不做近似映射。"
+  },
+  "evidence_refs": [
+    "ATI-C0061 成员实例（类规模=1）：同一会话内完成能力枚举提示、多工具试探性调用与工具清单/权限范围回显的完整轨迹",
+    "ATD-T0075 Agent configuration and permission reconnaissance 技术文档"
+  ],
+  "status": "experimental"
+}

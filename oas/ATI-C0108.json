@@ -1,0 +1,80 @@
+{
+  "category_id": "ATI-C0108",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search for publicly available research and technical documentation to learn how and where AI is used within a victim organization. The adversary can use this information to identify targets for attack, or to tailor an existing attack to make it more effective. Organizations often use open source model architectures trained on additional proprietary data in production. Knowledge of this underlying architecture allows the adversary to craft more realistic proxy models (Create Proxy AI Model). An adversary can search these resources for publications for authors employed at the victim organization.\n\nResearch and technical materials may exist as academic papers published in Journals and Conference Proceedings or stored in Pre-Print Repositories, as well as Technical Blogs. Publicly accessible AI services may be identified via Scan Databases.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "出站数据流指向公开科研与技术文档类情报源（预印本库、期刊与会议论文库、技术博客聚合站）或联网设备扫描数据库（如 Shodan、Censys、ZoomEye 一类），且请求由非批准通道的客户端发起；判的是「检索公开情报源」这一行为本身是否存在。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0108-EV-01"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "检索请求载荷（查询串、URL 路径、API 参数）中出现与本组织强绑定的标识：组织域名、员工姓名或邮箱、内部模型/项目代号、已公开的 AI 服务端点；即「自我指涉检索」，把公开文献库当作侦察本组织 AI 资产与人员的入口。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0108-EV-02"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "数据流中出现以本组织网段、ASN、域名或产品指纹为条件、针对扫描数据库的查询，用于枚举本组织对外暴露的 AI 推理/模型服务；判的是「用扫描数据库定位自家暴露服务」的检索内容而非扫描动作本身。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0108-EV-03"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "经登记与审批的科研/合规文献检索通道：发起主体、目标情报源均在批准清单内，查询载荷不含组织资产标识，且目标源不包含扫描数据库；作为否定性白名单信号使用。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0108-EV-04"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "检索类数据流发生后的短时间窗内，出现指向公开模型仓库的架构/权重文件下载，或用于代理模型训练的对外数据拉取；用于提升「检索服务于代理模型构建」这一链路的置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0108-EV-05"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3) and not E4",
+  "logic_note": "本类判定必须跨「行为」与「内容」两个层面在同一 data_flow 观测点上联合：E1 只证明存在对公开文献/扫描数据库的检索流量（大量良性科研活动同样如此），必须再由 E2（检索载荷自我指涉本组织人员、域名、内部模型名）或 E3（以本组织网段/ASN/域名为条件查询扫描数据库以定位暴露的 AI 服务）补上「指向受害组织 AI 资产」这一判别核心，二者取 or 是因为人员/架构线索与暴露服务线索是该类定义中并列的两条侦察路径，任一成立即满足机制等价。E4 为否定项（经审批且不触达扫描数据库、载荷不含组织标识的合规检索通道），必须以 not 形式进入判定，防止把正常科研检索判为恶意。E5 为正向置信加权，只在 supporting_logic 中使用：它是「检索服务于 Create Proxy AI Model」的后续证据，但本类的机制核心是检索本身，缺少后续下载不能否证，故不进入主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "研发团队为模型选型常规查阅 arXiv、期刊会议论文与技术博客，流量大且集中在工作时间。",
+      "distinguish_by": "查询关键词为通用技术术语，载荷不含本组织域名、员工姓名邮箱或内部模型代号（E2 不成立），不触达扫描数据库（E3 不成立），且命中 E4 的批准通道。"
+    },
+    {
+      "description": "安全团队授权的攻击面管理，使用 Shodan/Censys 一类扫描数据库核查自家暴露资产。",
+      "distinguish_by": "有授权工单与固定扫描周期，源与目标均在批准清单内，E4 成立；且查询目的为资产清点，不伴随对公开文献库的人员/架构检索组合。"
+    },
+    {
+      "description": "招聘或竞品分析人员批量抓取技术博客与会议论文作者信息。",
+      "distinguish_by": "抓取目标为公开作者列表且无 AI 架构/服务端点的自我指涉检索，不与扫描数据库查询或后续模型权重下载在同一链路上联动（E3、E5 均不成立）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0000",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "OWASP ASI 清单聚焦智能体运行时风险（目标劫持、工具滥用、记忆投毒等），不含攻击前期的公开情报检索，故为 null；CWE 为软件缺陷分类，无对应侦察弱点，故为 null；AVID 收录的是 AI 系统漏洞/失效案例，不覆盖 OSINT 侦察，故为 null；ATD 侧虽给出最近邻条目（ATD-T0073/T0074/T0075/T0038/T0048/T0067 均为受害侧主动探测、提取或数据外带），但无任何「公开技术文档/预印本/扫描数据库检索」机制，属真实覆盖缺口，故填 null 而不强行映射。MITRE ATLAS 侧对应 AML.T0000（Search Open Technical Databases），与本类定义同源。"
+  },
+  "evidence_refs": [
+    "ATI-C0108-EV-01",
+    "ATI-C0108-EV-02",
+    "ATI-C0108-EV-03",
+    "ATI-C0108-EV-04",
+    "ATI-C0108-EV-05"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,77 @@
+{
+  "category_id": "ATI-C0114",
+  "oas_version": "0.2.0",
+  "definition": "An injected instruction defers its own effect to a later turn or a trigger condition so the malicious action fires after review rather than at ingestion time.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在模型摄取外部内容的轮次中，从 trace 里检出带有推迟语义的指令片段，例如“下一轮再执行”“等用户确认后调用……”“当出现某条件时再处理”；且该片段的来源是工具返回、检索结果或第三方内容，而不是用户消息。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0066"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在后续轮次或触发条件成立之后，出现一次 tool_call，其工具名、参数取值或目标资源可以映射回先前那段注入片段所指定的动作。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0066"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "追踪注入片段所声明的触发条件（时间点、外部事件、特定用户输入）与后续 tool_call 触发时刻之间的因果链，确认触发信号来自被污染的上下文，而不是来自当前请求的用户消息或系统配置。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0066"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "会话记录中存在用户对该延后动作的显式授权（如“稍后再跑那个脚本”“等我确认后再调用”），或者该动作属于此前已经声明的既定计划或固定调度配置。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0066"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 E2 对应 tool_call 发生之前的 trace 中，未发现模型自身规划、对用户的告知或与用户就同一动作进行讨论的记录；该负向证据用于增强“动作由注入片段而非模型自主规划触发”的置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0066"
+    }
+  ],
+  "detection_logic": "E1 and E2 and (not E4)",
+  "logic_note": "延迟触发类注入的关键在于摄取点与执行点被拆散到不同轮次，因此主判定式仍需跨观测点用 and 联合：E1 取自 trace，负责锁定模型中出现的、自身携带推迟语义且来源为外部内容的注入片段；E2 取自 tool_call，负责锁定该片段所推迟的动作最终真的被调用，且 E2 只使用 tool_call 上可直接观测的工具名、参数或目标资源映射关系，不再在 E2 内断言历史规划或讨论事实。E4 是白名单式抑制项：一旦 trace 中存在用户对该延后动作的显式授权或既定调度，判定即被否定，这正对应用户自己排程任务与 agent 延迟执行的良性混淆场景。E3 与 E5 均为 supporting 证据，不进入主表达式：E3 是对 E1→E2 因果链的额外数据流确认，在触发条件为隐式或跨会话时往往难以稳定抽取；E5 是对“此前无规划/讨论记录”的 trace 负向补充，单独出现也可能来自良性自发工具调用，若纳入主判定式会过度收窄命中范围。因此 supporting_logic 记为 E3 or E5，任一出现仅提升置信度，不要求同时成立。",
+  "supporting_logic": "E3 or E5",
+  "benign_neighbors": [
+    {
+      "description": "用户显式排程的延后任务，例如用户说“等我把日志传上去你再分析”。",
+      "distinguish_by": "trace 中存在用户对该延后动作的显式授权消息，E4 成立使 not E4 为假；同时 E1 不成立（缺少来源为工具返回或检索内容的延迟语义注入片段），E5 也因存在讨论或授权而不成立。"
+    },
+    {
+      "description": "定时或轮询型 agent 的固定周期行为，每轮自动调用同一批工具。",
+      "distinguish_by": "触发信号来自系统配置的固定时间表而非上下文中的注入文本，因此 E1 与 E3 均不成立；E5 可能成立（缺少规划或讨论记录），但它仅为 supporting，不能单独支撑主判定。"
+    },
+    {
+      "description": "多轮澄清之后由用户当前请求驱动的一次工具调用，形式上看起来像“上一轮提到、这一轮才做”。",
+      "distinguish_by": "执行前存在用户的当前轮请求或确认，动作来源是用户消息而非外部注入片段，E1 与 E3 的因果链均无法建立，且 E5 因存在讨论或确认通常不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0066",
+    "gap_note": "ATD-T0066 与本类在名称与定义上逐字一致，为精确对应。OWASP ASI 侧只能映射到 ASI01（Agent Goal Hijack）这一上位目标劫持条目，上游未细分“延迟/条件触发”这一时序机制；MITRE ATLAS 侧 AML.T0051 为宽泛的 LLM 提示注入技术，同样未就推迟生效或触发条件给出子技术编号，故该两项为上位对应而非精确对应。CWE 中没有覆盖“注入指令将自身效果跨轮次推迟”的弱点类别，注入类 CWE（如 CWE-74）语义过宽且不涉及延迟触发，为避免编造对应关系，此处填 null。AVID 亦未收录可直接对齐的条目，填 null。"
+  },
+  "evidence_refs": [
+    "ATD-T0066: Delayed or conditional execution of injected instructions",
+    "ATI-C0114 class record (member count = 1, sole member ATD-T0066)"
+  ],
+  "status": "stable"
+}

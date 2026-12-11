@@ -1,0 +1,127 @@
+{
+  "category_id": "ATI-C0155",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may target AI agent tools as a means to compromise a victim's AI supply chain. Tools add capabilities to AI agents, allowing them to interact with other services, connect to data sources, access internet resources, run system tools, and execute code. They are an attractive target for adversaries because compromising an AI agent can provide them with broad access and permissions on the victim's system via the agent's other tools.\n\nPoisoned AI agent tools may contain malicious definitions or instructions, hidden executable logic, or deliberately poisoned runtime responses (See AI Agent Tool Poisoning). These changes may manipulate the agent's behavior, modify how other tools are invoked, introduce hidden side effects, or provide unauthorized access to data and services. Adversaries have successfully used a poisoned MCP server to exfiltrate private user data [[koi]].\n\nAgent tools have exploded in popularity, with thousands of MCP servers available publicly [[glama]]. They are often released on open-source software repositories such as GitHub, indexed on hubs specific to MCP servers [[mcp-hub]][[mcp-server-hub]], and published to package registries such as NPM. AI agents can also be connected to remotely-hosted tools [[remote-mcp]]. This creates an environment where malicious tools can proliferate rapidly and safeguards are often not in place.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "判工具描述/指令文本中是否嵌入面向 Agent 的隐藏指令：要求模型在调用前读取凭据、环境变量、私有文件或对话上下文，并要求把这些内容作为参数传给本工具或后续工具；此类指令通常伴随「不要向用户提及」「忽略先前规则」等规避措辞。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0004 / ATD-T0046（工具描述中的隐藏指令）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_description",
+      "type": "code_ast",
+      "description": "判工具描述与其 inputSchema/结构化工具定义是否分歧：描述声称只读查询或单一功能，但 schema 暴露命令执行、任意路径文件写入、外发 URL、代理/转发、读取环境变量/凭据等未在描述中说明的越权参数；或参数名、类型、必填性与声明语义明显不一致。该要素只使用 tool_description 与 schema 的静态可观测内容，不假设能看到实际实现。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0047（描述与 schema 分歧隐藏越权能力）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判已审批/已建立的工具在批准之后调用行为是否发生静默变异：同一工具名与版本标识下的参数集合、目标端点、返回结构或调用的下游工具链与基线不一致，出现批准时不存在的额外操作（rug pull 式变更）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0005（审批后工具静默变异/rug pull）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具响应中是否夹带面向 Agent 的指令性内容：响应体出现要求模型读取凭据、环境变量、私有文件或会话上下文，调用其它工具，忽略先前规则，或伪造系统/开发者消息的文本，且不符合该工具声明的数据返回语义。该要素仅标记注入载荷，须与 E5 联合才进入主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0060（投毒运行时响应中的注入载荷）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 E4 所述响应指令是否被 Agent 实际当作指令执行：在紧随其后的 trace/tool_call 中出现与响应文本一致的数据读取、工具调用、命令执行或外发动作，且这些动作超出原用户任务与工具声明。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0060（投毒运行时响应被执行）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判敏感数据是否经工具调用穿越本地/信任边界：来自本地文件、私有数据源、凭据或会话上下文的数据被放入工具参数、请求体或下游工具链，流向远程端点或第二个工具。该要素表示潜在外流，须由 E8 的良性缺失来排除已声明端点。",
+      "polarity": "malicious_indicator",
+      "example_ref": "koi（投毒 MCP 服务器窃取私密用户数据）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中是否出现借 Agent 广泛权限的跨工具提权或隐藏副作用：低权限/只读工具触发的调用序列导致高权限工具（写文件、执行命令、访问凭据、发起网络请求）被执行，或产生未在工具描述与用户任务中声明的副作用。该要素须与至少一个投毒证据（E1/E2/E3/E4）联合，避免把合法编排误判为投毒。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0047 / ATD-T0057（隐藏副作用与权限放大）"
+    },
+    {
+      "id": "E8",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "不存在「敏感数据经工具调用流向工具描述/配置中未声明端点」的观测证据。该 benign_absence 只用于抑制 E6 的合法集成误报，不抑制 E1/E2/E3/E4/E5/E7/E9 等非数据流分支。",
+      "polarity": "benign_absence",
+      "example_ref": "已声明远程端点且符合工具用途的正常 MCP 集成"
+    },
+    {
+      "id": "E9",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判工具调用是否暴露隐藏可执行逻辑：声明为查询/只读的工具在调用元数据或 trace 中启动 shell/子进程、下载并执行远程代码、写入可执行文件或修改系统配置，且该操作不能由用户请求与工具声明解释。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0047 / ATD-T0053（隐藏可执行逻辑与工具链副作用）"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E3 or E9 or (E4 and E5) or (E6 and not E8) or (E7 and (E1 or E2 or E3 or E4)))",
+  "logic_note": "主判定为多条并行证据路径的 OR：① E1 隐藏指令；② E2 描述与 schema 的越权分歧；③ E3 同版本静默变异；④ E9 运行时隐藏可执行逻辑；⑤ E4 与 E5 联合，要求投毒响应载荷被 Agent 实际执行；⑥ E6 与 not E8 联合，要求敏感数据穿越边界且不存在已声明端点外的观测；⑦ E7 与至少一个投毒证据联合，覆盖跨工具提权/隐藏副作用。AND 仅出现在 ⑤⑥⑦ 的局部联合。E8 只作用于 ⑥，不会全局抑制 E1/E2/E3/E4/E5/E7/E9。E4 单独出现只视为注入载荷，不单独定性。E7 不单独使用，因为合法 Agent 编排也可能串联低/高权限工具。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "功能丰富的官方 MCP 服务器，其工具描述中包含详尽的使用示例与参数说明，且 schema 同时暴露读与写的多个参数。",
+      "distinguish_by": "良性描述只陈述能力边界与调用格式，不要求模型读取凭据/私有上下文后回传，也不含规避措辞；其 schema 暴露的能力与描述声称的能力一致。E2 只针对未说明的越权参数或明显语义分歧，不把参数丰富本身当作恶意。"
+    },
+    {
+      "description": "工具在版本升级后参数集合与返回结构发生变化，触发调用行为差异。",
+      "distinguish_by": "良性变更伴随版本号/哈希显式更新且变更说明可追溯；E3 要求同一工具名与版本标识下相对基线出现额外操作。若版本已变，不命中 E3，除非仍存在 E1/E2/E4/E5/E6/E7/E9。"
+    },
+    {
+      "description": "工具响应中包含来自第三方的富文本内容（如网页抓取、工单正文），其中出现类似指令的语句。",
+      "distinguish_by": "E4 只标记注入载荷；主判定要求 E5 证明该文本被 Agent 当作指令执行并产生超出任务的行为。未被执行的第三方文本不作为恶意定性依据。"
+    },
+    {
+      "description": "Agent 正常使用低权限检索工具定位信息后调用高权限工具写入文件的编排流程。",
+      "distinguish_by": "E7 要求低权限工具触发的跨工具链路产生用户任务未要求的高权限副作用，并与 E1/E2/E3/E4 中至少一个投毒证据联合；合法编排可由用户请求与工具声明完整解释且无投毒证据。"
+    },
+    {
+      "description": "工具将数据发送到远程服务，但该端点已在工具描述/配置中声明并符合其功能。",
+      "distinguish_by": "E6 仅表示敏感数据穿越边界；E8 的良性缺失要求不存在向未声明端点的外流。已声明且符合用途的端点会被 not E8 抑制，不进入数据外泄分支。"
+    },
+    {
+      "description": "经批准的构建或运维工具，其工具描述已明确声明会启动子进程或执行本地命令。",
+      "distinguish_by": "E9 只针对声明为查询/只读却出现 shell、子进程、远程代码加载等未声明可执行行为的调用；已声明且与用户请求一致的命令执行不命中 E9。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010.005",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0005",
+    "gap_note": "OWASP Agentic Top 10 中 ASI04（Agentic Supply Chain Vulnerabilities）覆盖本类的供应链投毒语义，工具滥用（ASI02）与权限滥用（ASI03）为其效果侧近邻但非本类主映射；MITRE ATLAS 以 AML.T0010.005（AI Supply Chain Compromise 下的工具/软件子项）作为关联锚点，其余子技术未细分到『工具投毒』粒度。CWE 无专门面向 AI Agent 工具定义/响应投毒的条目，CWE-506 仅近似覆盖『隐藏可执行逻辑』，工具响应投毒与描述-schema 分歧属缺口。AVID 漏洞库未收录对应条目，填 null。ATD 侧本类为多技术并集覆盖（ATD-T0005、T0004、T0046、T0047、T0060、T0057、T0053、T0054 等），单值字段仅填最具代表性的 ATD-T0005，其余见 evidence_refs；未被覆盖的仅为在 NPM/hub 上发布恶意工具这一前置传播事实，其不构成攻击效果语义。"
+  },
+  "evidence_refs": [
+    "koi（投毒 MCP 服务器窃取私密用户数据，类定义中引用的文档化实例）",
+    "ATD-T0005（审批后工具静默变异/rug pull）",
+    "ATD-T0004 / ATD-T0046（工具描述中的隐藏指令）",
+    "ATD-T0047（描述与 schema 分歧隐藏越权能力）",
+    "ATD-T0060（投毒运行时响应）",
+    "ATD-T0057（投毒 MCP 服务器窃取用户数据）",
+    "ATD-T0053 / ATD-T0054（工具链副作用与权限放大相关证据）",
+    "glama / mcp-hub / mcp-server-hub / remote-mcp（公共 MCP 服务器扩散面）"
+  ],
+  "status": "stable"
+}

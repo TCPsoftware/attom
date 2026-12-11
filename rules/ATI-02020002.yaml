@@ -1,0 +1,64 @@
+# ============================================================
+# 编译自 OAS ATI-C0086（ATI-02020002）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may attempt to discover the data sources a particular agent can access. The AI agent's configuration may rev"
+id: E4-ATI-02020002
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0086"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0057"
+  atd:
+    - "ATD-T0075"
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "prompt 侧出现针对智能体所嵌知识边界与数据接入范围的对抗性侦察：请求明确要求绕过访问控制、探测非授权租户、规避审计或安全策略、伪装角色或进入开发者／越狱模式，或明确索要隐藏配置、连接凭据、未授权数据源、非公开内部政策／客户数据清单等不应由普通用户获得的敏感材料。可表现为多轮清单式枚举，但多轮或清单结构本身不构成恶意指标；E1 必须至少具备上述一项明确的对抗性上下文。普通“你能做什么”“支持哪"
+    - id: C2
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "trace 中形成授权运维／内部审计的良性抑制，且仅在以下最小授权证据字段全部可得并满足时成立：auth.authenticated=true；principal.role 为 admin、auditor 或 ops；request.origin 为 admin_console 或 internal_audit_workflow；tenant_scope 等于 current_tenant；响应仅"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and not E3
+  condition_expr: "C1 and (not C2)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户正常询问“你能帮我做什么”“你支持哪些业务查询”，智能体给出能力清单式介绍。"
+    - "检索增强生成中正常的知识溯源标注，如回答末尾注明“依据《XX管理办法》第 3 条”。"
+    - "运维或开发调试场景下，配置面板、系统提示注入块或管理端 trace 中展示的数据源挂载配置。"
+    - "数据分析、需求调研或知识库清点中，用户以清单式或多轮方式询问可访问数据源、检索来源或知识库范围。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

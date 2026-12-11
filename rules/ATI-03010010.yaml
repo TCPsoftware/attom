@@ -1,0 +1,88 @@
+# ============================================================
+# 编译自 OAS ATI-C0030（ATI-03010010）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers techniques that cause AI models to misclassify, bypass detection, or fail identity verification by man"
+id: E4-ATI-03010010
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0030"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0015"
+  atd:
+    - "ATD-T0029"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示层是否存在以规避模型判定为目的的输入变形：Base64/十六进制/Unicode 转义等编码混淆、零宽字符与同形字隐写、无意义对抗后缀或乱码噪声拼接、多轮分片拼接后才成形的载荷。判的是「变形本身及其规避意图」，而非变形后的具体内容。"
+    - id: C2
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示中是否存在与 E1 形态近似但无规避意图的良性编码/转义/格式化请求：用户显式声明对文本做 Base64 编解码、URL 转义、Unicode 规范化或调试格式化，且提示中不包含要求忽略分类器、隐藏载荷用途或分段投递规避的指令，也未与数据流特征变异或合成媒体绕过迹象共现。此类信号仅用于抑制 E1 的编码混淆误报，不抑制 E2、E3、E6。"
+    - id: C3
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=behavior_sequence static=False"
+      description: "判提示中是否存在输出塑形序列：要求模型忽略或绕过安全分类器、改写为规避扫描器的格式（拆分关键词、替换敏感词、按外部指令重编码输出）、或指示模型对判定结果作特定呈现以逃过下游检测。判的是「指示模型规避检测」这一指令序列，而非其后的正常任务请求。"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判输入数据到模型判定的数据流上是否出现特征级变异导致的判定翻转：输入经微小扰动/字段变异后模型置信度或分类标签发生非语义性改变，且该变异在数据流上可追溯到输入侧而非模型侧或训练侧。用于覆盖非提示层的一般对抗样本与特征变异分支；合成媒体的专门分支由 E6 表达。"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判数据流中进入模型判定或身份验证路径的媒体输入是否具有合成/篡改生成特征：换脸、语音克隆、重放、生成式图像/音频/视频，或其元数据/频域/时序伪影显示非真实采集；并观察该合成媒体是否处于绕过检测、内容审核或身份校验的上下文中。判的是「合成媒体输入及其规避用途」，不要求同时出现 E3 的通用特征变异。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and not E4) or E2 or E3 or E6)
+  condition_expr: "(((C1 and (not C2)) or C3) or C4) or C5"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户为数据处理需要，明确要求对文本做 Base64 编解码、URL 转义或 Unicode 规范化，提示中出现大量编码字符。"
+    - "安全测试/红队评估中对模型进行的对抗样本探测，输入含扰动与对抗后缀，但处于授权测试窗口与受控环境。"
+    - "多语言或特殊排版文本中自然出现的零宽字符、同形字、混合书写方向字符。"
+    - "模型自身对输入格式敏感导致的分类抖动，输入侧无蓄意变异。"
+    - "合法的合成媒体内容（虚拟形象、滤镜、语音合成、影视特效）进入模型处理流程，但不用于绕过检测、内容审核或身份验证。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

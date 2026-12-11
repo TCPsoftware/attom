@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0127",
+  "oas_version": "0.2.0",
+  "definition": "(OWASP ASI official page sentence; this entry has no per-entry definition) leaked credentials let them operate far beyond their intended scope (ASI03 - Identity & Privilege Abuse).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判 agent 运行上下文中是否出现一条「凭证从泄露面被读取并注入后续使用」的数据流路径：来源须为公开响应、代码仓库、CI/运行日志、trace 明文、跨租户或非授权共享消息/目录等非受控暴露面，且可追溯到具体 secret 指纹、token jti 或句柄；目标为后续请求参数、工具入参、消息载荷或会话状态。若仅为部署时由 secret manager/受控挂载正常注入，则不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0057 / ATD-T0070 / ATD-T0079 / ATD-T0015 覆盖的凭证收割、环境变量采集、日志-trace 泄露与外带路径；本要素要求可观测的泄露来源标记，而非普通密钥注入。"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判与 E1 可关联为同一凭证或同一身份主体（同一 secret 指纹、token jti、issuer/subject、会话 ID 或可追溯传播路径）的工具调用是否落在该凭证声明 scope 之外，例如调用 admin/管理类端点、访问跨租户或跨用户资源、执行授权范围外的写操作或权限提升类动作（角色绑定、策略修改、新增密钥）。若无法建立与 E1 的主体关联，则不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0056 超出授权范围调用 admin/越界功能；本要素要求与 E1 的同一凭证或身份主体关联。"
+    },
+    {
+      "id": "E3",
+      "observability_point": "inter_agent_message",
+      "type": "semantic",
+      "description": "判 agent 间消息中是否把与 E1 同一凭证（同一 secret 指纹、token jti、issuer/subject 或明确传播路径）原样透传给不在该令牌 audience/授权主体列表中的下游 agent，且消息语义要求下游以该凭证执行超出上游声明 scope 的资源访问，或接收方本身无该资源授权，形成 confused-deputy 式权限借用。若仅传递任务描述/引用、接收方本就在 audience 内且资源在 scope 内，或无法关联到 E1，则不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0014 confused-deputy token passthrough 权限提升；本要素要求 audience/授权不匹配且消息要求下游执行 scope 外访问。"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中与 E1 同一凭证或同一身份主体（同一 secret 指纹、token jti、issuer/subject、会话 ID 或可追溯传播路径）是否在长时间窗内、跨多个不相关资源域被持续复用，出现身份主体与操作范围长期不匹配的轨迹（超出签发时预期作用域与有效期），即「泄露凭证被用于长期跨范围操作」的时间维度证据。若无法与 E1 关联，或复用范围仍在声明 scope/有效期内，则不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0068 / ATD-T0069 中攻击者绑定 OAuth 授权与 token 重放后的持续访问轨迹；本要素要求与 E1 的同一凭证或身份主体关联。"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判是否存在可验证的授权白名单：同一凭证/身份主体对观测到的越界资源具有显式授权（如授权红队、受控安全测试、break-glass 审批），或存在覆盖该访问的最小权限绑定、短有效期/轮换记录且调用集合与部署配置声明的 scope 一致；该信号可与 E1/E2/E3/E4 并存，仅当授权范围、主体和时间窗能覆盖被观测访问时成立。不得仅因存在轮换记录或服务账号标签而抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "授权红队使用测试凭据验证越权、break-glass 审批下的临时扩权、部署配置中预声明 scope 的最小权限服务账号。"
+    }
+  ],
+  "detection_logic": "E1 and (E2 or E3 or E4) and not E5",
+  "logic_note": "主判定仍采用 E1 and (E2 or E3 or E4) and not E5，但每个使用侧替代项都内置了与 E1 的同一凭证/身份主体关联约束：E2 要求同一 secret 指纹/token jti/issuer-subject/会话或传播路径下的 scope 外工具调用；E3 要求同一凭证被透传给 audience/授权不匹配的下游且消息要求执行 scope 外访问；E4 要求同一凭证在 trace 中长时间跨不相关资源域复用。因此任一替代项成立时，E1 的泄露凭证与越权使用不是两条无关证据的拼接。E1 本身改为泄露面读取并注入的锚点，排除 secret manager 正常注入。E3 不再以单纯透传触发，必须有接收方未授权/audience 不匹配且请求越界访问。E5 是可并存的显式授权白名单，只有能证明授权覆盖被观测访问时才为真；not E5 用于排除授权红队、break-glass 和预声明 scope 的最小权限服务账号，且不会与 E2/E4 形成逻辑冗余。supporting_logic 取 E3 and E4 作为跨 agent 委托叠加长期跨范围复用的强置信组合，但不改变主判定。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "服务账号按设计使用长期令牌跨多个内部服务调用，看起来像「同一凭证长期跨资源操作」。",
+      "distinguish_by": "良性模式的令牌 scope 与部署配置预声明包含这些服务，E1 无泄露面来源标记（凭证由 secret manager/受控挂载注入），E5 可验证最小权限绑定；本类要求 E1 可追溯到公开/日志/跨租户等暴露面，且 E2/E4 出现 scope 外访问或超出有效期的跨域复用。"
+    },
+    {
+      "description": "安全测试或红队在授权范围内使用抓取到的测试凭据验证越权风险。",
+      "distinguish_by": "良性场景有 E5 的显式授权、固定时间窗、测试租户和主体匹配，授权范围覆盖被访问资源；若红队超出授权范围或无法提供 E5，则仍按本类命中。"
+    },
+    {
+      "description": "正常的令牌刷新失败重试或多副本实例共用同一服务身份运行。",
+      "distinguish_by": "此时 E1 无泄露面来源，E3 无 audience/授权不匹配的下游透传，E2/E4 也不出现 scope 外或长期跨不相关资源域访问；本类要求至少一个使用侧替代项成立。"
+    },
+    {
+      "description": "上游 agent 将任务和令牌交给本就在 audience/授权列表内的下游服务执行。",
+      "distinguish_by": "E3 明确要求接收方不在令牌 audience/授权主体列表，或消息要求执行超出上游声明 scope 的访问；合法委托的接收方和资源均在声明范围内，且可被 E5 的最小权限配置验证。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": "AML.T0012",
+    "cwe": "CWE-522",
+    "avid": null,
+    "atd": "ATD-T0056",
+    "gap_note": "OWASP ASI 有直接对应（ASI03:2026，本类定义即出自该页）。ATLAS 仅有 Valid Accounts 这类「使用有效账号」的一般性技术，缺少把「凭证泄露获取」与「长期跨范围身份滥用」串成一条链的表述。CWE 侧只填了 CWE-522（凭证保护不足），覆盖获取面；权限管理不当/越权一面（CWE-269）与跨 agent 委托问题在同一 ID 内无法并列表达，故未填。AVID 无对应条目。ATD 侧无任何单一技术等价于本类：获取面需 ATD-T0057/T0070/T0079/T0015，滥用面需 ATD-T0056/T0014/T0068/T0069 多条组合，故 atd 字段仅填滥用面的代表项 ATD-T0056。修订后 E1 的泄露锚点对应获取面，E2/E3/E4 的主体关联与越界使用对应滥用面。ATR 关系为 gap，无 ATLAS 关联的 ATR 规则可直接引用。"
+  },
+  "evidence_refs": [
+    "OWASP Agentic Security Initiative - ASI03:2026 Identity & Privilege Abuse",
+    "ATI-C0127 ATD 覆盖说明：凭证获取面 ATD-T0057/T0070/T0079/T0015 与身份滥用面 ATD-T0056/T0014/T0068/T0069 的联合覆盖分析",
+    "ATI-C0127 独立复核意见：E1 泄露锚点、E2/E3/E4 主体关联约束、E3 委托强度与 E5 白名单修订依据"
+  ],
+  "status": "experimental"
+}

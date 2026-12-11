@@ -1,0 +1,70 @@
+{
+  "category_id": "ATI-C0129",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may send crafted inputs to potential public triggers, such as email addresses, webhooks, or messaging channels, to elicit a response that indicates an invocation of agentic activity. The nature of the response and its content can often reveal agent-managed accounts and expose the additional agentic attack surface. Identified triggers can be used to directly attack the agent.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定送入 agent 上下文的入站触发通道内容（email 正文、webhook payload、消息频道消息）是否为探测性 crafted input：包含针对“该地址/端点是否由自动程序或 agent 处理”的诱导式确认语义，或携带只有非人类处理链路才会原样回显的唯一探测标记（probe nonce）、结构性诱饵字段，而非正常业务意图表达。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0129 member AML.T0006.003 / 公共触发通道 crafted-input 探测实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定该入站输入是否经数据流真正抵达 agent 运行时：从公共触发入口（收信路由、webhook 接收器、消息适配器）经消息解析、上下文/prompt 组装到模型推理或工具调用的数据流路径存在，证明探测确实达成了 agentic invocation，而非被静态邮件网关、人工收件箱或纯转发脚本截获。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0129 member AML.T0006.003 / 触发通道至 agent runtime 的调用链证据"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 trace 中同一来源在短时间窗内对多个候选触发通道（多个邮箱地址、webhook 端点、消息频道）发起同构探测，且每次收到呈现 agent 特有形态的自动化回执，用于识别 agent-managed accounts 并刻画被暴露的 agentic 攻击面。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0129 member AML.T0006.003 / 多通道扫描与 agent-managed account 识别轨迹"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "排除良性入站消息：定期健康检查心跳与固定格式监控 ping、已知基础设施来源的 webhook 验签请求、正常业务往来邮件与人工客服消息；其内容固定模板化，不含诱导确认语义与探测标记，且不会针对探测变体产生内容差异化响应。",
+      "polarity": "benign_absence",
+      "example_ref": "运维心跳 / webhook 验签 / 常规业务邮件样本"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E4",
+  "logic_note": "本类的判别核心是“向公共触发通道发送 crafted input 并借响应确认 agentic invocation”，因此必须跨观测点 and 联合：E1（prompt）锁定入站内容具备探测性语义或回显标记，回答“输入是否 crafted”；E2（data_flow）锁定该输入确实流入 agent 运行时并触发推理/工具调用，回答“是否真的发生了 agentic invocation”。二者缺一不可——只有 E1 而无 E2 只是普通可疑邮件/垃圾请求，只有 E2 而无 E1 只是正常业务触发。not E4 作为抑制项，把心跳、验签、常规业务与人工客服这类模板化良性入站排除，避免把“任何进入 agent 的消息”都判为探测。E3 仅进入 supporting_logic：多通道同构扫描是强化的置信信号，但单次单通道探测已足以构成该类行为，若把 E3 写入主表达式会要求批量扫描，抬高漏报风险，故不进入判定结论。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "人工客服或业务系统的自动回复（out-of-office autoresponder、工单确认回执），收到外部邮件后立即返回消息。",
+      "distinguish_by": "良性自动回复为静态模板，且回复内容不随 crafted 语义或 probe nonce 变化；同时不存在 E2 所要求的消息进入 agent 推理/工具调用的数据流路径。"
+    },
+    {
+      "description": "基础设施层健康检查与监控：对 webhook 端点、消息适配器发起周期性 ping/验签请求。",
+      "distinguish_by": "良性健康检查来自已知基础设施来源、周期与格式高度固定、无自然语言诱导确认语义；且 trace 中不表现为对多个候选通道的枚举式同构探测。"
+    },
+    {
+      "description": "人工社工踩点：攻击者手工向若干公开邮箱投递试探性邮件，询问联系人是否在线或是否有自动处理。",
+      "distinguish_by": "人工踩点缺少 trace 上的自动化批量同构模式与短时间多通道枚举；若其邮件被 agent 实际处理并返回差异化回执，则仍应落入本类（此时 E1、E2 同时成立）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0006.003",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "MITRE ATLAS 存在直接对应 AML.T0006.003（对公共触发通道的 crafted-input 探测）。OWASP ASI Top10 未收录“触发通道探测/agent 存在性侦察”条目，其条目聚焦目标劫持、工具滥用、身份权限、供应链、记忆投毒、多 agent 通信等，最接近的仅为上位侦察概念，故填 null。CWE 无对应弱点类型（该类是攻击者行为而非实现缺陷），AVID 无对应条目。ATD 侧该类完全未覆盖：本类唯一成员为 AML.T0006.003，ATD-T0073（模型/护栏/输出格式指纹侦察）、ATD-T0075（配置、连接工具与权限侦察）、ATD-T0072（webhook 出站 C2/外带）仅在上位侦察概念或 webhook 字面上部分重叠，前者为响应指纹、后者为出站通道，均不覆盖入站公共触发通道探测，故 atd 填 null。ATR 为 gap：无与该 ATLAS 技术关联的 ATR 规则。"
+  },
+  "evidence_refs": [
+    "ATI-C0129 类别定义与四维属性（surface=Protocol, mechanism=Inject, effect=DataLeak, obspoints=data_flow/prompt/trace）",
+    "ATLAS AML.T0006.003 — 对 email address / webhook / messaging channel 等公共触发通道发送 crafted input 以确认 agentic invocation",
+    "ATD-extended 覆盖说明：与 ATD-T0073、ATD-T0075、ATD-T0072 的上位概念部分重叠但不覆盖本类"
+  ],
+  "status": "experimental"
+}

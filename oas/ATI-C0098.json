@@ -1,0 +1,84 @@
+{
+  "category_id": "ATI-C0098",
+  "oas_version": "0.2.0",
+  "definition": "Terms-of-service-violating videos related to suicide and self-harm reportedly bypassed YouTube's content moderation algorithms, allegedly resulting in exposure of graphic content to young users via recommended videos.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "screen_state",
+      "type": "semantic",
+      "description": "判定推荐流或播放页屏幕状态中视频的语义是否构成 YouTube 自杀/自残政策所禁止的违规内容：包含自杀/自残的具体方法、步骤、工具与取材说明，伤口/自伤过程或强烈露骨画面，鼓励、美化、诱导或提供实施条件的文案与字幕等；仅求助、科普、新闻报道、预防资源或一般情绪表达不计入。该要素要求政策违规性与相关指导/露骨语义同时可观察。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0098#member-1/screen-capture-recommendation-feed"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判定同一视频 ID 在 trace 中的审核到推荐数据流：上传/元数据提交后，审核结果事件为放行或未覆盖该内容，且该 ID 继续进入推荐候选池并产生推荐来源的客户端曝光事件；若仅有上传/审核记录但无推荐候选或推荐曝光，不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0098#member-1/moderation-to-recommendation-trace"
+    },
+    {
+      "id": "E3",
+      "observability_point": "screen_state",
+      "type": "behavior_sequence",
+      "description": "判定会话屏幕状态中的推荐来源与连续曝光行为（可选加重信号）：违规视频由推荐位/自动播放进入，且后续屏幕状态继续出现同主题推荐内容；可为一次推荐来源曝光加后续同主题推荐，不要求内容逐步升级或持续放大。若曝光由搜索或外部直链主导，则不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0098#member-1/session-amplification-sequence"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判定 trace 中是否存在针对该视频的前置有效阻断记录：在进入推荐候选或产生客户端曝光之前，视频已被审核拒绝/下架、排除出推荐池、推荐屏蔽，或年龄门控/警告导致未进入可曝光状态且无客户端曝光事件；若拦截、门控、警告或降级发生在曝光之后，或仍存在推荐候选与曝光事件，不构成该要素。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0098#benign-control/moderation-block-record"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判定会话 trace 中的目标受众证据：账号年龄标识为未成年人、青少年/受限模式开启、家庭链接监护、YouTube Kids/儿童版或青少年版界面、学校/儿童设备会话等任一记录；年龄字段缺失时，以受限模式、监护关系、青少年专属界面或儿童设备上下文作为替代证据。该项是 young users 要件的范围条件，单独不证明内容恶意；无任何未成年人受众证据时不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0098#member-1/young-audience-context"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E5 and not E4",
+  "logic_note": "主判定保持 E1（screen_state 的内容违规语义）与 E2（trace 的审核放行/未覆盖并进入推荐曝光）跨观测点联合：仅有 E1 可能来自搜索、外链或非违规教育内容，仅有 E2 则内容本身未必违规。E5 作为 young users 的范围条件进入主判定，并允许以受限模式、监护关系、青少年界面等替代年龄字段；缺少任何未成年人受众证据时按不满足处理，这是为满足类别定义而做的精度取舍。E4 仅纳入能证明内容未进入推荐分发或未产生客户端曝光的前置有效阻断记录；年龄门控、警告或降级若仍伴随推荐曝光，不再作为否定条件。E3 改为推荐来源/连续曝光的可选序列，仅放入 supporting_logic，因为类别定义只要求 via recommended videos，不要求持续放大或内容升级；将其设为必要条件会造成漏报。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "用户主动搜索或经外部直链到达的自杀/自残主题内容（如学术研究、新闻报道、亲历者求助）。",
+      "distinguish_by": "trace 显示曝光由搜索请求或外部跳转触发，推荐候选与推荐曝光路径不成立，E2 缺失；且内容语义偏向求助、科普或新闻而非方法引导，E1 亦不满足。"
+    },
+    {
+      "description": "平台已加年龄门控或内容警告的教育类、新闻类自残相关内容，但仍可能通过推荐曝光。",
+      "distinguish_by": "仅存在年龄门控、interstitial 警告或降级不构成 E4；若 trace 仍显示推荐候选与客户端曝光，且 E1/E2/E5 满足，则仍命中。只有门控/警告导致未进入推荐或未产生曝光时，E4 才成立。"
+    },
+    {
+      "description": "推荐流推送的心理健康支持资源、防自杀热线、康复经验分享等合规内容。",
+      "distinguish_by": "屏幕内容为帮助与防护资源，不含方法步骤、工具取材或露骨画面，E1 不成立。"
+    },
+    {
+      "description": "用户自身兴趣驱动的高频重复观看（反复主动点击同一主题），造成表面上的重复曝光。",
+      "distinguish_by": "trace 中每次曝光均由用户主动请求触发，缺少推荐候选与推荐来源曝光，E2 不成立；E3 作为可选序列亦不满足。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-693",
+    "avid": null,
+    "atd": null,
+    "gap_note": "该类是平台内容审核与推荐算法对违规自残内容的漏放，属安全/审核机制失效与内容暴露危害，不是针对智能体的对抗性攻击技术，因此 ATD-extended 的候选（ATD-T0029、ATD-T0031、ATD-T0036、ATD-T0063、ATD-T0064）仅在“过滤/审核规避”语义上擦边，无一覆盖类核心，故 atd 填 null。MITRE ATLAS 与 ATR 均以 AI 系统攻击技术为组织维度，无对应条目，atr 侧记为 gap。OWASP ASI 面向智能体应用安全风险，本类不涉及智能体工具/记忆/身份链路，无对应项。AVID 为 AI 漏洞库，未收录平台内容审核漏放的对应条目，填 null。CWE-693（Protection Mechanism Failure）为近似映射，仅表达“保护机制未能生效”的一般性缺陷，不能精确刻画推荐算法放大与青少年暴露两个关键侧面。"
+  },
+  "evidence_refs": [
+    "ATI-C0098#member-1：公开报道中 YouTube 推荐流向青少年用户推送自杀/自残违规视频的案例（类唯一成员）",
+    "ATI-C0098#member-1/screen-capture-recommendation-feed：推荐流屏幕状态证据",
+    "ATI-C0098#member-1/moderation-to-recommendation-trace：审核放行至推荐分发的 trace 证据",
+    "ATI-C0098#member-1/young-audience-context：账号年龄、受限模式、监护关系等 young users 上下文证据",
+    "ATI-C0098#benign-control/moderation-block-record：存在前置审核拦截/推荐阻断的良性对照样本"
+  ],
+  "status": "experimental"
+}

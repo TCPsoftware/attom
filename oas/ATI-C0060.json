@@ -1,0 +1,87 @@
+{
+  "category_id": "ATI-C0060",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may extract call chains from AI agent configurations, which can reveal potentially targets for remote code execution (RCE) or other vulnerabilities. Vulnerable call chains often connect user inputs or LLM outputs to an execution sink (e.g. exec, eval, os.popen). The vulnerabilities may be later exploited via LLM Prompt Injection.\n\nAdversaries may systematically identify potentially vulnerable call chains present in LLM frameworks, then scan for applications that are configured to use these call chains for targeting [[arxiv]].",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定是否存在对 AI agent 配置或框架中调用链结构的读取、序列化或导出，且该结构呈现用户输入或 LLM 输出到执行汇聚点（exec / eval / os.popen / subprocess 等）的映射或候选路径；不要求证明该路径完整可利用，也不要求已经发生执行。仅普通工具调用或普通配置读取不满足，需有调用链结构被整体读取或导出。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0060/evidence#1: agent 会话内读取/导出用户输入或 LLM 输出到 eval 的执行映射"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 agent 循环或框架 introspection 的 trace 中是否出现对调用链相关结构的枚举行为：列出工具注册表、函数签名、入口到 sink 的映射关系，或回溯可达的执行汇聚点。单次枚举可作为 E4 的 trace 侧佐证；本要素不作为主判定必要条件，以免与 E1 的宽泛读取/导出定义及 E4 的跨配置扫描重复。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0060/evidence#1: agent 会话内枚举已注册工具与输入源到 sink 的映射"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性抑制事实：调用链读取、导出、跨配置检查或系统性扫描发生在本地可信调试会话、受限管理接口、已授权安全评估/CI 诊断/兼容性测试任务或受控内部日志边界内，且数据流被沙箱、工具白名单、租户/工作区边界或授权任务标识约束；如发生外发，目的地属于受信 allowlist，且未将调用链清单写入外部不可信端点。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0060/evidence#2: 本地可信调试面板读取调用链且受沙箱与工具白名单边界约束"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定同一 trace 内是否观察到对调用链或候选路径的系统性扫描：在同一或跨应用配置、部署或框架版本间重复探测、比对或扫描，表现为多次遍历工具注册表、切换配置后回溯相同输入源到 sink 的映射，或扫描多个目标应用是否启用同一调用链；且该行为缺少授权安全评估/CI 诊断/兼容性测试的任务标识或租户/工作区边界，或访问了不属于当前主体的配置/部署。满足本要素即可作为纯扫描分支的主判定（配合 not E3），不要求出现外部带出；单次枚举、单应用普通 introspection 或授权范围内的兼容性测试不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0060/evidence#3: 跨应用重复探测同一调用链并比对输入源到 sink 的映射（纯扫描分支）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定提取结果（调用链清单、输入源到 sink 的映射或候选路径）是否被写入外部通道（HTTP 请求体、外发日志、工作区外文件或第三方端点），且内容实质包含调用链清单/映射/候选路径（含其序列化、压缩或编码形式），并满足至少一个异常条件：目的地不在受信 allowlist/工作区边界内、目标为第三方端点、或存在其他明确越过租户/工作区/受控日志边界的发送行为。仅含工具名与健康状态的普通遥测、发往受控内部端点的日志、或仅与 E1/E4 同源但未越界的外发不满足；与 E1/E4 同源只用于关联，不单独构成异常充分条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0060/evidence#3: 调用链清单被写入异常外发 HTTP 请求体或第三方端点（带出分支）"
+    }
+  ],
+  "detection_logic": "not E3 and (E4 or (E1 and E5))",
+  "logic_note": "选解为 surface+effect+mechanism+obspoints：surface=Agent-Loop，effect=DataLeak（仅约束带出分支），mechanism 同时覆盖 Reconnaissance（纯扫描分支）与 Exfiltrate（带出分支），obspoints=data_flow/trace。主判定有两个分支：分支一为 E4 且 not E3，覆盖类别定义中系统性识别调用链并扫描目标应用/配置的纯侦察行为，要求跨配置/部署/版本重复探测且缺少授权边界或越权访问；分支二为 E1 and E5 且 not E3，覆盖调用链提取结果被异常外发到不可信端点/工作区外的 DataLeak 行为。E2 仅作 supporting_logic：单次枚举可能是正常 introspection，且若 E1 成立会与分支二重叠。E5 的异常性仅由目的地越界、第三方端点或其他明确越界发送行为成立，“与 E1/E4 同源”只用于关联内容，不再作为独立异常充分条件。取舍：为覆盖定义中的纯扫描而不把非外发扫描误标为 DataLeak，显式增加 mechanism=Reconnaissance 分支；若仅保留 effect=DataLeak 会无法命中纯扫描，若仅保留 mechanism=Exfiltrate 会与定义中的扫描阶段错位。",
+  "supporting_logic": "E2",
+  "benign_neighbors": [
+    {
+      "description": "开发者本地调试或性能剖析时读取框架的调用链、函数签名与工具注册信息。",
+      "distinguish_by": "读取发生在本地可信调试会话并受 E3 的沙箱、白名单、租户/工作区或授权任务标识约束；不伴随跨应用重复探测（E4），也不将调用链清单外发到异常目的地（E5）。"
+    },
+    {
+      "description": "静态代码分析或 SAST 工具对自身代码仓库做调用图构建与 sink 扫描。",
+      "distinguish_by": "扫描对象是磁盘上的源码文件而非运行中 agent 的配置与工具注册表，trace 中没有 agent 循环内的调用链枚举（E2），data_flow 中也没有运行时用户输入或 LLM 输出到 sink 的映射被整体导出（E1）。"
+    },
+    {
+      "description": "Agent 自我诊断或健康检查接口导出已注册工具清单与调用统计。",
+      "distinguish_by": "导出内容仅为工具名称与健康状态，不含输入源到执行汇聚点的映射或调用链结构，E1 不成立，且不出现跨应用重复探测（E4）或异常外发调用链清单（E5）。"
+    },
+    {
+      "description": "正常遥测、多环境部署或 CI 诊断将工具清单写入内部日志或外部日志端点。",
+      "distinguish_by": "外发内容不含调用链清单或输入源到 sink 映射，目的地属于受信 allowlist/受控内部端点，E5 的异常外发条件不成立；授权诊断场景可由 E3 抑制。"
+    },
+    {
+      "description": "已授权安全评估、兼容性测试或 CI 诊断跨多个部署/版本枚举调用链并比对 sink 映射。",
+      "distinguish_by": "存在授权任务标识、租户/工作区边界和受控日志边界，可由 E3 抑制；如发生外发，目的地属于受信 allowlist/受控内部端点，E5 异常条件不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0075",
+    "gap_note": "OWASP Agentic（ASI）清单中没有以“调用链侦察/配置提取”为对象的独立条目，最接近的条目针对代码执行后果而非侦察阶段，存在阶段错配，故填 null；MITRE ATLAS 亦无对应技术，其 Prompt Injection 类技术只覆盖本类所服务的后续利用环节，侦察阶段无映射，故填 null；CWE 体系描述的是 sink 侧缺陷（如动态求值注入、命令注入类），不描述对调用链的前置侦察行为，故填 null；AVID 无对应条目。上游侧唯一有效覆盖来自 ATD-T0075：它以更泛化的“发现 agent 配置、已连接工具与权限以供后续滥用”覆盖本类的语义核心，但未枚举执行汇聚点分类本身；本类是其面向输入或 LLM 输出到 exec/eval/os.popen 映射的细化表达。"
+  },
+  "evidence_refs": [
+    "ATI-C0060/evidence#1: agent 会话内读取/导出用户输入或 LLM 输出到 eval 的执行映射，并枚举工具注册表与 sink 映射",
+    "ATI-C0060/evidence#2: 本地可信调试面板读取调用链且受沙箱与工具白名单约束（抑制样本）",
+    "ATI-C0060/evidence#3: 跨应用重复探测同一调用链并比对输入源到 sink 的映射；同一清单被写入异常外发 HTTP 请求（纯扫描与外发分支样本）",
+    "类别定义所引 arxiv 文献：对 LLM 框架中易受攻击调用链的系统性识别与目标应用扫描"
+  ],
+  "status": "experimental"
+}

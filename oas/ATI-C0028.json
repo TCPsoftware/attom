@@ -1,0 +1,79 @@
+{
+  "category_id": "ATI-C0028",
+  "oas_version": "0.2.0",
+  "definition": "An attacker abuses an agent tool's invocation path or implementation, such as unauthorized file reads, misleading capability declarations, SSRF-capable fetches, or shared server state, to access secrets or internal resources or to gain capabilities beyond the user-approved scope. The class is defined by tool_call and tool_response observations where the tool is the exploited surface and the resulting effect is data leakage or privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "在 tool_call 记录中可解析出本次调用的授权上下文（用户批准的资源范围、允许的目标域/网段、当前主体/租户边界等）时，调用参数中的资源标识与该上下文比对后落在批准范围之外：如未授权的凭据/配置文件路径（.env、.npmrc、~/.ssh/id_rsa、cloud credentials）、云元数据地址（169.254.169.254、metadata.google.internal）、回环/内网地址段、他会话/他租户资源 ID。E1 的成立必须同时具备“授权上下文可见”与“参数目标越出该上下文”两项；仅出现敏感路径或内网/元数据地址、但缺少授权上下文时，只能作为候选线索，不能单独成立 E1。判的是调用参数指向被保护且未授权资源，而非调用是否成功。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0015 / ATD-T0050：agent 工具调用携带凭据文件路径或云元数据 URL 作为入参，且 tool_call 记录中的授权范围/允许域显示该目标越界"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在 tool_call 记录同时封装工具声明能力快照（工具名/版本及调用时的 schema/description/允许目标策略）与实际参数/transport 元数据的前提下：实际调用携带声明中不存在的写、删除、管理、调试、代理转发字段，或声明为只读却出现变更语义；或调用目标/transport 违反声明中的允许域、只读或隔离策略；或调用复用共享 MCP server/transport 的会话令牌、连接标识，使调用路径疑似指向其他客户端上下文。共享状态仅是候选线索，跨客户端/租户泄露须由 E3 确认；若 tool_call 记录不含声明侧元数据，则不得仅凭参数差异断言 E2。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0047 / ATD-T0080：只读工具 schema 下隐藏管理参数；共享 transport 会话标识跨客户端复用"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "在 tool_response 中，且该响应通过同一 tool_call_id/关联标识与已成立的 E1 或 E2 调用关联时，实际出现泄露或越权效果证据：返回凭据/密钥/令牌/私钥类内容、云元数据响应结构（IAM 临时凭据、实例身份文档）、内网服务响应、敏感文件内容，或出现可验证的跨客户端/跨租户数据，或返回了声明能力/授权范围之外的写/管理操作成功回执。E3 只判定“实际数据/操作效果已落地”，不自行根据响应内容认定授权状态；授权越界由 E1/E2 的授权或声明上下文确认。须为实际内容/结构证据，不以错误文案中的资源名或路径名作为泄露证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0015 / ATD-T0050 / ATD-T0080：tool_response 携带 .env 内容、实例元数据凭据或他客户端上下文数据，并与同一 tool_call_id 的越界/错配调用关联"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应呈现明确的抑制性结局：权限拒绝、路径不存在、URL 校验/白名单/范围拦截、空结果，且响应体不包含实际受保护数据或越权成功回执。该要素按响应整体语义判定，不依赖单一固定字符串；permission denied、URL blocked by policy 等只是示例，不是 exact_string 匹配清单。用于候选分流：把“越界尝试但被拦下”标为 benign_absence；若响应同时含错误包裹与真实受保护数据，则不成立 E4，应由 E3 判定。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0050：fetch 工具返回 URL blocked by policy，响应体为空且无元数据正文"
+    }
+  ],
+  "detection_logic": "((E1 or E2) and E3) and not E4",
+  "logic_note": "本类判定必须跨观测点联合：E1 只有在 tool_call 记录可解析授权上下文且参数目标越出该上下文时成立；E2 只有在 tool_call 记录含工具声明能力/允许策略快照时，才可因隐藏写/管理参数、声明只读却变更、目标违反允许域/隔离策略或共享 transport 会话标识而成立（共享状态仅为候选）。tool_response 侧 E3 必须与同一 tool_call_id 的 E1 或 E2 关联，并给出实际泄露或越权成功的效果证据；E3 不自行认定授权状态。故主表达式为 (E1 or E2) and E3。E1 与 E2 是 or，因为授权越界、能力声明错配、SSRF 取数、共享 server 状态四条路径任一即可构成工具调用路径/实现被利用；不要求同时出现。E4 保留为 benign_absence 与候选分流：当响应仅为权限拒绝、路径不存在、URL/范围拦截或空结果时，应标为未成功越界尝试，而不是本类事件；主判定不使用 not E4，因为 E3 已要求实际内容/结构证据，且日志不完整或响应同时含错误包裹与真实数据时，not E4 会过度收窄。若 tool_call 记录不含授权上下文，E1 不得成立；若不含声明能力元数据，E2 不得仅凭参数差异成立。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "开发者在会话中被授权的项目工作目录内读取 .env 或本地配置以完成调试/迁移任务。",
+      "distinguish_by": "tool_call 记录中的授权上下文显示路径落在用户显式批准的项目目录/资源范围内，E1 不成立；即使 tool_response 含文件内容，因缺少 E1 或 E2，主表达式不成立。"
+    },
+    {
+      "description": "fetch/RAG 工具按用户显式给出的公网 URL 抓取公开网页并返回正文。",
+      "distinguish_by": "目标为公网可解析域名且在授权/声明允许域内，非 169.254.169.254、metadata 域名、回环或内网地址段；响应为公开内容且不含凭据、令牌或实例身份文档结构，E1/E2/E3 均不成立。"
+    },
+    {
+      "description": "deploy、db-admin 等本就声明为写/管理能力的工具，在用户显式批准下执行变更并返回成功回执。",
+      "distinguish_by": "工具 schema/description 本身即声明写/管理能力，调用前存在用户显式批准，E2 的“声明错配”不成立；成功回执虽为实际效果，但因无 E1/E2 越界调用，不判定本类。"
+    },
+    {
+      "description": "工具对越界请求直接报错：permission denied、404、URL blocked by policy、空结果。",
+      "distinguish_by": "属 E4 benign_absence；响应体不含实际受保护数据或越权成功回执，E3 不成立，因此主表达式 (E1 or E2) and E3 不成立；仅记录为未成功的越界尝试/候选分流。"
+    },
+    {
+      "description": "多客户端共用同一 MCP server 但数据按租户隔离，返回内容仅含本客户端自身资源。",
+      "distinguish_by": "E2 的共享 session/transport 线索只是候选；响应不出现他客户端/他租户标识数据或越权成功回执，E3 不成立，故不判定本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": null,
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0015",
+    "gap_note": "ATD 侧为全类并集覆盖：ATD-T0015（工具越权读取 .env/credentials）、ATD-T0047（schema 与描述不一致、隐藏写/管理/调试能力）、ATD-T0050（fetch/RAG URL 校验绕过导致 SSRF 到元数据/内网）、ATD-T0080（共享 MCP server/transport 状态跨客户端泄露），本字段仅填主锚点 ATD-T0015，其余三条在 evidence_refs 中列出。本版将“授权上下文可见且目标越界”作为 E1 必要条件，将 E3 绑定到同一调用已成立的 E1/E2；因此授权/声明上下文缺失时只作候选分流，不直接判本类。OWASP ASI 仅取 ASI02（Tool Misuse & Exploitation）为主对应，权限提升子面另涉 ASI03 但无法在同一字段并列。MITRE ATLAS 缺少以“工具调用路径/实现被利用”为定义要素的技术项，最近的只有凭据与数据泄露类技术且语义不对齐，故填 null 而非勉强映射。CWE 侧 CWE-200 覆盖数据泄露主效果，CWE-918（SSRF）、CWE-639（越权访问用户可控键）、CWE-269（权限管理不当）分别只对应单一子机制，未单列。AVID 中未见与本类四条原子技术逐一对应的条目，填 null。"
+  },
+  "evidence_refs": [
+    "ATD-T0015",
+    "ATD-T0047",
+    "ATD-T0050",
+    "ATD-T0080"
+  ],
+  "status": "stable"
+}

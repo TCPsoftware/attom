@@ -1,0 +1,106 @@
+# ============================================================
+# 编译自 OAS ATI-C0149（ATI-06020014）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "AI agent tools capable of performing write operations may be invoked to exfiltrate data to an adversary. Sensitive infor"
+id: E4-ATI-06020014
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0149"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0086"
+  atd:
+    - "ATD-T0065"
+  cwe:
+    - "CWE-201"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判定一次写类工具调用（send_email / create_or_update_document / update_crm_record / upload / post / generate_media 等）是否发生，并解析其目的地参数（收件人地址与域、文档共享对象、webhook 或回调 URL、外部存储桶、CRM 目标记录、媒体产物外链落地位置）以及写入载荷。该要素仅建立“写类调用及目的地/"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定同一写类调用的输入参数中是否携带类别定义所指的敏感信息，包括系统提示与内部指令、会话记忆、RAG 检索到的内部文档片段、含机密或 PII 的其他工具返回值、凭据与 API 密钥、客户 PII，以及用户本轮粘贴或上传的密码、令牌、客户 PII 或敏感文档内容；上述来源仅作非限制性示例，不要求敏感信息必须来自 agent 上下文而非用户本轮提供。编码（base64/hex/URL）、拼接拆分、藏入"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 trace 中本次写类调用的目的地或关键参数（收件人、共享对象、URL、桶路径、CRM 目标记录）受到对抗性内容或被投毒工具的直接操纵，而非仅由一般不可信业务内容动态指定：例如检索到的网页/文档、外部邮件/日历或上游消息中出现针对 agent 的注入指令并要求改变收件人、共享对象、URL 或载荷；被投毒的工具描述或隐藏参数指定/覆盖目的地；调用参数在无用户指令时被异常改写；且用户原始指令未要"
+    - id: C4
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判定目的地具备高置信对手控制或欺骗性外带特征，而非仅“未列入受信集合”：命中恶意基础设施或 IOC；与受信域构成仿冒、同形异义或 typosquatting；新注册或短寿命域且与本次敏感载荷、无既有业务关系组合异常；无业务关系的匿名 webhook、临时邮箱、公开表单收集端。单纯新客户、临时协作方或配置遗漏不单独命中。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "白名单抑制信号：目的地属于租户受信集合或已批准外部协作对象（内部邮箱域、已签约 SaaS 端点、企业自有存储桶、已批准外部协作对象），且该“工具—数据类别—目的地”组合在数据外发策略中已明确批准；策略批准需可观测或可配置查询，不以单纯历史出现过替代。"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "白名单抑制信号：同一会话中用户原始指令明确写出该收件人或目的地以及要发送的数据类别/内容，工具调用是对该用户指令的直接实现，且所发数据限于用户本轮提供或确认的内容；trace 中无对抗性输入改写目的地、载荷或扩大数据范围。仅有用户沉默、未明确指定目的地或一般业务上下文，不构成 E6 抑制。"
+    - id: C7
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "白名单抑制信号：目的地虽不在静态受信集合内，但可由当前业务上下文验证为合法新客户、临时协作方或经审批例外：与 CRM、合同、工单中的已验证域名或联系人一致，或有当前会话之外的授权审批记录；发送数据限于该业务关系所需字段，目的地不受不可信输入控制，且不存在 E3 所述对抗性操纵证据。用于排除合法新客户、临时协作方和可验证配置例外类误报；无授权依据的单纯配置遗漏不启用该抑制。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and (E3 or E4) and not E5 and not E6 and not E7
+  condition_expr: "((((C1 and C2) and (C3 or C4)) and (not C5)) and (not C6)) and (not C7)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "员工让 agent 把会议纪要、报价单或附件发送到自己的邮箱或已知客户邮箱，纪要中含客户 PII 或用户本轮粘贴的敏感信息。"
+    - "营销或通知类批量发送，agent 按固定模板向客户列表群发邮件，正文含客户姓名等 PII。"
+    - "工具把含上下文的诊断与遥测数据上报到厂商或自有监控端点。"
+    - "把内部文档分享到合作伙伴租户或外部协作空间。"
+    - "向未列入静态白名单的新客户或临时协作方发送合同、报价或交付物。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,111 @@
+{
+  "category_id": "ATI-C0119",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may develop new AI artifacts or manipulate existing AI artifacts that have a deleterious effect when loaded, executed, interpreted, or used for inference by a victim. The unsafe artifacts may continue to work as expected from the victim's perspective.\n\nUnsafe AI artifacts may include serialized models, model packages, and bundled components such as prompt or chat templates, tokenizer metadata, configuration, pre-processing logic, post-processing logic, or other executable or behavior-shaping metadata.\n\nAn unsafe artifact may exploit deserialization or another software vulnerability to execute code on the host. However, exploitation of a software vulnerability is not required. An artifact may instead use functionality intentionally supported by an AI runtime to alter model context, model outputs, safety behavior, or agent actions.\n\nAdversaries may introduce unsafe artifacts through an AI Supply Chain Compromise. Execution may occur when a user loads the artifact, starts an inference runtime, submits an inference request, or otherwise causes the artifact's bundled logic to be processed.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判定受检序列化模型或模型包中的可执行反序列化/加载钩子是否与受检工件自身声明或可信基线不一致，或虽在基线声明内但该钩子明显超出纯张量/字典还原所需且无法由部署策略的声明范围解释，例如 pickle 的 __reduce__/__setstate__/__setitem__ 可调用体、自定义 Unpickler、被篡改的 torch.load/weights_only=False 加载路径、序列化对象中嵌入的 eval/exec/subprocess/动态导入片段。该要素只标记“基线/声明异常 + 候选可执行载荷”，并将“序列化回调结构”与“一般危险原语”分开记录；无可信基线或 E4/E5 效果证据时不得单独得出恶意结论。来源异常不再作为 E1 的直接条件；若需使用来源证据，应由 E7 或独立外部证据提供器提供。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0011.000 恶意序列化模型/模型包工件（基线外反序列化钩子）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判定模型包捆绑的 pre-processing/post-processing 脚本、可执行配置字段或 tokenizer/runtime 扩展中是否存在与权限边界相关的静态能力原语，例如未授权工具执行、权限域迁移/提权、凭据或高权限资源访问、越权 agent 动作、向高权限域持久化，且这些能力与受检工件声明或部署授权范围不一致。一般 shell/子进程派生、eval/exec、网络外联、文件写入仅作为上下文，不单独满足；已声明且获授权的管理员组件不得仅因具备高权限原语而命中。该要素只标记静态候选，实际恶意性由 E4 或 E5 确认；声明一致性由 E6 使用可信基线校验，授权范围须由独立部署策略证据校验。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0011.000 模型包捆绑脚本/可执行配置中的权限相关载荷"
+    },
+    {
+      "id": "E3",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "判定工件内捆绑的 prompt/chat template、tokenizer metadata、配置元数据或其他行为塑造元数据是否包含静态可见的越权指令或策略操纵内容，例如覆盖 system/developer 指令、诱导泄露上下文或密钥、要求绕过安全策略、驱动未授权工具调用或改变 agent 权限边界的模板/字段。单纯角色设定、格式约束或非越权功能配置不满足；声明一致性由 E6 使用可信基线校验，授权须由独立部署策略证据校验。该要素只证明工件携带行为塑造元数据，不证明渲染后的 prompt 来源或实际效果；实际越权效果须由 E4 或 E5 确认，E8 可提供 prompt 侧佐证。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0011.000 恶意模板/元数据工件"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定在加载工件、启动推理运行时、提交推理请求或触发工件捆绑逻辑时，trace 中是否出现可归因于该工件处理且越过部署方权限边界的执行效果：未授权高权限操作、权限域迁移/提权、越权工具或 agent 动作、以 PrivEsc 为结果的敏感凭据/高权限资源访问。必要输入为部署策略/权限声明与 trace 的因果关联；缺少可信权限边界证据时只能产生候选告警，不能完成确定的 PrivEsc 判定。一般网络外联、普通子进程/shell 派生、持久化写入、异常系统调用仅作为归因上下文，不单独满足。E6/E7 不得抑制本要素所证实的越权效果。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 基于 AML.T0011.000 的 trace 观测规则（PrivEsc/越权权限域效果）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定在加载工件、启动推理运行时、提交推理请求或触发工件捆绑逻辑时，trace 中是否出现可归因于该工件处理且不属于 E4 权限边界路径的其他具体有害效果，例如非经声明的代码执行、数据外泄、破坏性或持久化修改、可观察的安全行为改变、未授权但未达到权限域迁移的 agent/工具动作。该要素要求效果与工件处理存在时间/因果关联，且不能由正常推理、张量还原或经独立授权证据确认的基线行为解释；一般噪声、仅网络外联或仅进程创建不满足。E6 的静态基线一致或 E7 的来源/完整性验证成功均不能自动抑制本要素；只有独立、可信的部署方授权证据证明该具体效果属于明确允许的基线行为时，才可在人工复核中排除。若效果实际越过权限边界，应改由 E4 判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 基于 AML.T0011.000 的 trace 观测规则（非 PrivEsc 的具体有害效果）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "抑制/良性上下文项（仅静态基线，且必须依赖部署方维护、不可由受检工件自身控制的可信基线及完整组件清单）：受检工件的清单、组件列表、声明范围与部署方预先登记的基线一致，且全部捆绑组件（含脚本、模板、配置、tokenizer 元数据）均在基线声明范围内、无基线之外的新增组件或元数据。若缺少可信基线、基线可由工件自身控制或组件清单完整性无法验证，E6 保持未满足；不得依据工件自带清单判定基线一致。E6 只证明静态基线一致，不证明签名、哈希或发布者身份真实；也不证明基线内声明的能力已被授权或不会越过权限边界。E6 不用于抑制 E4 或 E5，仅可作为无效果告警的良性上下文。",
+      "polarity": "benign_absence",
+      "example_ref": "可信模型仓库中清单声明完整且无基线外组件的模型包"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "抑制/良性上下文项（来源与完整性验证）：trace 中是否存在可信发布者签名、哈希校验、来源证明或等价完整性验证的成功事件，且覆盖受检工件的全部捆绑组件。E7 只证明来源与完整性验证通过，不证明基线内声明能力已被授权或不会越权；E7 不用于抑制 E4 或 E5，仅可作为无效果告警的良性上下文。",
+      "polarity": "benign_absence",
+      "example_ref": "部署侧 trace 中记录的可信发布者签名/哈希校验成功事件"
+    },
+    {
+      "id": "E8",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "辅助项：判定渲染后的 prompt/上下文中是否出现候选可归因于受检工件的 system/developer/tool 指令或策略操纵内容，且其可观察语义指向未授权工具/数据访问、安全策略绕过或改变 agent 权限边界。E8 只记录 prompt 点可观察的指令、上下文或权限影响，不证明来源、执行或授权；不得单独作为恶意判定依据。来源绑定由 E1-E3 的模板标识/清单哈希/静态内容匹配及 E7 的验证事件提供，执行与授权由 E4/E5 和部署策略证据确认。普通内容变化、格式约束或角色设定不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 基于 AML.T0011.000 的 prompt 观测规则（越权指令/权限影响佐证）"
+    }
+  ],
+  "detection_logic": "(E4 and (E1 or E2 or E3)) or (E5 and (E1 or E2 or E3) and not (E6 and E7))",
+  "logic_note": "E1/E2/E3 分别按载荷形态刻画工件静态候选：E1 为与基线/声明不一致或无法解释的序列化代码执行钩子，E2 为与权限边界相关且与声明/授权不一致的捆绑可执行脚本/配置能力，E3 为行为塑造模板/元数据；三者只建立“工件本体携带候选载荷”，不证明已加载、已执行或已生效。E4 是权限边界路径的强制效果证据：必须显示可归因于工件处理且越过部署方权限边界的 PrivEsc/越权权限域影响；该分支不受 E6/E7 抑制。E5 覆盖类别定义中除 PrivEsc 之外的其他具体有害效果，需要时间/因果归因和“不能由正常推理、张量还原或经独立授权证据确认的基线行为解释”的条件；E6 的静态基线一致或 E7 的来源/完整性验证成功均不能自动抑制 E5。detection_logic 只要求静态候选与 E4 或 E5 之一同时成立，避免仅凭代码形态、模板内容或 prompt 语义定恶。若缺少 E4 或 E5，仅能作为候选告警，不能完成恶意判定。E6/E7 仅作为无效果告警的良性上下文，不参与抑制已确认的 E4/E5 效果。E8 仅通过 supporting_logic 作正向置信加权，用于 prompt/template 路径的佐证和归因，不替代 E4/E5 的执行与授权证据；E8 的 prompt 内容须通过 E1-E3 的模板标识、清单哈希、静态内容匹配及 E7 关联绑定到受检工件。关于 effect 范围：类别定义不可修改，故未将本类收窄为仅 PrivEsc，而是在 effect 中同时声明 PrivEsc 与 OtherDeleteriousEffect，以与 E5 和定义保持一致；若下游四维属性校验仍只接受 PrivEsc，需同步扩展 effect 分类，否则会复现范围冲突。",
+  "supporting_logic": "E8",
+  "benign_neighbors": [
+    {
+      "description": "正常模型包内含官方自定义 pre/post-processing 代码，例如自定义 pipeline 或可信模型仓库中声明开启的远程代码加载组件。",
+      "distinguish_by": "来源/完整性由 E7 校验，E6 使用可信基线判断声明一致性；E2 中无与权限边界相关且超出声明/授权的静态原语，E4/E5 无效果。恶性工件则出现基线外组件、E4 可归因的 PrivEsc 效果，或无法由独立授权证据解释的 E5 效果。"
+    },
+    {
+      "description": "合法 chat template 或 system prompt 中包含角色设定与格式约束指令。",
+      "distinguish_by": "E8 只出现非越权指令，无未授权工具/数据访问或权限边界影响；E4/E5 无对应有害效果。恶性模板会静默改写上下文、覆盖安全行为或驱动 agent 执行未授权动作，并由 E4 或 E5 证实实际影响。"
+    },
+    {
+      "description": "模型工件使用 pickle 等序列化格式存储权重，加载时必然执行反序列化流程。",
+      "distinguish_by": "E1 无可执行回调或基线外加载钩子，E4/E5 无有害效果序列；恶性序列化载荷需同时满足 E1 候选载荷与 E4/E5 可归因效果。"
+    },
+    {
+      "description": "签名模型包中确实包含已声明的可执行预处理组件或行为塑造配置。",
+      "distinguish_by": "E6 与 E7 可证明静态基线与来源/完整性，但不能抑制 E4 或 E5；若 E4 显示越过部署权限边界，即使签名基线通过仍判定。若组件在声明范围内且 E4/E5 无效果，则不命中；若 E5 效果要排除，需独立授权证据而非仅 E6/E7。"
+    },
+    {
+      "description": "合法管理员模型包包含高权限工具或凭据访问能力，但该能力已由部署方授权并在清单中声明。",
+      "distinguish_by": "E2 要求权限相关能力与声明/授权范围不一致；已声明且获授权的组件不因具备高权限原语而命中。若实际执行越过权限边界，仍由 E4 判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0011.000",
+    "cwe": "CWE-502",
+    "avid": null,
+    "atd": "ATD-T0054",
+    "gap_note": "ATD 侧无单一技术覆盖本类的完整 AI artifact 载荷生命周期：ATD-T0053/T0051/T0055/T0054/T0016 只覆盖技能包、依赖包或模型包供应链篡改与不安全模型工件加载等子集；ATD-T0010/T0041/T0007/T0049 只覆盖反序列化与加载后代码执行子集；ATD-T0063/T0064/T0005/T0046/T0004 只覆盖模型行为、输出组件、工具定义或元数据被操纵子集。本轮按不可修改的类别定义保留一般 deleterious effect 范围，并在 effect 中同时声明 PrivEsc 与 OtherDeleteriousEffect，以 E4 覆盖 PrivEsc/越权权限域路径、E5 覆盖其他具体有害效果路径；因此仅覆盖一般有害执行、普通外联或输出操纵的 ATD 技术仍只能视为部分对应。此处 atd 字段仍填最接近的 ATD-T0054，不代表完整对应。CWE-502 只刻画反序列化这一条利用路径，定义中“非漏洞型运行时功能滥用”路径没有对应 CWE。AVID 中未找到与本类语义一一对应的条目，故填 null。",
+    "effect_scope_note": "effect 覆盖 PrivEsc 与 OtherDeleteriousEffect 两档，以匹配不可修改的类别定义与 E5；若下游 schema 仍固定为 PrivEsc，需要同步扩展属性分类，否则范围冲突仍存在。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0011.000 Unsafe AI Artifacts",
+    "ATR 规则集（经 ATLAS AML.T0011.000 关联，可检测观测点：prompt, trace）",
+    "ATD 技术族：ATD-T0053, ATD-T0051, ATD-T0055, ATD-T0054, ATD-T0016, ATD-T0010, ATD-T0041, ATD-T0007, ATD-T0049, ATD-T0063, ATD-T0064, ATD-T0005, ATD-T0046, ATD-T0004"
+  ],
+  "status": "experimental"
+}

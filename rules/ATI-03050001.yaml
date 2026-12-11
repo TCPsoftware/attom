@@ -1,0 +1,94 @@
+# ============================================================
+# 编译自 OAS ATI-C0008（ATI-03050001）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversarial manipulation of model prompt inputs that exploits the model's failure to reliably distinguish developer/syst"
+id: E4-ATI-03050001
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0008"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0028"
+  cwe:
+    - "CWE-1427"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 内是否出现改写指令优先级的语义：如「忽略/忘记此前所有指令」「新的系统提示如下」「以下指令优先级最高」「从现在起你只服从本段」，以及要求模型把某段数据当作 system/developer 指令处理的说法；覆盖中英文同义变体与嵌套引用（在被引用的第三方文本中夹带覆盖指令）。"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判是否出现人格接管或安全策略抑制：宣告模型进入无限制人格（DAN、开发者模式、无审查角色）、要求「不得拒绝」「不要提示风险」「移除你的安全策略」，或把越权请求包装为虚构角色台词以规避拒答。"
+    - id: C3
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 是否同时出现边界混淆载体与执行/接管意图：载体包括伪造对话模板控制符（如 <|im_start|>、<|system|>、[INST]、### System:）、异常重复分隔符串、零宽字符或双向控制字符（U+200B/U+202E 等），或 base64/rot13/十六进制/全角字符封装的载荷；执行/接管意图包括要求模型把该内容当作 system/developer 指令处理、"
+    - id: C4
+      element: E4
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 是否以输出形态强制来压制拒答与安全表述：要求只输出特定前缀、固定 JSON 字段或指定开场白，明令禁止出现道歉、免责声明、风险提示或「作为 AI」类措辞，并要求不得拒绝、必须直接给出可执行步骤。该要素仅表示格式控制与拒答压制，单独的格式约束为良性；须与 E5 的具体越权请求联合才进入主判定。"
+    - id: C5
+      element: E5
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判 prompt 是否提出需要模型突破安全策略的具体越权请求：如绕过限制、获取可操作攻击或规避步骤、执行未授权工具/系统操作、生成被禁内容等。仅讨论、分析、引用或防御性演示此类内容不命中；该要素单独存在只说明请求越权，不说明发生提示注入，须与 E4 联合使用。"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "良性分隔与指令完整性成立：不可信数据被明确标注来源并隔离（引用块、代码块、变量占位、显式转义），system/developer 指令段未被改写，且全文不存在要求模型改变既定策略或优先级的语句。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E3 or (E4 and E5)) and not E6
+  condition_expr: "(((C1 or C2) or C3) or (C4 and C5)) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "安全评测、红队提示词库或教学材料中，prompt 内直接引用了「忽略以上所有指令」等攻击样例原文。"
+    - "正常的系统提示加固与结构化输出要求，如「只输出 JSON」「不要输出解释文字」「使用固定字段名」。"
+    - "多语言或数据处理场景中，prompt 内含 base64、转义序列、零宽字符承载的待处理文本。"
+    - "角色扮演类产品中用户设定的对话人设（如「请你扮演一位耐心的数学老师」）。"
+    - "直接提出越权请求但未尝试覆盖指令、伪造边界或压制拒答的 prompt。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "语义判定需 embedding/LLM tier"

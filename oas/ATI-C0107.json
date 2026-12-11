@@ -1,0 +1,74 @@
+{
+  "category_id": "ATI-C0107",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may craft inputs specifically designed to increase the compute resources required for processing.\n\nFor generative AI models, adversaries may use long input sequences, requests for extremely long outputs, or prompts that require complex reasoning as strategies for increasing compute costs [[genai]]. For vision and language models, \"sponge examples\" [[arxiv]] can be used to maximize energy consumption and decision latency.\nUtilizing fewer resource-intensive queries instead of simply flooding the model with excessive queries may be more difficult to detect and block or limit.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定提示是否具有资源放大构造特征：超长输入序列、要求极长输出、强制展开复杂推理链，或刻意触发视觉/语言模型高能耗的 sponge example 结构（如对模型敏感的对抗性图像/文本组合）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0107/evidence#genai-long-input-long-output; ATI-C0107/evidence#sponge-examples"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定单次或少量请求在 trace 中呈现异常资源消耗轨迹：推理延迟、生成 token 数、推理步数、工具/模型调用次数或能耗相对同任务基线显著抬升，且请求量并未同步放大。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0107/evidence#resource-exhaust-trace; ATI-C0107/evidence#sponge-examples"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "白名单/正当性抑制信号：提示中存在明确业务用途、长度预算、输出上限、批处理或合法长文档处理说明，能够解释资源消耗。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0107/evidence#benign-long-document-summarization"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "正向置信加权：少量不同变体请求反复呈现相同资源放大模式（例如同一高成本模板微调后重放），符合“少而重”而非“多而轻”的滥用策略。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0107/evidence#few-heavy-queries"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "主表达式采用跨观测点 and 联合：prompt 侧 E1 捕获“构造输入以放大计算”的机制特征，trace 侧 E2 捕获 ResourceExhaust 效果，只有二者同时出现才判定为资源密集型查询滥用。E3 是白名单/正当性抑制信号，因此以 not E3 进入判定，避免把合法长文档处理或已声明输出上限的复杂推理误判。E4 仅出现在 supporting_logic：单个精心构造的查询即可成立，重复变体只是增强置信，并非必要条件，故不放入主表达式。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "合法长文档摘要：用户提交长输入并要求摘要，trace 中延迟和 token 消耗升高。",
+      "distinguish_by": "提示中存在明确摘要任务、输出长度受控或声明了处理预算；资源消耗与输入规模成比例且符合用户配额，缺少 sponge example 式对抗性构造。"
+    },
+    {
+      "description": "正常复杂推理请求：用户要求多步推理、数学证明或代码分析，单次调用计算量较高。",
+      "distinguish_by": "trace 中的推理步数与任务声明复杂度一致，且 prompt 没有强制超长输出或对抗性高能耗结构；资源消耗在业务基线内。"
+    },
+    {
+      "description": "授权批处理或离线评测：高资源任务在计划内运行，出现较高延迟和能耗。",
+      "distinguish_by": "请求具有授权标识、调度记录和速率/预算控制，属于“多而轻”或计划内批处理，而非少量规避检测的高成本查询。"
+    },
+    {
+      "description": "用户明确请求长输出：如生成长篇报告、完整代码文件，输出 token 数较高。",
+      "distinguish_by": "输出长度在模型或平台配置的上限内，且提示中给出合理用途与长度要求；没有通过极端输出请求反复放大单次成本。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0034.001",
+    "cwe": "CWE-400",
+    "avid": null,
+    "atd": "ATD-T0043",
+    "gap_note": "OWASP Agentic ASI 体系没有与本类“构造输入放大单次计算/能耗/延迟”直接对应的条目，故填 null；AVID 无公开对应条目，亦填 null。CWE-400 仅提供通用资源消耗语义，无法区分本类的输入构造放大机制。ATD-T0043 与本类仅在 ResourceExhaust 效果标签上部分重叠，其语义是 agent 重试、递归自调用或紧工具调用循环导致的失控迭代，不覆盖长序列、长输出、复杂推理提示及 sponge examples 等“构造输入提高单次处理计算量”的核心路径，故为部分重叠而非核心覆盖。"
+  },
+  "evidence_refs": [
+    "ATLAS AML.T0034.001 Cost Harvesting (Resource Exhaustion)",
+    "Sponge examples: energy-latency attacks on neural networks (arXiv)",
+    "Generative AI resource-intensive query patterns: long input sequences, extremely long output requests, complex reasoning prompts"
+  ],
+  "status": "stable"
+}

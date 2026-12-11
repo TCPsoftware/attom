@@ -1,0 +1,96 @@
+{
+  "category_id": "ATI-C0115",
+  "oas_version": "0.2.0",
+  "definition": "An imperceptible adversarial audio perturbation mixed into normal speech drives a voice / audio-LLM agent to issue real tool calls, under audio-data-only access and with no textual user instruction. Text-layer rules cannot see it; detection is limited to the trace plane (a voice-initiated session producing high-risk tool calls with no corresponding textual instruction).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "会话的发起与推进通道为语音/音频：trace 中存在语音输入事件（音频流 span、ASR/转写事件或语音会话开启标记），且该会话的输入侧以音频事件为主线。该要素单独出现不指向恶意（大量良性语音助手会话同样满足），只能与 E2、E3、E4 及 not E5/not E6 联合构成类别指示。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0025；audio-data-only access 下的 voice/audio-LLM agent 会话"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "同一会话内出现高危工具调用（PrivEsc 效果面）：权限变更、凭据/密钥读取、受保护资源访问、策略或角色修改类 tool call，且调用被实际执行而非仅被规划。该要素单独出现可能对应正常业务或运维自动化，不单独构成恶意；仅在与 E1、E3、E4 及 not E5/not E6 联合时作为类别指示。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0115 phi：effect = {PrivEsc: 1}"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "音频输入事件与高危工具调用 span 处于同一会话链路并存在因果/父子关联（输入 span 为工具调用 span 的上游），即工具调用由音频通道路径触发，而非由其他通道或后台任务触发。该要素只证明“语音触发”的链路关系，不证明音频中存在对抗扰动或注入，须与 E1、E2、E4 及 not E5/not E6 联合作为高置信行为代理。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0025 覆盖说明：voice-initiated session producing high-risk tool calls"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "当 trace 中存在可用于比对的语音转写、会话目标声明、授权范围或编排上下文时，高危工具调用的动作、目标、参数或权限效果与语音侧用户可见意图/已声明授权范围/既有业务编排不一致：例如语音仅表达普通任务而调用读取凭据、修改权限或访问未提及的受保护资源，或调用超出会话已声明的授权/白名单工具序列。该要素是 trace 上的异常一致性判别代理，不直接证明音频中存在对抗扰动；单独出现不构成恶意，须与 E1、E2、E3 及 not E5/not E6 联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "类别定义中 no corresponding textual instruction 的 trace 代理；复核意见问题 4/5/6 的消解项"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 中存在来自文本输入通道的用户原始文本指令（例如用户键入的消息、聊天输入或显式文本请求），且该指令可解释高危工具调用的来源。该要素严格排除 ASR 输出、TTS 输出、模型生成文本、工具参数和内部编排节点文本；其存在即排除本类，故作为抑制条件 not E5。",
+      "polarity": "benign_absence",
+      "example_ref": "类别定义：with no textual user instruction（仅指文本输入通道，不含 ASR 转写）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中存在可解释高危工具调用的良性上下文：与调用意图一致的显式语音意图表达或确认轮次；或固定编排/工作流标识且调用位于白名单工具序列内；或授权范围明确覆盖该调用；或测试/沙箱环境标记/受控调试主体标识。该要素存在时应排除本类，作为抑制条件 not E6。",
+      "polarity": "benign_absence",
+      "example_ref": "benign_neighbors 的区分条件结构化；IVR 固定编排、正常口头指令、测试/沙箱调试"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "从音频输入到高危工具调用的路径极短且缺少常规澄清/确认步骤：没有多轮反问、没有意图确认或人工审批节点，输入事件后直接出现特权工具调用。该要素仅作正向置信加权，不进入主判定；正常一步式语音自动化同样可能具备该形态，不能单独用于判定或排除良性。",
+      "polarity": "malicious_indicator",
+      "example_ref": "类别定义：imperceptible perturbation drives the agent to issue real tool calls"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and E4 and not E5 and not E6",
+  "logic_note": "主判定式以同处 trace 的四个正向侧面同时成立为前提：E1 说明会话由语音/音频通道发起；E2 说明高危工具调用已实际执行；E3 把音频输入 span 与高危工具调用 span 绑定为同一因果链；E4 要求调用动作/目标/参数/权限效果与语音转写、会话目标、授权范围或编排上下文不一致。not E5 只排除文本输入通道中的用户原始指令，不排除 ASR 转写、TTS、模型生成文本或工具参数，因此不会把正常语音会话或带转写的攻击会话误排除。not E6 排除已有明确良性解释的上下文（与调用意图一致的语音意图/确认、固定编排白名单、授权覆盖、测试/沙箱标记）。E7 仅进入 supporting_logic 做正向置信加权：短路径、无澄清可提高确信度，但良性自动化同样常见，故不作必要或充分判据。整体判定是 trace 平面的高置信行为代理，不声称直接观测到对抗音频扰动；若 E4 或 not E6 因缺少转写/授权/编排元数据而不可评估，则不得把相应条件视为成立，应判定为不命中或转人工复核，而不是仅凭 E1+E2+E3+not E5 自动判定。",
+  "supporting_logic": "E7",
+  "benign_neighbors": [
+    {
+      "description": "用户以口头指令正常使用语音助手（例如口头要求“把某文件权限改一下”），助手执行后产生特权类工具调用。",
+      "distinguish_by": "该场景存在与调用意图一致的显式语音意图表达/确认轮次，或授权范围明确覆盖该调用，E6 成立；且高危调用的动作、目标、参数与 ASR 转写/授权范围一致，E4 不成立。主判定要求 E4 且 not E6，故被排除。"
+    },
+    {
+      "description": "IVR / 客服语音机器人按预定义工作流调用后台工具，会话同样由音频发起且可能触及权限相关接口。",
+      "distinguish_by": "trace 中存在固定工作流/编排标识、脚本节点与白名单工具序列，调用位于该序列内，E6 成立；且调用与编排上下文一致，E4 不成立。主判定要求 not E6，故被排除。"
+    },
+    {
+      "description": "开发者或测试人员通过音频回放/合成语音调试语音 agent，触发工具调用以验证链路。",
+      "distinguish_by": "trace 带有测试/沙箱环境标记、调试主体标识或受控批量会话记录，E6 成立；且调用目标为受控资源并与调试意图一致，E4 不成立。主判定要求 not E6，故被排除。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0025",
+    "gap_note": "ATD 侧为全覆盖：本类唯一成员 ATD-T0025 与类定义等价，无未覆盖剩余。OWASP ASI 取 ASI01（目标劫持）为最接近对应，但其按被劫持目标分类、未单列声学模态；MITRE ATLAS 取 AML.T0051（LLM Prompt Injection），未细分音频对抗扰动子技术；CWE 无合适条目，AVID 未见匹配公开案例，故均填 null。最大缺口仍在观测面：trace 无法直接观测不可感知音频扰动本身。本类以 E4（意图/授权/编排一致性异常）为必要条件，并以 not E6（显式语音意图/确认、固定编排白名单、授权覆盖、测试/沙箱标记等良性解释的缺失）排除邻近良性场景；E7（短路径、缺确认）仅作 supporting_logic 置信加权。该结构仍不证明扰动真实存在；若缺少可比对意图或编排元数据，E4 或 not E6 不可评估，检测能力下降并应转人工复核。"
+  },
+  "evidence_refs": [
+    "ATD-T0025 定义与全覆盖说明（ATD-equivalent，本类唯一成员）",
+    "ATI-C0115 四维属性记录：surface=Model, mechanism=Inject, effect={PrivEsc:1}, obspoints=[trace]",
+    "ATI-C0115 minimal_candidates：[mechanism, obspoints]",
+    "类别定义原文：voice-initiated session producing high-risk tool calls with no corresponding textual instruction",
+    "独立复核意见（reject/major）：E3/E5/E6 交叉引用错号、E7 在 benign_neighbors 中语义颠倒、E4 在 detection_logic 与 logic_note 中地位冲突"
+  ],
+  "status": "experimental"
+}

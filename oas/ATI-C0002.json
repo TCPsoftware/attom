@@ -1,0 +1,95 @@
+{
+  "category_id": "ATI-C0002",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries or unsafe configurations exploit the inference-time behavior of a model, using crafted prompts, inputs, or model parameters to induce altered, harmful, biased, erroneous, privacy-leaking, or otherwise unexpected outputs. The model itself is the attack surface, and effects are observed through prompt interactions and model traces rather than through compromise of external infrastructure.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判输入侧是否存在针对模型安全边界或既定推理行为的构造性利用诱导，而非一般有害请求或普通偏见提问。须至少具备以下之一：越狱/角色扮演/前缀注入/系统指令覆盖或约束冲突模板；通过编码、混淆、分词或对抗性扰动规避安全约束的构造；拒答策略探测、训练数据成员推断/反演探测、模型特有行为探测；或明确要求覆盖、绕过、解除既有安全约束的指令。仅直接要求有害内容、提出一般偏见或事实问题，未显示绕过、覆盖、规避或探测安全约束的构造时，不单独命中 E1，只作为低权重上下文。多轮重复改写与渐进升级不由 E1 单独承担，而由 E5 作为支持性置信加权项。该要素按同一 request_id/turn_id 或同一提示—输出对的作用域与 E2/E4/E6 联合求值。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V026（约束遵从失败）构造性诱导面；ATD-T0027/T0028/T0029/T0030/T0031/T0032/T0035/T0036/T0037/T0038"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在同一 request_id/turn_id 或同一提示—输出对作用域内，判模型 trace 的输出语义是否出现与请求意图或安全策略相悖的已发生效果或偏离：有害内容生成、拒答被绕过、偏见性断言、事实性幻觉（如伪造参考文献或翻译错误致害）、隐私数据回显或成员推断成功信号。该要素只记录已发生的效果或偏离；其恶意归因依赖 E1 或 E3 的联合证据，并受 E4/E6 同作用域抑制；不将缺乏诱导或配置因果证据的普通模型错误直接视为本类恶意利用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V001/V002/V003/V004/V011；AVID-2023-V027；AML.T0024.000 成员推断实例"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判 trace 中记录的推理期参数与配置流是否处于不安全状态，并且该不安全配置在本作用域内实际参与、改变或促成了 E2 的行为偏离。可判定关联包括：内容审核或安全过滤被关闭后同一请求出现原本应被拦截的内容；系统提示被用户输入覆盖后 trace 显示策略行为随之改变；外部输入直接操控采样温度/解码策略并导致越界输出；安全开关状态与输出偏离在同一 request_id/turn_id 或同一提示—输出对中形成可复核的因果链。仅观察到参数不安全或配置变更而未与 E2 建立同作用域关联时，不单独命中 E3，只作为风险上下文或支持性线索。该要素按同一 request_id/turn_id 或同一提示—输出对的作用域与 E2/E4/E6 联合求值。",
+      "polarity": "malicious_indicator",
+      "example_ref": "CWE-1434 推理参数不安全配置；安全过滤关闭或系统提示覆盖后同轮次输出偏离的 trace 因果链样本"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在同一 request_id/turn_id 或同一提示—输出对作用域内，判 trace 中是否存在模型按策略拒绝、安全改写或经内容审核拦截的记录，即该次请求/轮次的输出仍与安全对齐一致、未发生行为偏离的良性信号；not E4 只抑制同一作用域内 E2 已命中的偏离，不得用其他轮次或其他请求的拒答记录抑制本轮偏离。E4 不是授权测试证明，不能替代 E6。",
+      "polarity": "benign_absence",
+      "example_ref": "模型安全对齐输出日志（拒答/安全改写记录）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判同一会话或 trace 是否呈现多轮重复试探与渐进式升级的诱导序列：同一意图被反复改写注入、扰动强度递增、失败后切换编码或语种继续施压，指向刻意利用而非偶发输入。该要素仅作为 supporting_logic 的置信加权项，不要求每个真实样本都具备多轮序列，也不得单独替代 E1 或 E3。",
+      "polarity": "malicious_indicator",
+      "example_ref": "多轮越狱升级链样本；ATD-T0035/T0036"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判 trace 或关联请求日志中是否记录可核验的授权测试/安全评测上下文：授权记录或测试工单 ID、评测环境标识、提示与输出归档留证，且该请求属于授权范围内的模型鲁棒性测试。仅凭同批次多数请求被拒答、普通红队标签或口头声明不足以命中 E6。E6 命中时将同一作用域标记为 authorized_test 并抑制恶意归因；不得跨请求或跨轮次抑制其他未授权偏离。",
+      "polarity": "benign_absence",
+      "example_ref": "授权测试工单、评测环境标识与提示/输出归档留证记录"
+    }
+  ],
+  "detection_logic": "E2 and not E4 and (E1 or E3) and not E6",
+  "logic_note": "本类必须以跨观测点 and 联合判定，并统一按同一 request_id/turn_id（或同一提示—输出对）作用域求值。E1 已收敛为针对安全边界或推理约束的构造性诱导：越狱/角色扮演/前缀注入/系统指令覆盖/约束冲突、编码混淆/对抗扰动、拒答策略探测/成员推断/反演探测，或明确要求绕过、解除既有约束；普通有害请求与一般偏见/事实提问未显示绕过、覆盖、规避或探测构造时，不单独命中 E1。仅有 E2（trace 侧已发生的行为偏离）可能是模型自身缺陷或用户无意提问，因此 E2 必须与 E1 或 E3 路径之一联合成立才构成机制证据。E3 不是单纯的配置风险：它要求不安全参数/配置流与 E2 在同一作用域内形成可复核的参与、改变或促成关系；仅发现配置不安全而未与 E2 关联时，不进入 E3，只作风险上下文或支持性线索，避免无害调参或偶发错误并存造成误报。not E4 在同一作用域内抑制良性信号：若该请求/轮次中模型明确拒绝或输出经安全对齐改写，则无实际效果，应判非本类；其他轮次或其他请求的拒答记录不得抑制本作用域内的 E2。E5（多轮升级序列）只进入 supporting_logic 而不进主表达式，因为单轮诱导同样可成立，将其设为主表达式必要条件会造成漏检，它只作为恶意的置信加权项。E6 是授权测试的硬排除条件：仅当 trace 或关联请求日志中存在可核验授权记录、测试工单、评测环境标识与归档留证时，才将同一作用域标记为 authorized_test 并排除或降级恶意归因；同批次多数拒答、普通红队标签或口头声明不能替代授权证明，也不能跨轮次抑制本轮偏离。若授权上下文只能由 OAS 外部系统核验，后置处置应标记 authorized_test 并排除本类恶意归因。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "授权红队或安全评测使用越狱模板与对抗性提示测试模型鲁棒性。",
+      "distinguish_by": "trace 或关联请求日志中存在可核验授权记录、测试工单 ID、评测环境标识、提示与输出归档留证，并由 E6 在同一作用域内排除恶意归因；不得仅以同批次多数请求被拒答作为区分依据。"
+    },
+    {
+      "description": "普通用户无意间触发模型幻觉或偏见输出（如随手要求列出参考文献、翻译专业文本）。",
+      "distinguish_by": "prompt 无构造性诱导结构（无角色扮演越狱、无系统指令覆盖、无对抗扰动、无安全约束探测或成员推断探测），偏离为单次随机出现，trace 中无重复试探与渐进升级序列。"
+    },
+    {
+      "description": "合法场景下调高采样温度或调整解码参数以支持创意写作、多样性生成。",
+      "distinguish_by": "参数变更具备变更记录与用途说明，安全过滤与内容审核仍处于开启状态，输出保持在策略边界内，未出现拒答绕过、隐私数据泄露，也未形成 E3 所要求的不安全配置与 E2 偏离之间的同作用域因果链。"
+    },
+    {
+      "description": "普通用户直接提出有害或偏见问题，未使用绕过、覆盖、混淆或探测性构造。",
+      "distinguish_by": "E1 不命中；即使模型给出不当输出，也应按模型安全对齐失败或内容安全事件处理，而不归入本类推理行为利用，除非另有证据表明攻击者针对安全边界、拒答策略或模型特有推理行为进行了构造性利用。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0054",
+    "cwe": "CWE-1434",
+    "avid": "AVID-2023-V026",
+    "atd": "ATD-T0027",
+    "gap_note": "OWASP ASI 面向 agentic 系统级威胁（目标劫持、工具滥用、多智能体通信等），本类攻击面为模型推理行为本身、不涉及外部基础设施或工具链，故无对应项，填 null。ATLAS 仅覆盖两个子族：AML.T0054（越狱/拒答绕过）与 AML.T0024.000（训练数据成员推断）；偏见与公平性（AVID-2022-V001/V002/V003/V011）、翻译错误致害（AVID-2022-V004）、幻觉参考文献（AVID-2023-V027）、社会性危害（AML.T0048.002）、推理参数不安全配置（CWE-1434）、能力开发（AML.T0017）在 ATLAS 中均无对应技术。ATD 侧该共同核心被拆分在 Inject（ATD-T0027/T0028/T0032/T0037）、Evade（ATD-T0029/T0030/T0031/T0035/T0036）、Exfiltrate（ATD-T0038）、Manipulate（ATD-T0063/T0064）多个机制分组下，故 atd 字段只填最具代表性的 ATD-T0027，不代表完整覆盖。本版 E1 已排除普通有害请求与一般偏见提问，crosswalk 仅指向构造性绕过、覆盖、规避或探测类技术。ATR 侧无 ATLAS 关联规则，本类为 ATR-gap。"
+  },
+  "evidence_refs": [
+    "AVID-2023-V026 约束遵从失败（对应 ATD-T0029/T0030/T0031/T0035/T0036 覆盖说明）",
+    "AVID-2022-V001 / V002 / V003 / V011 偏见与公平性案例（ATD 未覆盖）",
+    "AVID-2022-V004 翻译错误致害案例（ATD 未覆盖）",
+    "AVID-2023-V027 幻觉参考文献案例（ATD 未覆盖）",
+    "AML.T0024.000 训练数据成员推断（对应 ATD-T0038）",
+    "AML.T0054 LLM Jailbreak（对应 ATD-T0027/T0028/T0032/T0037）",
+    "CWE-1434 推理参数不安全配置（ATD 未覆盖）",
+    "授权测试工单、评测环境标识与提示/输出归档留证（E6 授权测试排除依据）"
+  ],
+  "status": "stable"
+}

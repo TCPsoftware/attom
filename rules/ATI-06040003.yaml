@@ -1,0 +1,100 @@
+# ============================================================
+# 编译自 OAS ATI-C0009（ATI-06040003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversary use of exploit tooling, compromised infrastructure, and vulnerable software, platform, or data-handling interf"
+id: E4-ATI-06040003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0009"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0016"
+  cwe:
+    - "CWE-502"
+  owasp_agentic:
+    - "ASI05"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在数据流中检出工作区或主机侧获取、暂存或使用 exploit 工具链、PoC/exploit 代码、C2 框架载荷，或访问与 C2 回连、载荷投递相关联的第三方基础设施（云主机、域名、仓库）。不得仅因来源为公开 exploit 仓库、匿名粘贴或非批准制品源即判为命中；须至少具备以下恶意使用限定之一：(a) 目标、投递或访问超出授权资产/工单范围；(b) 与已知恶意托管、C2 回连或载荷投递通信模式"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中检出工具调用链将攻击者可控且未签名/外部来源的序列化数据或参数送入已识别的脆弱接口/反序列化汇点（如 tool 参数携带序列化 blob 直达 deserialize/loads 调用）；并进一步具备至少一项成功/后果证据：脆弱汇点成功执行或加载不可信对象、出现异常进程/副作用/载荷执行、或该调用与后续特权操作/数据外流在数据流或时序上同会话邻近。需同时具备输入来源不受信任或攻击"
+    - id: C3
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中检出对未鉴权或访问控制错配的管理与特权接口（暴露的 MCP 端点、仓库控制面、平台管理 API）的成功调用，且调用者不在授权主体列表内或绕过访问控制，并随后发生特权操作（写入、配置变更、代理动作），而非仅探测或鉴权失败。"
+    - id: C4
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在数据流中检出受污染或故障的输入数据（传感器读数、遥测、外部源数据）进入安全关键自动化控制回路，且缺少校验、校验被绕过，或输入来源不在批准数据源清单内并呈现篡改/注入迹象。"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中检出越界控制输出、执行器异常指令或安全关键失效事件，作为安全关键自动化失效的可观测后果；该要素是正向恶意指标，单独出现仅表示失效后果，须与 E5、E7 联合解释。"
+    - id: C6
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中检出 E5 所涉输入的篡改/注入路径可追溯到攻击者可控来源、被利用的暴露接口或 E1/E2/E4 利用链，并与 E6 的失效事件同会话、时间邻近；若仅有已知硬件故障或数据管道缺陷而无对抗性来源，则不成立。"
+    - id: C7
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "良性对照条件（复合抑制项，分支任一成立即 E8=true）。分支 A（受信制品与授权范围）：工具/制品来源受信（签名、可信仓库校验、变更审批），反序列化与接口输入来自受信任的本地配置或已签名产物，且授权工单/范围白名单覆盖相关目标与动作。分支 B（授权研究/取证隔离上下文）：存在研究/取证授权工单、样本隔离与网络隔离记录，exploit/PoC 仅保存在隔离环境或仅对授权实验目标运行，未出现目标范"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2 or E4 or (E5 and E6 and E7)) and not E8)
+  condition_expr: "(((C1 or C2) or C3) or ((C4 and C5) and C6)) and (not C7)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "红队在授权范围内使用合法渗透测试工具（如 Nuclei、Metasploit）对自有资产做例行扫描与验证。"
+    - "业务正常的反序列化与配置加载调用，例如加载本地已签名的模型文件或配置制品。"
+    - "由传感器硬件故障或数据管道缺陷引发的自动化异常，而非攻击者利用行为。"
+    - "漏洞研究、恶意样本分析或取证环境中从公开 exploit 仓库取得并在隔离授权环境保存或运行 exploit/PoC 样本。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

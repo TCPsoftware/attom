@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0101（ATI-03020027）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may extract a functional copy of a private model.
+By repeatedly querying the victim's AI Model Inference API"
+id: E4-ATI-03020027
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0101"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0024.002"
+  atd:
+    - "ATD-T0038"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=behavior_sequence static=False"
+      description: "判定提示层是否出现针对同一目标模型的高频、成批、模板化或覆盖输入空间的探测查询序列：同一会话或同一主体在短窗口内提交大量语义重复或受控扰动的提示，输入覆盖同一任务的多种边界与变体，序列组织呈模板化、成批提交等可观测特征。该要素不依赖对行为者意图的判断，仅作为 prompt 层的批量探测序列代理，需与 E2、E3 联合判定。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定调用轨迹是否显示推断结果被集中采集而非正常在线消费：单一或少量主体在较长窗口内持续累积模型输出，输出未回流至原业务链路，而是被汇聚到可导出的会话、日志或数据集位置。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定数据流上模型推断结果是否被批量固化为带标签训练数据：推断输出被写入数据集、对象存储或训练样本目录，并与后续离线训练或蒸馏作业的输入数据流相接，形成“查询→标注→训练”的闭环。"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判定是否存在足以抑制判定的授权覆盖信号，须满足以下任一分支：(a) 授权模型评测/红队评估：存在覆盖目标模型与相关查询的评测工单或合同，查询速率、输入范围与评测计划一致，推断输出用于评测报告或修复流程且不进入离线克隆训练数据流；(b) 授权蒸馏/功能克隆：存在明确覆盖目标模型、查询方式、推断输出用途及离线训练产物的蒸馏授权（合同、工单或数据使用许可），且实际查询范围与输出流向未超出授权边界。仅存在"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E5
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "授权模型评测或红队评估：对目标模型进行高频、成批的探测查询，但属于合同或工单允许的安全测试。"
+    - "业务侧批量推理与缓存预热：生产系统为在线服务或缓存预热而批量调用模型。"
+    - "使用公开模型或已获授权的蒸馏项目：以公开模型 API 或合同允许的私有 API 进行蒸馏研究。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

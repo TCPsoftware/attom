@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0023（ATI-03040003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Techniques in this class involve discovering and exploiting model-facing AI assets and supporting infrastructure. Advers"
+id: E4-ATI-03040003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0023"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0112"
+  atd:
+    - "ATD-T0041"
+  owasp_agentic:
+    - "ASI05"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "判是否存在针对模型/推理服务端点或其他 AI 组件的发现性数据流：对未授权或异常端口、推理 API 路径（模型列表、推理、embeddings、agent 工具、MCP 端点等）、模型名与版本参数进行枚举/验证，或对单个暴露服务做响应指纹化。目标无需在内部资产清单中，也无需多端点/多路径枚举；单端点、单路径或公开暴露服务的探测即可构成发现证据。"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "判是否存在公开信息面侦察数据流并指向 AI 目标：对公开网站/域名、DNS、证书透明度日志、代码仓库、供应商文档、暴露服务配置及公开漏洞库/exploit 索引进行查询、抓取或枚举，且结果用于定位、指纹化或验证后续 E2/E6 中的同一 AI 组件/端点。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判是否存在针对已定位 AI 目标/组件的应用层利用语义，并与 E1/E4 的发现行为在同一来源、目标标识、证书/域名或时间窗内关联：提示词或上下文注入导致工具越权、非预期文件写入、凭据文件读取、模型行为被改写，或通过 AI 组件触发对目标数据的非授权访问。"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判是否存在通过 AI 启用组件攻陷机器的主机级利用语义，并与 E1/E4 的发现行为在同一来源、目标标识或时间窗内关联：AI 工具调用导致命令执行、恶意载荷落地、持久化、主机凭据访问、沙箱/主机失陷，或利用暴露的 AI 组件取得宿主控制权。"
+    - id: C5
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判是否存在可验证的授权或正常业务归属证据，且与 E1/E4 的发现行为及（如存在）E2/E6 的利用行为在同一来源、目标标识、证书/域名或时间窗内关联：探测来自周期一致的 CI 健康探针、监控采集器或合法 SDK，且调用路径、身份、频率与已声明的业务/运维配置一致；trace 中带有授权红队工单号、漏洞赏金范围与限定时间窗；或公开资产查询属于已声明的安全研究/资产盘点计划并附范围标记。仅目标端点已"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 or E4) and (E2 or E6)) and (not E3))
+  condition_expr: "((C1 or C2) and (C3 or C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业内部资产盘点或模型服务健康检查：定期扫描推理端点、拉取模型列表与版本信息。"
+    - "应用前端 SDK 或网关自动调用模型列表/推理端点获取版本与可用模型。"
+    - "授权红队演练或漏洞赏金测试，对 AI 服务做指纹化与漏洞验证。"
+    - "公开互联网测绘或安全研究：对公开域名、证书、暴露服务做 OSINT 与指纹化。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

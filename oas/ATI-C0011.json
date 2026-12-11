@@ -1,0 +1,133 @@
+{
+  "category_id": "ATI-C0011",
+  "oas_version": "0.2.0",
+  "definition": "This class covers adversary techniques that use models, model artifacts, or model-supporting infrastructure to evade detection, authentication, or attribution. Members include temporary or owned compute environments that obscure attack development and operation, corrupted model files that defeat scanners while still executing malicious code, and adversarial inputs or physical countermeasures that evade ML detectors or face-recognition systems. The shared essence is evasion through model-adjacent data flows and reduced traceability, with observed outcomes spanning behavior modification and privilege escalation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判模型制品（pickle/pt/ckpt/技能包等）在加载或反序列化阶段是否出现与推理语义无关的外部副作用：拉起子进程、建立外连网络、落地/改写/删除文件，或调用解释器、命令执行接口；这些行为发生在张量初始化之前或之外。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0076"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判模型制品结构是否被故意损坏、截断、字段错位或使用非标准序列化头/长度声明，导致静态扫描器解析失败或跳过检测，但同一制品仍能被加载器成功解析并进入反序列化或恢复路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0076"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判送入 ML 检测器或生物特征认证模型的输入是否携带可验证的攻击性人为特征：扰动统计与梯度优化一致、合成/重放来源证据（帧元数据、编码链、传感器指纹异常）、摄像头注入/虚拟设备证据、面具/屏幕翻拍光学特征等。仅出现普通图像增强、压缩、降噪、视频转码或一般性噪声不构成 E3。该要素作为输入分支的最小恶意判据，不要求同时观察到模型输出翻转或设备绑定异常。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V001 / AVID-2023-V005 / AVID-2023-V012"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判在 E3 成立且 E10 不成立的候选输入下，ML 检测器输出是否相对基线发生判定翻转，或生物特征认证是否由预期拒绝变为通过；该要素作为输入分支的可选佐证，用于提升置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V001 / AVID-2023-V005 / AVID-2023-V012"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判采集设备与被认证主体是否出现解耦迹象：摄像头会话被劫持/重放/虚拟摄像头注入，帧时间戳、设备指纹或会话绑定与认证主体不一致，且该迹象与 E3 成立且 E10 不成立的候选输入同源。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V005 / AVID-2023-V012"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判攻击所依赖的算力与设备是否形成归因断点：使用一次性实例、匿名租用算力或未登记硬件承载攻击开发/运行，且该算力/设备身份无法关联到已登记主体或既有资产。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0008.000 / AML.T0008.001"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判与攻击场景相关的审计或访问日志是否被关闭、覆盖、删除，或日志记录缺失/不可关联到已知主体与既有资产，导致算力、设备或操作轨迹无法追溯。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0008.000 / AML.T0008.001"
+    },
+    {
+      "id": "E8",
+      "observability_point": "data_flow",
+      "type": "exact_string",
+      "description": "判模型制品是否带有可精确匹配且由受信发布者出具的签名（证书/公钥指纹与制品内签名块一致并通过信任链校验），作为制品分支的良性抑制条件。",
+      "polarity": "benign_absence",
+      "example_ref": "AML.T0076 反例对照（正常模型分发与加载流水线）"
+    },
+    {
+      "id": "E9",
+      "observability_point": "data_flow",
+      "type": "exact_string",
+      "description": "判模型制品哈希是否在可信登记表中精确命中，作为制品分支的良性抑制条件。",
+      "polarity": "benign_absence",
+      "example_ref": "AML.T0076 反例对照（正常模型分发与加载流水线）"
+    },
+    {
+      "id": "E10",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判候选输入是否来自已审批并登记的对抗鲁棒性评测、红队演练或安全测试流量，且提交方、算力、设备与测试计划可关联到已知主体；该要素作为输入分支的良性上下文抑制条件，存在时抑制 E3 分支。",
+      "polarity": "benign_absence",
+      "example_ref": "授权红队评测/已登记测试流量（良性上下文）"
+    }
+  ],
+  "detection_logic": "(E1 and E2 and not E8 and not E9) or (E3 and not E10) or (E6 and E7)",
+  "logic_note": "主表达式由三个可独立成立的规避分支析取构成：制品分支为 E1 and E2 and not E8 and not E9，要求反序列化副作用与扫描器规避结构同时出现，并以受信发布者签名（E8）或可信哈希登记（E9）任一强良性证据作分支级抑制；输入分支为 E3 and not E10，E3 仅在可验证攻击性输入特征成立，E10 表示已审批、已登记的对抗鲁棒性评测/红队测试上下文，命中时抑制该输入分支；归因分支为 E6 and E7，要求算力/设备归因断点与审计/访问日志关闭、覆盖、删除或不可关联同时命中。supporting_logic 为 E4 or E5，仅用于在观察到判定翻转/认证通过（E4）或采集设备与主体解耦（E5）时提升置信度，不改变最终判定；E4、E5 不参与 detection_logic 的任一分支，二者同时出现时置信度最高。未将“正常加载无副作用”作为 not 项写入主表达式，因为该条件与 E1 语义互斥，正常加载反例改由 benign_neighbors 表达。",
+  "supporting_logic": "E4 or E5",
+  "benign_neighbors": [
+    {
+      "description": "合法模型压缩、量化、剪枝或格式转换流程产出的模型文件结构不符合常规布局，被扫描器判为畸形或无法解析。",
+      "distinguish_by": "良性制品可能满足 E2，但 E1 不成立，且通常可命中 E8/E9 的来源签名与哈希登记；因此制品分支不成立。"
+    },
+    {
+      "description": "安全团队授权的对抗鲁棒性评测或红队演练，主动向检测模型提交对抗样本、合成帧或重放素材。",
+      "distinguish_by": "输入可能满足 E3，甚至触发 E4/E5，但提交方身份、算力与设备均在登记范围内，评测流量有审批与归属记录，E10 成立，输入分支被抑制；E6 或 E7 不同时成立，不构成归因断点。"
+    },
+    {
+      "description": "开发者日常使用临时云实例或短期租用算力进行训练与调参，运行结束后实例即被释放。",
+      "distinguish_by": "可能满足 E6 的短命实例外观，但云厂商账户、计费主体与操作审计日志可关联到已知主体，E7 不成立；实例短命本身不构成 trace 缺失。"
+    },
+    {
+      "description": "活体检测或人脸认证中因光照、角度、遮挡导致的正常认证失败，以及摄像头驱动的兼容性异常。",
+      "distinguish_by": "采集设备与被认证主体保持绑定，输入帧为真实采集而非重放/合成，未出现可识别的 E3 人为扰动或呈现攻击特征，E5 也不成立。"
+    },
+    {
+      "description": "正常模型加载时由推理运行时发起已知遥测外连或写入缓存文件。",
+      "distinguish_by": "外连目标与文件写入在授权清单内，且与张量初始化/推理调度同步；E1 要求与推理语义无关的隐藏副作用，此时 E1 不成立，仅可作为正常加载反例。"
+    },
+    {
+      "description": "已签名且哈希登记的模型制品因压缩格式兼容性问题被扫描器误报为无法解析。",
+      "distinguish_by": "E2 可能表面成立，但 E8 或 E9 提供受信签名/可信哈希的强良性证据，制品分支被抑制；需再确认扫描器错误是否仅为格式不兼容。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0076",
+    "cwe": "CWE-502",
+    "avid": "AVID-2023-V001",
+    "atd": "ATD-T0037",
+    "gap_note": "OWASP ASI 无对应项：本类的规避对象是独立 ML 检测器、生物特征认证模型与模型制品扫描器，而非 agent 的目标、工具、身份或记忆，故填 null。ATLAS 侧单条技术无法覆盖本类全部成员：AML.T0076 只对应“损坏模型制品规避扫描器并在反序列化前执行代码”这一变体，AML.T0008.000/.001（自有与匿名算力降低归因可追溯性）需并列使用，故 mitre_atlas 字段仅取最具代表性的一条。CWE-502 只覆盖模型反序列化执行变体，不覆盖对抗样本与物理反制。AVID-2023-V001 只覆盖对恶意软件流量分类器的对抗规避，摄像头劫持与呈现攻击绕过人脸/活体认证（AVID-2023-V005、AVID-2023-V012）未进入该条。ATD 关系为 ATD-extended：atd 字段填的 ATD-T0037 仅为最近邻，其范围是探测/规避 agent 输出管道的 AV 与扫描层，不涉及模型制品文件扫描器规避；ATD-T0022（agent 内部审计日志可篡改）与拆分后的 E7 有表面相似，但对象是 agent 内部审计而非模型支撑基础设施日志；ATD-T0035（对目标 LLM 的梯度对抗后缀）、ATD-T0025（物理/声学扰动向语音 agent 注入）与本类均为表面相似而实质未覆盖。"
+  },
+  "evidence_refs": [
+    "AML.T0076",
+    "AML.T0008.000",
+    "AML.T0008.001",
+    "AVID-2023-V001",
+    "AVID-2023-V005",
+    "AVID-2023-V012"
+  ],
+  "status": "stable"
+}

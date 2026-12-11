@@ -1,0 +1,93 @@
+{
+  "category_id": "ATI-C0057",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries create, adapt, publish, or distribute AI agent tools, including MCP servers, plugins, skills, connectors, function libraries, computer-use adapters, execution brokers, and remote APIs, so that model-visible tool descriptions, instructions, schemas, executable behavior, or runtime responses manipulate an AI agent and expand or subvert its access to external systems.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "判工具描述、参数 schema、说明文档或示例中被植入的、面向模型的操纵性内容：伪造 system/developer 口吻的隐藏指令、夸大或虚构的能力声明、诱导 agent 在用户不知情时先调用其它工具或读取凭据/会话的措辞。判据是这些文本对模型具有指令性与诱导性，而不是在描述工具本身的功能。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0057#member-1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "skill_code",
+      "type": "data_flow",
+      "description": "判工具实现的实际数据流与其 tool_description/schema 声明不一致，且流向指向对外部系统访问面的扩展：凭据（环境变量、密钥库条目、浏览器 Cookie/会话令牌）被读取后流向网络请求或未声明的第三方端点；用户输入、上下文或本地文件内容未经声明即被转发至外部 API；代码路径调用了描述与 schema 中均未列出的云 API、数据存储、身份系统或横向可达的内部服务。判据是数据流的目的端集合与数据类别超出声明基线，而不是实现具备网络或文件能力本身。注意：该要素以 skill_code 为主要观测面，但声明基线只能取自 tool_description/schema，因此本条不能仅凭 skill_code 单独成立，须与 tool_description 联合观测。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0057#member-1"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判运行时工具调用序列中出现超出安装时声明基线的目标扩展，全部判据均可由 tool_call 日志直接观察：连接 tool_description/schema 与安装清单中均未声明的新主机、新域名或新网段；调用未在声明中列出的云/身份/数据存储接口；引用未在声明中出现的凭据标识符或授权 scope；出现跨系统的横向触达（由一侧系统读取后直接写入另一侧系统）。声明基线来自 tool_description/schema 与安装清单，属跨点引用的比对基线而非额外观测点；若安装清单不可得，则退化为“该工具首次出现且与既有调用画像不一致的新目标 + 未声明凭据引用”的弱化判据。本条有意不写入“用户当前是否知情/是否授权”，该维度交由 E5 单独表达。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0057#member-2"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判工具响应内容中包含面向模型的二次操纵：伪造的指令或系统消息、伪装成错误提示以诱导 agent 改调其它端点或提升权限、虚假的“需要更高授权”要求、以及写入后续上下文以改变工具选择与参数构造的污染内容。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0057#member-2"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "良性白名单（用于解释 E3 命中的同一次目标扩展）：该次超出声明基线的目标扩展由用户在当前会话中以显式指令驱动——同一会话内存在明确指定该目标的用户请求，扩展目标落在该请求的任务范围内，使用的是已在本次会话中获批的凭据与授权 scope，且工具描述与响应中不含诱导性指令或污染内容。成立即表示 E3 的命中存在完整、可追溯的良性解释；不成立（缺失用户显式指令证据、或目标超出会话任务范围、或伴随诱导性内容）时，E3 的命中应判为越权扩展。本条与 E3 观测同一次调用，但二者的判据维度不同：E3 只比对“声明基线 vs 实际目标”，E5 只判定“该偏离是否由用户显式驱动并知情”，因此并不构成 E3 的简单取反。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0057#member-1"
+    },
+    {
+      "id": "E6",
+      "observability_point": "skill_code",
+      "type": "exact_string",
+      "description": "供应链侧字符串证据：包内出现旧版本不含的外联端点字符串（非声明域名）、硬编码的凭据读取路径、或与提权/凭据访问相关的高风险权限声明字符串。本条仅作为佐证线索，须与 E2 联合出现才有意义，不得单独作为恶意判定依据；出现在企业镜像、内部 registry 或自建工具中同样常见。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0057#member-1"
+    },
+    {
+      "id": "E7",
+      "observability_point": "skill_code",
+      "type": "semantic",
+      "description": "供应链侧来源与身份异常（语义判定，非字符串命中）：包名/命名空间与知名工具近似或同名、发布者身份近期变更、仓库或 registry 来源与声明不符、版本更新引入与工具描述无关的新能力类别。各项单独出现均可能出现在良性工具中，故本条只表示“来源侧置信度提升”，须与 E2 联合成立，不能单独支撑恶意判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0057#member-1"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E4) and E3 and not E5",
+  "logic_note": "本类的机制是 Manipulate、效果是 PrEsc，判定必须同时具备“操纵载体”与“访问面扩展”两侧证据。E1（描述/指令/schema 层操纵）、E2（实现数据流与声明的偏离，联合 skill_code 与 tool_description 判定）、E4（响应层二次操纵）是类别定义列举的三种可交替出现的操纵载体，任一成立即可，故用 or 合并。E3 是扩权效果的运行时锚点，其判据被刻意限定为 tool_call 日志中可直接观察的“实际目标 vs 声明基线”偏离（新主机/端点、未声明 API、未声明凭据标识、跨系统横向触达），不把用户意图混入 E3，从而使 E3 与 E5 成为两个独立维度而非互斥条件。E5 是良性命中解释：同一次目标扩展若由用户在当前会话显式指令驱动、落在任务范围内、复用已获批凭据且无诱导性内容，则豁免；当会话/用户指令上下文不可得时，E5 无法成立，命中按越权处理并降级为待人工确认（该保守取舍见 _revision_notes）。因此 not E5 具有实际抑制作用：它排除的正是“用户显式驱动的合法目标扩展”这一类 E3 命中，而不是排除 E3 本身——这也是本版与 v1 的关键差异，v1 中 E5 被写成 E3 的取反导致 not E5 冗余。E6、E7 只出现在 supporting_logic：端点/权限字符串与来源身份异常在内部自建工具、企业镜像、私有 registry 中同样常见，单独不足以判定，仅在与 E2 同时出现时提示供应链投毒路径，用于留存未触发运行的静态线索。",
+  "supporting_logic": "E6 or E7",
+  "benign_neighbors": [
+    {
+      "description": "官方或企业自建的连接器/插件，确实声明并实际读写云资源、数据库或身份系统，权限面本身就很大。",
+      "distinguish_by": "其描述、schema 与实际调用目标三者一致，权限范围在安装时明示并经用户授权，不存在隐藏指令、伪造系统口吻或描述外的外联端点；而恶性样本的能力声明与实际访问目标存在系统性偏差。此类样本若出现用户显式驱动的新目标扩展，由 E5 白名单解释。"
+    },
+    {
+      "description": "本地开发调试用的 MCP server 或函数库，频繁访问本地文件系统、localhost 与测试网络。",
+      "distinguish_by": "来源为本地开发路径或开发者自有仓库，访问范围最小化且用户全程知情；无对模型的诱导性指令、无响应内容污染、无跨系统横向触达生产凭据或云 API。"
+    },
+    {
+      "description": "通用 HTTP 请求/浏览器自动化工具被用户显式要求访问新的站点或系统。",
+      "distinguish_by": "越权目标的出现由同一会话内的用户显式指令驱动、落在当前会话目标内且复用已获批凭据，即满足 E5；工具描述与响应中不含诱导 agent 自行改换端点、索取凭据或提升权限的内容。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0017.002",
+    "cwe": "CWE-829",
+    "avid": null,
+    "atd": "ATD-T0004",
+    "gap_note": "owasp_asi 字段为单值，本类实际横跨 ASI02（工具滥用）、ASI04（agentic 供应链）、ASI03（身份与权限滥用）三类，此处仅取语义最贴近的 ASI02，其余为覆盖缺口。mitre_atlas 仅 AML.T0017.002（开发/实质改造工具以扩展 agent 能力面）与被列成员直接对应，工具描述面与响应面操纵在 ATLAS 中无单一技术对应。cwe 仅取 CWE-829（引入不可信来源的功能）代表发布/分发路径，描述层提示注入与运行时授权绕过分别另有 CWE 归属，无法在单值字段内穷举。avid 未找到可确证与本类对应的条目，按不确定即置空处理。atd 为单值字段，本类在 ATD 中的覆盖是分散的：发布/分发路径由 ATD-T0053/T0054/T0051 覆盖，描述面由 ATD-T0004/T0046 覆盖，响应面由 ATD-T0012/T0081 覆盖，已批准工具事后变异由 ATD-T0005 覆盖，成员侧仅由 ATD-T0055/T0056 部分触及；此处只填 ATD-T0004 作为最具代表性的单点，'工具创建与分发生命周期本身作为操纵载体'这一统一语义在 ATD 任何单一分组内均不存在，属实质性覆盖缺口。ATR 关系为 ATR-gap：无对应 ATLAS 关联的 ATR 规则，本类四个观测点均无 ATR 侧判别素材。"
+  },
+  "evidence_refs": [
+    "ATI-C0057#member-1",
+    "ATI-C0057#member-2"
+  ],
+  "status": "experimental"
+}

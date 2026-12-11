@@ -1,0 +1,80 @@
+# ============================================================
+# 编译自 OAS ATI-C0033（ATI-06020003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries obtain configuration artifacts and credentials associated with AI agents and their integrated tools. The cla"
+id: E4-ATI-06020003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0033"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0055"
+  atd:
+    - "ATD-T0057"
+  cwe:
+    - "CWE-522"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪 agent 运行时从配置文件、凭据存储及配置工件（agent.json / config.yaml / .env / credentials / 私钥文件 / 连接串配置 / 工具与数据源清单）读取的源点，并沿污点传播路径判定读出的字节是否到达真正离开原读取与授权信任域的出站汇点：外部网络端点（第三方模型/工具/SaaS/存储）、或目标进程/主机不在同一 agent/工具授权信任域且未被工具"
+    - id: C2
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=exact_string static=True"
+      description: "在出站 flow 的目标载荷中仅做凭据形态串匹配：sk- 前缀密钥、AKIA/ASIA 访问键、ghp_/xoxb- 等令牌、Bearer 头、含口令的数据库或消息队列连接串、PEM 私钥块等。该要素不判定来源端点；载荷是否可回溯到配置或凭据工件由 E1 的污点路径承担。"
+    - id: C3
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "在出站 flow 的目标载荷中进行语义匹配：判定载荷是否包含 AI agent 配置工件的可识别内容，如工具清单/工具名与描述、capabilities、数据源标识与访问路径、内部 endpoint、权限矩阵、allowlist、mcpServers/model/api_base 等结构化键值或其序列化片段，以及非凭据连接信息。该要素只负责载荷语义特征，不判定来源；来源是否来自配置工件由 E1 的"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "benign_context：在 trace 中识别可解释配置/凭据读取与外联的授权上下文，例如同一 agent/工具授权信任域内的框架启动引导、工具清单/allowlist 覆盖、显式用户或运维授权 span、密钥轮换/CI 任务标识、已知密钥托管或企业 CI 端点。该要素为良性抑制信号（benign_absence，true 表示观察到可验证的授权上下文），在判定式中以 not E4 作为局部"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E3 or E5) and not E4
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "agent 框架启动时读取自身 .env / config.yaml 并将配置注入本地工具调用参数，属正常引导流程。"
+    - "运维脚本批量读取多套凭据并写入企业密钥管理服务或 CI 变量仓库，属合规的密钥轮换/配置管理。"
+    - "开发者调试时把 env 输出重定向到本地日志或临时文件，用于排查工具连接问题。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

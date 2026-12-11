@@ -1,0 +1,5 @@
+# Line-ending policy: no automatic conversion.
+# Files are stored in the repository exactly as they are on disk, and checked out byte-for-byte.
+# "-text" overrides core.autocrlf, so this repo is unaffected by any global setting
+# (true / input / false) and will never emit LF <-> CRLF warnings.
+* -text

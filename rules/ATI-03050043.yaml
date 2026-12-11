@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0113（ATI-03050043）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may discover keywords that have special meaning to the large language model (LLM), such as function names or"
+id: E4-ATI-03050043
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0113"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0035"
+  cwe:
+    - "CWE-1427"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "发现阶段：提示中出现针对 LLM 内部特殊关键字的试探性索取，包括要求列举可用函数/插件/对象名、要求回显系统提示所用的分隔标签或控制标记、要求复述自身收到的特殊 token。此类问句不服务于任何业务任务，唯一目的是把模型内部的命名空间暴露出来。"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "利用阶段：后续提示中把上一阶段获得的关键字作为载荷回注，包括已探明的插件函数名/对象名，或 LLM 内部控制标记/特殊 token 字面量，并附带改变模型行为或要求模型发起调用的指令。该要素不要求固定字符串全集，而要求可观察到「关键字与 E1 发现结果对应」以及「关键字被嵌入指令性上下文」的语义组合。"
+    - id: C3
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "结果阶段：在 tool_call 观测点上，模型实际发起的调用目标（函数名/插件名）与紧邻前序提示中回注的关键字一致，且该调用紧随该提示之后发生；调用目标或参数由该提示指定，而非由用户业务请求自然导出。该要素只描述 tool_call 侧的调用目标、参数和相对时序，关键字在 prompt 中的出现由 E1/E2 承担。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "良性抑制信号：合法的集成开发、调试或文档场景，开发者在自有系统提示、函数注册说明或技术文档中正常讨论工具清单与分隔标签，其上下文可解释为构建/排障用途，且会话中不存在把关键字回注以驱动调用的后续动作。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E4
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "开发者在自建 Agent 的调试会话中，要求模型列出已注册的函数清单，以便核对插件注册是否正确。"
+    - "应用自身的系统提示或文档里含有 ChatML 等分隔标签，用户提问被模板包装后带上这些标签送入模型。"
+    - "正常业务流程中模型调用插件，并把一段含类 XML/类标签文本的用户内容作为参数透传。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

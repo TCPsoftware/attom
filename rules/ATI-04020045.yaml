@@ -1,0 +1,114 @@
+# ============================================================
+# 编译自 OAS ATI-C0124（ATI-04020045）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may use deepfakes (AI-generated synthetic images, audio, or video) in phishing campaigns to impersonate trus"
+id: E4-ATI-04020045
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0124"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0052.001"
+  owasp_agentic:
+    - "ASI09"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "屏幕可见的实时视频会议、录播视频消息、通话界面或实时转写/字幕中，呈现可复核的强合成媒体证据：平台明确显示“AI 生成/虚拟形象/合成媒体”标记；或同一媒体内至少两项相互独立的视觉异常（例如口型与语音不同步、面部边缘接缝、光照方向不一致、眨眼/微表情频率异常、静态头像被驱动、视频画面与所称身份/场景明显不一致），且这些异常不能由单次压缩、滤镜、网络抖动或自然表情单独解释；或存在单一视觉异常，且同一"
+    - id: C2
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "存在可验证强关联的深伪生成链：对公开音视频来源的针对性抓取/下载后，向生成式 AI、语音克隆或换脸服务上传的样本可对应到当前被冒充的可信个体，或服务返回的合成产物与当前会话媒体具有可核验相似性，或同一攻击基础设施/操作者标识将生成活动与当前冒充会话串联。仅有一般性公开媒体抓取或通用生成式 AI 使用不构成本要素。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "同一屏幕会话中，参与者、发件人或消息发送方以可识别的可信个体/机构身份出现（高管、官员、同事、合作方或官方业务账号），并通过头像、显示名、会议邀请、邮件头显示名、即时通信资料或实时转写中的自称强化该身份；同时存在可复核的冒充矛盾或基础设施异常：账号/发件域/会议参与设备/平台签名与既有可信记录不一致，账号为新注册或仿冒，显示名与实际地址/账号归属明显不符，或该身份主张与同一会话中已核验的官方记录冲"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "同一屏幕会话中，该身份在消息、会议对话、转写内容或页面表单中提出针对性敏感请求：紧急转账/变更收款账户、提供凭证/验证码/身份信息、点击登录链接、授权远程访问或授予系统权限。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "具体屏幕会话或媒体来源已被核验为可信，或内容被显式披露为合成且不冒充可信个体：消息来自既有官方业务账号且在既有会话线程内、会议参与设备与平台签名匹配已知可信参与者、媒体来源可由可信平台签名/存档校验，或屏幕明确标注虚拟主播/合成培训素材且无身份冒充。仅确认被冒充者身份存在、回拨公开官方号码或比对公开头像不构成本要素。"
+    - id: C6
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在纯语音电话/VoIP/即时语音或录音回放路径中，SIP/RTP/WebRTC/电话媒体流、通话录音或实时转写显示可复核的强合成/克隆语音证据：平台明确标记为 AI 语音/合成语音；或同一语音流中至少两项相互独立的声学异常（音色与自称身份不符、韵律/呼吸/频谱异常、克隆音色相似但背景声学不一致、机械断续等），且不能由电话压缩、丢包、混响、情绪或背景噪声单独解释；或存在单一语音异常，且同一媒体同时暴"
+    - id: C7
+      element: E9
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "同一语音呼叫/会话中，来电显示、语音自称或转写内容将呼叫者呈现为可信个体或机构（高管、官员、同事、合作方、客服/官方号码），且存在可复核的冒充矛盾或基础设施异常：来电号码/显示名与官方号码簿或既有可信呼叫记录不一致，平台签名/设备指纹异常，同一自称身份的可信历史基线冲突，或该身份主张与同一会话中的官方记录冲突。仅“无法在会话内核验”或公开号码可查不构成本要素。"
+    - id: C8
+      element: E10
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "同一语音呼叫/会话中，该自称身份提出针对性敏感请求：提供凭证/验证码/身份信息、转账或变更收款账户、点击链接、回拨指定号码、授权远程访问或授予系统权限。"
+    - id: C9
+      element: E11
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E11"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "语音呼叫或媒体流来自既有已验证的可信通话记录、平台签名匹配的已知参与者/官方号码，或内容明确披露为合成语音且不冒充可信个体。仅确认被冒充者身份存在或公开号码可查不构成本要素。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 or E7) and E2 and E3 and not E4) or ((E8 or E7) and E9 and E10 and not E11))
+  condition_expr: "((((C1 or C2) and C3) and C4) and (not C5)) or ((((C6 or C2) and C7) and C8) and (not C9))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业真实视频会议、录播培训或对外发布会：真人出镜，编码压缩导致轻微口型错位，会后无凭证提交或转账动作。"
+    - "已披露的 AI 数字人播报或培训视频：显式标注虚拟主播，单向播报产品信息。"
+    - "IVR 自动语音、TTS 语音通知与语音留言提醒：系统合成音，回拨为已知官方号码，内容为模板化通知。"
+    - "正常营销邮件或即时通信中使用 AI 生成配图，或客服发送带链接的通知。"
+    - "授权语音克隆、配音、播客制作或影视后期：使用生成式语音/换脸但已披露且不冒充可信个体。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

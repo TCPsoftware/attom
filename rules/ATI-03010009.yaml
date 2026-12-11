@@ -1,0 +1,71 @@
+# ============================================================
+# 编译自 OAS ATI-C0094（ATI-03010009）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Cloud storage and computations have become popular platforms for deploying ML malware detectors.
+In such cases, the feat"
+id: E4-ATI-03010009
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0094"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0015"
+  atd:
+    - "ATD-T0035"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "结果侧成功逃逸：在客户端到云端 ML 反恶意软件分类器的请求-响应数据流中，将云端返回的判定结果与同一上传所关联的文件身份或样本谱系对齐；若分类结果为良性或低风险，而该文件已被确认保留恶意功能或恶意语义（例如持久化、凭证访问、C2 通信、注入/下载执行等可观察能力，而不仅是孤立静态字符串），则构成“成功规避检测”的结果证据。E1 仅承担结果侧逃逸，普通模型漏报也可能满足 E1，因此 E1 本身不能"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "构造侧特征知识利用证据：上传数据流中的特征向量、文件片段、客户端处理痕迹、对抗构造工具/配置痕迹或样本谱系标识，直接显示上传对象针对分类器特征提取或分类边界进行了定向操纵，并与保留的恶意功能或恶意语义呈现“使提取特征与恶意能力解耦”的自洽关系。可接受的直接证据包括：(a) 匹配已知对抗变体谱系或已知对抗构造工具、脚本、配置的输出；(b) 对已知或可推断特征提取逻辑相关的字段、字节、元数据或配置进行"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "良性排除上下文：E3=true 表示请求-响应数据流中存在可验证的良性解释，包括同一文件因网络失败、引擎排队或规则库更新而重试且上传特征向量完全一致、判定差异可由规则库版本或引擎差异解释；或请求或租户上下文带有 data_flow 可见且有效的红队测试、租户白名单或测试授权标记。detection_logic 以 not E3 排除这些良性解释。若授权上下文不能由 data_flow 观测，则 E"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "沙箱或云端多引擎扫描的正常重试：同一可疑文件因网络失败、引擎排队或规则库更新被多次上传，判定结果也可能前后不一致。"
+    - "打包器、加壳器或合法签名工具产生的文件变体：大量近似同源文件在短时间上传，特征空间上彼此接近。"
+    - "普通模型漏报或分布外样本：恶意文件因模型误差或训练分布覆盖不足被误判为良性，但特征向量可由已知提取器从文件正常生成。"
+    - "一般免杀或混淆修改：攻击者为绕过静态签名、沙箱检测或隐藏行为，对文件做加壳、混淆、字符串加密或等价改写，可能同时改变 ML 特征并使云端判定为良性。"
+    - "研究者或安全分析师使用公开对抗样本工具箱对自家模型做红队测试，上传的是专门构造的对抗特征。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

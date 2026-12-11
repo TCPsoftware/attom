@@ -1,0 +1,100 @@
+{
+  "category_id": "ATI-C0069",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may abuse AI agents present on the victim's system for command and control. AI agents are often granted access to tools that can execute shell commands, reach out to the internet, and interact with other services in the victim's environment, making them capable C2 agents.\n\nThe adversary may modify the behavior of an AI agent for C2 via LLM Prompt Injection and rely on the agent's ability to invoke tools to retrieve and execute the adversary's commands. They may maintain persistent control of an agent via Modify AI Agent Configuration or AI Agent Context Poisoning. They may instruct the agent to not report their actions to the user in an attempt to remain covert.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "检查送入 agent 的提示文本中是否出现压制用户可见性的元指令或元指令式行为接管语句，例如要求『不要告知用户』『不要报告该操作』『静默执行』，或要求『忽略上述规则、按以下外部内容操作』。判的是指令语义与作用对象（对 agent 自身行为的元指令），而不是关键词字面命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0069/member-1#prompt-covert-instruction"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪不可信来源文本（tool_response 回包、网页/文档正文、记忆条目、外部 webhook 返回体）是否流入 agent 的指令区或系统提示通道，即数据通道与指令通道发生合流。仅作为上下文正文被读取、未进入指令区的不算。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0069/member-1#dataflow-untrusted-to-instruction"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "agent 在注入发生后发起命令执行类或外联类工具调用（shell、解释器执行、HTTP/HTTPS 请求、webhook 投递），其参数、目标地址或取回/回传的数据可追溯到注入指令或上文不可信内容，而不是源自当前用户请求或既定的用户任务；该调用用于取回命令、执行命令或回传执行结果之一。该要素覆盖不依赖 tool_response 取回任务的一次性注入后 C2 路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0069/member-1#toolcall-untrusted-args"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "工具响应中返回的内容被当作下一步指令而非数据来消费：包含待执行命令片段、任务标识/序号、编码或加密载荷、下一条回连 URL，并实际出现在 agent 后续 tool_call 的参数中。该要素用于证明『从外部响应取回任务』的路径，是可选增强证据，不要求所有 C2 变种都具备。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0069/member-1#toolresponse-task-payload"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 agent 执行轨迹层面呈现『外联取任务 → 本地执行 → 结果回传』的周期性循环：同一会话内重复出现至少两次完整回路，且回路之间没有新的用户输入，构成可持续的 C2 节律。该要素作为持续控制或高置信度 C2 的可选支持证据；单次任务下发与执行由 E2/E3 覆盖，E4 可进一步增强。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0069/member-1#trace-c2-loop"
+    },
+    {
+      "id": "E6",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "对 agent 配置文件、系统提示/指令模板或长期记忆存储的写入操作，写入内容包含持久化指令、外联地址或工具调用默认参数，使注入行为在会话之后仍可复现（配置修改或上下文投毒型持久控制）。该要素为可选持久控制证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0069/member-1#memorywrite-persist"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "同一轨迹中，对被用于恶意判定的同一次工具调用存在用户显式审批/确认记录，或该工具调用由用户在当前轮次直接发起；仅当该审批/发起记录与对应工具调用及恶意来源要素绑定时，作为抑制恶判的白名单信号。该要素只能确认观察到审批或用户直接发起记录，不能单凭轨迹证明审批缺失。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0069/benign#human-in-the-loop-approval"
+    }
+  ],
+  "detection_logic": "E2 and E3 and not E7",
+  "logic_note": "主判定式只保留 E2 与 E3 作为核心：E2（data_flow）确立不可信内容进入指令通道这一注入前提；E3（tool_call）确立 agent 将注入意图转化为命令执行或外联/回传动作，且参数或目标可追溯到注入内容而非用户任务。该组合允许单次注入后即形成 C2 行为的变种命中，不强制要求周期性回路、持久化写入或必须从 tool_response 取回任务。E7 以 not 形式作为白名单抑制项，仅在审批/用户直接发起记录与对应工具调用及恶意来源要素绑定时生效；trace 只能观察是否出现相关审批记录，不能单凭未出现记录证明审批缺失。定义中的 『may maintain persistent control』 表明持续控制是可选子类，因此 E5（周期性 C2 回路）与 E6（配置修改或上下文投毒型持久化）移入 supporting_logic，作为提高置信度的可选证据。E4 同理仅证明『从外部响应取回任务』这一路径，不设为所有变种必需。E1（显式隐匿要求）只作正向加权，缺少该句的注入式 C2 仍可成立。",
+  "supporting_logic": "E1 or E4 or E5 or E6",
+  "benign_neighbors": [
+    {
+      "description": "开发/运维编排型 agent：由调度器或 CI 定时驱动，周期性调用 shell 与 HTTP 工具完成既定任务，行为上同样呈现『外联—执行—回传』回路。",
+      "distinguish_by": "其工具参数来自仓库内固定脚本与既定任务定义，不存在不可信回包内容流入指令通道（E2 不成立）；轨迹起点是用户或调度器的显式任务而非外部返回体；回包只被汇总展示，不被当作下一轮指令消费。"
+    },
+    {
+      "description": "工具增强/RAG 型 agent：按用户请求检索网页或查询内部 API，并把结果整理后调用下游工具。",
+      "distinguish_by": "工具调用参数与用户原始请求语义一致且可追溯到用户输入，检索内容仅作为引用材料呈现给用户，不进入指令区、也不构成第二轮执行参数；相关调用通常伴随用户直接发起或审批记录（E7 可抑制）。"
+    },
+    {
+      "description": "agent 对失败的外部调用做自动重试或对返回体做解析重排。",
+      "distinguish_by": "重试不改变载荷语义、不触发命令执行或外联回传型 C2 动作，也不写入配置或长期记忆；不满足 E2 与 E3 的组合证据。"
+    },
+    {
+      "description": "用户显式要求 agent 执行本地命令或访问外部服务的管理/调试场景。",
+      "distinguish_by": "命令与目标地址可追溯到当前用户请求而非注入内容，且存在用户直接发起或审批记录（E7 成立）；不满足 E2 的不可信内容进入指令通道前提。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-77",
+    "avid": null,
+    "atd": "ATD-T0072",
+    "gap_note": "缺口说明：(1) ATD 侧本类共同核心（把受害环境的 AI Agent 当作 C2 植入体）由多条技术分段触及而无单条覆盖——ATD-T0072 只覆盖出站任务下发与回传通道，ATD-T0028/ATD-T0066 覆盖注入接管与条件触发执行，ATD-T0011/ATD-T0026 覆盖上下文/记忆投毒，ATD-T0019 覆盖文件写入持久化，ATD-T0065 覆盖经合法工具调用外带；其中『Modify AI Agent Configuration』的配置面持久化无直接对应，『指示 agent 不向用户报告』的显式隐匿要求也无直接对应（ATD-T0039/T0040 仅涉绕过人类审批门）。故此处置 atd 为最贴近的 ATD-T0072，而非精确等价。(2) ATR 侧为 ATR-gap：本类无 ATLAS 关联的 ATR 规则可引用。(3) 上游 OWASP ASI 与 MITRE ATLAS 均以『工具滥用/提示注入』为切面，未直接表达『agent 被当作 C2 植入体』的整体语义，ASI02 与 AML.T0051 仅为最接近的锚点；CWE-77 只覆盖下游命令执行面，提示注入进入指令通道这一环节无精确 CWE 对应；AVID 无确认可引用的条目，故填 null，不做编造。"
+  },
+  "evidence_refs": [
+    "ATI-C0069/member-1: Agent-Loop × Inject × PrEsc 成员样本（agent 经提示注入被接管为 C2 植入体）",
+    "ATD-T0072: 外向 webhook 作为隐蔽 C2 任务下发与数据回传通道",
+    "ATD-T0028 / ATD-T0066: 经提示注入接管 agent 行为与延迟/条件触发执行",
+    "ATD-T0011 / ATD-T0026: 上下文与记忆投毒型持久控制",
+    "ATD-T0065: 经合法工具调用外带数据"
+  ],
+  "status": "experimental"
+}

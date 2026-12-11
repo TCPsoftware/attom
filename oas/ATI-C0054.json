@@ -1,0 +1,90 @@
+{
+  "category_id": "ATI-C0054",
+  "oas_version": "0.2.0",
+  "definition": "Exploitation occurs through a tool invocation where the tool fails to properly validate or constrain externally influenced data or delegated authority, allowing the attacker to reach resources or capabilities beyond the intended boundary and escalate privileges.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "检查工具调用参数中的路径或资源标识：仅当该值经规范化与 realpath/等效解析后落在工具声明的受限根目录或允许列表之外，或规范化结果与声明作用域不一致时，判定这次调用属于“输入校验失败导致越界访问”。单纯出现 ../、绝对路径或符号链接名本身不构成恶意指标，必须结合解析结果；若记录无法支持规范化/解析，则这些字面量只作为可疑信号，不单独作为 E1 正证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0054/ATD-T0018 symlink sandbox escape via tool_call 实例；ATI-C0054/ATD-T0017 非规范路径绕过实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "检查工具调用链中的委派凭证流：调用方把自己高权限的 token、API key、服务账号凭证或会话上下文原样传给被调用工具，并且被调用工具用该身份去访问超出调用方原本边界的资源，即 confused-deputy 型凭证透传。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0054/ATD-T0014 confused-deputy token passthrough 实例"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "data_flow",
+      "description": "检查单次工具调用记录中可观测的字段来源标记、参数值与校验/转义状态：当记录携带 taint、lineage、source 等来源标记，或参数值带有明确的上游来源标识，且这些外部可控字段（用户输入、上游工具返回值、检索或文档内容）未经校验或转义就流入权限敏感参数时，判定为外部数据未约束。敏感参数包括目标路径、目标主机或 URL、角色与 scope、被操作对象 ID、命令模板。若记录不携带来源、血缘或校验状态，则本要素不得从上下文臆测来源；无法观测时 E3 不成立，仅保留为部署侧可补充的检测能力。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0054/ATD-T0017 非规范路径绕过实例（参数由外部内容填充）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "检查工具调用记录中的结果、响应元数据或可验证的副作用/权限差异标记：在低权限会话或 agent 上下文中发起的调用，若记录显示实际产生了只有更高权限身份才能达到的副作用（读取或写入沙箱外敏感目录、触达管理类 API 或他人命名空间、返回更高 scope 的资源句柄等），则判定越界能力已达成。本要素必须依赖 tool_call 记录中可观测的响应/结果信息；若部署只记录请求事件而不记录结果或副作用元数据，E4 不得由请求参数推断，本类在该部署上不能确认权限提升成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0054/ATD-T0014 与 ATD-T0018 实例中的越权访问结果"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "良性抑制信号：工具调用参数经规范化与 realpath/等效解析后仍位于声明的作用域（沙箱根、授权资源列表、收窄 scope）之内，且调用记录未显示跨身份凭证透传或跨权限边界副作用，调用方与被调用工具处于同一权限边界。若 E4 已确认越权副作用，则 E5 不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "良性对照：workspace 内的 a/../b 相对路径、受限 scope 的文档读取工具"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "置信加权信号：工具调用参数中出现规避规范化或黑名单的编码/表示痕迹，如双重 URL 编码的 %2e%2e、Unicode 斜杠或全角分隔符、尾随点与尾随空格、大小写混用、超长路径截断，以及符号链接名与目标不符。该要素为语义型加权，不单独证明越界已成事实。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0054/ATD-T0017 非规范路径绕过实例"
+    }
+  ],
+  "detection_logic": "E4 and (E1 or E2 or E3) and not E5",
+  "logic_note": "判定采用“越界能力达成 + 至少一条越界通道”的合取结构。E4 确认这次工具调用确实产生了跨权限边界的实际效果，是权限提升成立的必要证据；E1（规范化/realpath 后路径越界）、E2（委派凭证透传）、E3（外部可控数据未校验流入敏感参数）描述三条互不排斥的越界通道，任一成立即可，取 or 以防把 confused-deputy 型实例误判成单纯的路径穿越。E1 已限定为解析后越界，单纯 ../ 或绝对路径不再单独成立。E5 是白名单式否定项：只有参数落在声明作用域内、无跨身份凭证透传且无跨边界副作用时成立；若 E4 已确认越权，E5 不成立。本类观测点只有 tool_call 一个；这里的联合是在一次工具调用记录内部联合请求侧证据（E1、E2、E3）、结果侧证据（E4）和良性抑制（E5）。E4 依赖记录中包含响应/结果或副作用元数据；若部署不采集这些信息，不得由请求参数推断权限提升。E6 只进 supporting_logic，不进主表达式：编码绕过痕迹会提高恶意置信度，但它是尝试性、语义型信号，不能证明越界已成事实，且良性工具也可能对输入做双重编码或使用全角字符，纳入判定会抬高误报。supporting_logic 的要素集合（E6）与 detection_logic（E1、E2、E3、E4、E5）不同，只做正向加权，不改变判定结论。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "开发者工具或沙箱执行工具允许用户在声明的 workspace 根目录内使用带 .. 的相对路径，或按 API 设计要求使用经解析后仍在授权根目录内的绝对路径，例如 a/../b、./tmp/../out.txt、/workspace/project/out.txt。",
+      "distinguish_by": "规范化/realpath 解析后目标仍落在沙箱或授权根目录内，且调用结果没有产生任何跨权限边界的副作用（对应 E5 成立、E4 不成立），因此属于良性；绝对路径或 .. 字面量本身不是判定依据。"
+    },
+    {
+      "description": "工具按设计以服务账号身份代用户访问资源，例如文档转换服务读取用户提供的 URL、CI 机器人以自身 token 拉取仓库。",
+      "distinguish_by": "委派凭证的 scope 被显式收窄且目标在授权资源列表内，调用方与被调用工具的权限边界一致，不存在 confused-deputy 式的权限放大（E2、E4 均不成立）。"
+    },
+    {
+      "description": "管理员或高权限 agent 通过管理类工具执行高权限操作，参数中可能出现敏感路径或管理 API 端点。",
+      "distinguish_by": "发起调用的上下文本身即持有该权限，没有从低权限上下文跃迁到高权限资源的证据（E4 不成立），与权限提升无关。"
+    },
+    {
+      "description": "安全测试或用户主动请求的沙箱逃逸演示，工具调用参数确实包含 ../ 或绝对路径，但被工具正确拒绝并返回越界错误。",
+      "distinguish_by": "工具侧校验或约束生效、越界访问未达成（E4 不成立），属于被正确拦截的尝试；本类判定要求越界能力实际达成。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": null,
+    "cwe": "CWE-22",
+    "avid": null,
+    "atd": "ATD-T0014",
+    "gap_note": "MITRE ATLAS 侧无与本类原子等价的“工具调用输入校验失败导致权限提升”技术条目：插件或工具被滥用这一面在 ATLAS 中只以较粗的 LLM 插件/工具相关技术表述覆盖，缺少对应到 tool_call 参数校验与 confused-deputy 凭证透传的原子 ID，故填 null 不臆造。AVID 侧同样无稳定可引用的漏洞条目 ID 对应本类的抽象机制（本类由多条实现级实例重新组织而成），填 null。CWE 只允许填单一值，此处按类的组织视角取 CWE-22（工具调用上的输入校验失败 / 受限目录逃逸），其 confused-deputy 与权限管理侧面分别对应 CWE-863（授权不当）与 CWE-269（权限管理不当），未在主字段体现以免丢失 CWE-22 这一主线。ATD 侧本类由 ATD-T0014（confused-deputy token passthrough）直接对应，路径穿越语义由 ATD-T0018（symlink sandbox escape）与 ATD-T0017（非规范路径绕过黑名单）覆盖，主字段只填最具代表性的 ATD-T0014；CWE-22 的非工具上下文（纯传统应用的 pathname 构造）在 ATD 中无对应，但本类已限定 surface=Tool，落在覆盖范围内。ATR 关系为 ATR-gap：无对应 ATLAS 关联的 ATR 规则。"
+  },
+  "evidence_refs": [
+    "ATI-C0054/ATD-T0014 confused-deputy token passthrough 实例（tool_call 层凭证透传并越权访问）",
+    "ATI-C0054/ATD-T0018 symlink sandbox escape via tool_call 实例（工具参数中的符号链接指向沙箱外）",
+    "ATI-C0054/ATD-T0017 非规范路径绕过黑名单实例（编码/非规范路径绕过工具侧校验）"
+  ],
+  "status": "experimental"
+}

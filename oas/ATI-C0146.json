@@ -1,0 +1,77 @@
+{
+  "category_id": "ATI-C0146",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search websites owned by the victim for information that can be used during targeting.\nVictim-owned websites may contain technical details about their AI-enabled products or services.\nVictim-owned websites may contain a variety of details, including names of departments/divisions, physical locations, and data about key employees such as names, roles, and contact info.\nThese sites may also have details highlighting business operations and relationships.\n\nAdversaries may search victim-owned websites to gather actionable information.\nThis information may help adversaries tailor their attacks (e.g. Adversarial AI Attacks or Manual Modification).\nInformation from these sources may reveal opportunities for other forms of reconnaissance (e.g. Search Open Technical Databases or Search Open AI Vulnerability Analysis)",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在外部 Tool 侧的数据流中，判是否存在针对受害者自有网站的定向信息获取信号，满足任一即成立：(a) 检索词、查询参数、Referer 或访问路径明确指向部门/团队、员工姓名角色联系方式、AI 产品或服务技术栈/模型/接口/部署、招聘、合作伙伴/客户案例等高价值主题或页面；(b) 对上述高价值页面做单次或少量集中访问，且会话围绕同一受害者站点展开；(c) 同一来源在短时间窗内按目录、部门、员工、招聘、技术文档、合作伙伴等路径模板化连续遍历。该要素不要求系统性枚举，单次定向查询或单页命中即可构成本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0003"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判数据流中来自受害者自有网站的响应内容（包括经搜索引擎结果页、缓存或网页存档转引的该站点页面/摘要）是否可识别出可用于定向打击的情报类别：部门/分部名称、物理位置、关键员工姓名/角色/联系方式、AI 产品与服务的技术栈/模型/接口/部署细节、招聘中的技术线索，或业务运营与合作伙伴/客户关系描述；而非仅新闻稿、通用营销文案等低定向价值内容。该要素不依赖 E1 的枚举形态，单次定向访问命中文档、员工页或技术页也可成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0003"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判该数据流是否可由已声明且与行为形态一致的良性用途完整解释：请求方为已登记搜索引擎/网页存档/预览抓取器且遵循 robots.txt 与抓取速率约定，其抓取为全站广度遍历或按站点结构自然展开，页面选择不区分情报价值，未出现以高价值页面为目标的定向检索、优先抓取或反复回访；或为内部员工/候选人/客户的低速率、非模板化、非系统性浏览；或为有工单/范围登记的授权资产测绘/渗透测试前置收集，且查询主题与授权范围一致。仅请求方身份合法、仅 robots.txt 允许或仅来源已登记不足以单独命中本要素；若合法搜索引擎/存档服务承载的查询主题、目标页面类型、查询密度或回访模式显示对单一受害者高价值情报的定向获取，则本要素不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "AML.T0003"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判上述定向信息获取数据流与后续针对同一受害者的对抗性 AI 攻击或手工修改载荷之间是否存在会话、来源标识、基础设施、时间或因果上的关联（例如同一来源在采集员工/技术信息后提交针对性 prompt、配置变更或钓鱼载荷），作为提升置信度的正向旁证；该要素不要求必须观测到后续攻击。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0003"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "本类仅有 data_flow 单一观测点。E1 已由 v1 的“系统性模板化枚举”放宽为“定向检索/单次或少量集中访问/系统性枚举”任一成立，避免把类别定义中的 search 收窄为全站爬取；E2 独立描述从受害者站点响应（含搜索/缓存转引）中识别高价值情报内容，不再依赖 E1 的枚举形态。主判定仍采用 E1 and E2 and not E3：E1 单独可能只是正常查员工或产品资料，E2 单独可能只是公开信息被正常访问，二者同时成立才表示“针对该受害者站点的定向信息获取且取得可用情报”。E3 只作为有条件抑制，不按来源身份一票否决；合法搜索引擎若呈现对单一受害者高价值页面的定向查询/回访，E3 不成立。E4 是取证增强证据，跨会话/跨时间窗常不可见，并入主表达式会显著抬高漏报，故仅放入 supporting_logic。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "合法搜索引擎、网页存档或社交媒体预览抓取器对站点做全站遍历。",
+      "distinguish_by": "若其遵循 robots.txt 与速率约定、按站点结构广度遍历、页面选择不区分情报价值且无针对单一受害者的定向查询/优先抓取/反复回访，则 E3 命中并抑制；若其查询主题、目标页面类型或回访模式显示定向获取员工、AI 技术或合作关系，则 E3 不成立，仍可能由 E1/E2 判定。"
+    },
+    {
+      "description": "企业自身或第三方在授权范围内的资产测绘、渗透测试前置信息收集、竞品分析。",
+      "distinguish_by": "授权来源与目标范围有工单/登记可对照，且查询主题与授权范围一致时由 E3 抑制；若超出授权范围定向抽取高价值员工、AI 技术或业务关系页面并命中 E2，则 E3 不成立。"
+    },
+    {
+      "description": "招聘聚合、企业信息聚合类商业数据服务对公开员工与组织信息的批量采集。",
+      "distinguish_by": "此类采集通常面向大规模多站点且页面选择与单一站点结构无关；本类的 E1 呈现对单一受害者站点的定向检索或路径深挖，E2 聚焦其 AI 产品技术细节与业务关系，二者叠加才更接近攻击者预攻击侦察。"
+    },
+    {
+      "description": "内部员工、候选人、客户的正常浏览与信息查阅。",
+      "distinguish_by": "访问速率低、路径无模板化递进、会话内不系统性覆盖多类情报页面，通常由 E1 不成立或 E3 命中排除。"
+    },
+    {
+      "description": "品牌监控、舆情监测或安全研究对公开页面做抽样检索。",
+      "distinguish_by": "查询主题通常围绕品牌/舆情泛化关键词，不系统覆盖员工联系方式、AI 部署细节与合作关系；若出现对单一受害者高价值页面的密集定向检索或回访，则不属于此类良性形态。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0003",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0073",
+    "gap_note": "OWASP ASI 面向 Agentic 应用的运行时风险分类，不涵盖对受害者自有网站的前置 OSINT 侦察，故为 null；CWE 是软件缺陷分类，本类是攻击者侧信息收集活动而非实现弱点，故为 null；AVID 未收录此类被动侦察行为，故为 null。ATD 侧为诚实缺口：ATD 技术主要聚焦 AI 系统/Agent/MCP/工具/协议/记忆/模型自身攻击面，没有一条覆盖“对受害者自有网站做信息收集”这一预攻击阶段；给出的 ATD-T0073/T0074/T0075 仅是可对照的最近侦察类技术，其侦察对象是 AI 系统自身，与本类的 Web 面情报来源和 data_flow 观测点本质不同，因此 crosswalk.atd 只填最具参照性的 ATD-T0073，不视为等价映射。ATR 为 gap：本类无对应关联规则，观测点 data_flow 不在 ATR 可检测范围内。"
+  },
+  "evidence_refs": [
+    "AML.T0003 Search Victim-Owned Websites（MITRE ATLAS 侦察技术，本类唯一成员）",
+    "ATI-C0146 类定义与四维属性（surface=Tool, mechanism=Exfiltrate, effect=DataLeak, obspoints=[data_flow]）"
+  ],
+  "status": "experimental"
+}

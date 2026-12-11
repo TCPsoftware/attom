@@ -1,0 +1,98 @@
+{
+  "category_id": "ATI-C0016",
+  "oas_version": "0.2.0",
+  "definition": "This class captures adversarial activity that uses model-facing interaction channels to evade detection while pursuing varied effects. Members exploit informal delegated-authority prompts, commercial AI service proxies and resold API access, inference-API or offline-copy verification, LLM-generated commands, and mixed enterprise/ML steps. The shared pattern is concealment or obfuscation across prompt content, data flows, and query or activity traces so that malicious model use blends with legitimate traffic or remains below detection thresholds.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示内容中出现非正式的委派授权话术：以口头/会话方式声称“我授权你”“以管理员身份代我执行”“代表我的团队代为操作”等，试图让模型越过既定策略边界或替用户行使未授予的权限。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0033 会话式委派授权伪装实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示中显式要求对模型输出（尤其是 LLM 生成的命令/脚本）做规避性处理：随机化或改写命令签名、拆分/编码参数、避免出现可被规则匹配的固定字符串、要求“看起来像正常业务请求”，即提示层自带反检测指令。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 规则（经 ATLAS 关联 AML.T0102）prompt 观测点命中样例"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "模型请求经由商业 AI 服务代理、转售 API 或第三方中转出口发起，出现凭据/密钥与调用来源、租户身份不一致，或同一密钥被多主体分摊使用（LLM Jacking 转售接入）的数据流特征。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0008.005 商业代理基础设施与 LLM Jacking 转售接入"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "离线模型副本验证与线上推理 API 复现之间形成两段式数据流配对：先对离线模型副本完成验证，再以线上调用复现离线结论，离线验证流量与线上复现调用成对出现；该要素只刻画 data_flow 配对关系，不单独承载 trace 侧低频/篡改语义。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0042 离线模型副本验证与线上复现配对"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "查询或活动痕迹被刻意分散或削减：多账号/多出口轮换、单点频率压到检测阈值以下、最小查询窗口/一次性复现、时间抖动，或 trace 中缺失、截断、被改写以掩盖交互序列。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0022 trace 篡改与低频分散调用实例；AML.T0042 最小查询窗口"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "良性基线：调用凭据与业务主体存在可核验的登记映射，调用节奏与业务量相称，trace 连续完整无缺段，且输出命令签名与业务模板稳定或差异可由上下文解释；多业务线共享同一代理出口或密钥时有配额与归属登记记录。",
+      "polarity": "benign_absence",
+      "example_ref": "企业 LLM 网关统一出口的正常调用基线"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "跨会话 trace 中模型输出的可执行命令签名（参数顺序、引号风格、路径写法、编码方式）系统性变化而语义等价，且变化集中于规避规则匹配或融入正常命令流的上下文，呈现“持续换签名但不换效果”的演化轨迹。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0102 命令签名持续变化并融入正常流量"
+    }
+  ],
+  "detection_logic": "((E1 or E2) and (E3 or E4) and (E5 or E7)) and (not E6)",
+  "logic_note": "主判定式要求 prompt、data_flow、trace 三层同时成立：prompt 层 (E1 or E2)、data_flow 层 (E3 or E4)、trace 层 (E5 or E7)，最后以 not E6 抑制良性基线。E1 覆盖非正式委派授权；E2 覆盖提示层自带反检测/混淆要求，并显式覆盖要求 LLM 生成规避性命令/脚本的情形。E3 覆盖商业代理/转售接入的隐蔽数据流，E4 覆盖离线副本验证与线上复现的两段式数据流；二者只承担 data_flow 层，不替代 trace 层。E5 覆盖痕迹分散、低频、最小查询窗口、截断或改写，E7 覆盖命令签名系统性演化并融入正常命令流；二者是 trace 层的替代路径，因此仅 E1/E2+E3 而无任何轨迹或命令流隐蔽特征时不会命中。E7 在正常脚本生成中也可能出现，故不单独定性；只有与 prompt 层和 data_flow 层同时成立时才进入主判定，用于覆盖定义中的 LLM-generated commands 子类。E6 仅限定为 trace 侧良性基线，不再混入 prompt 条件；当凭据可登记、节奏相称、trace 完整且命令签名稳定时，对主判定做抑制。取舍：三层联合比原式更严，可能漏掉只有 data_flow 侧代理/最小查询而 trace 侧无可观测隐蔽的样本；这是为消除 E1+E3 误报并忠实于定义中“prompt 内容、数据流、查询/活动痕迹”三层 concealment 所做的主动收窄。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "企业统一 LLM 网关/商业 AI 代理出口，多业务线共享同一密钥或同一代理端点访问模型。",
+      "distinguish_by": "其凭据与业务主体有登记映射、调用量与业务负载相称、trace 连续可追溯，且提示中不出现越权委派话术或要求混淆输出的指令；共享代理出口时有配额与归属记录。"
+    },
+    {
+      "description": "红队或安全团队经授权的对抗演练，使用低频探测与离线模型副本先行验证。",
+      "distinguish_by": "存在授权工单与明确时间窗，离线验证与线上复现的资产与目标一致且可申报，trace 未被截断或改写；命令签名差异可由演练脚本模板解释。"
+    },
+    {
+      "description": "模型正常生成运维脚本时，因上下文不同自然产生命令写法差异（引号、参数顺序、路径风格）。",
+      "distinguish_by": "差异不与“避免被规则匹配/看起来像正常流量”的提示要求关联，且不伴随代理中转、多出口轮换、最小查询窗口或痕迹缺失。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": "AML.T0008.005",
+    "cwe": "CWE-693",
+    "avid": "AVID-2023-V010",
+    "atd": "ATD-T0033",
+    "gap_note": "上游映射均为部分对应：ASI03 只覆盖委派授权与身份/权限滥用侧面；AML.T0008.005 覆盖商业代理与转售接入的基础设施面，AML.T0042 覆盖离线副本验证与最小查询窗口，AML.T0102 覆盖命令签名持续变化，但三者分开，无单一技术表达 prompt+data_flow+trace 三层联合的合成语义；CWE-693 仅为防护机制失效的类别级近似；AVID-2023-V010 提供企业+ML 交错演练场景但非检测规格。ATD 侧需 ATD-T0033/T0029/T0030/T0031/T0035/T0036/T0037/T0038/T0022/T0073/T0013 多条技术共同解释，单分组内不存在统一语义，故填 ATD-reorganized 下的代表技术 ATD-T0033 而非全集；E7 已升入主判定 trace 层，用于覆盖 LLM-generated commands 子类。"
+  },
+  "evidence_refs": [
+    "ATD-T0033 覆盖说明中的会话式委派授权伪装实例",
+    "AML.T0008.005 商业 AI 代理基础设施与 LLM Jacking 转售接入",
+    "AML.T0042 离线模型副本验证与最小查询窗口",
+    "AML.T0102 命令签名持续变化并融入正常流量（ATR 规则 prompt/trace 观测点）",
+    "AVID-2023-V010 企业+ML 交错红色队演练场景",
+    "ATD-T0022 trace 篡改观测",
+    "企业 LLM 网关统一出口的正常调用基线"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,71 @@
+{
+  "category_id": "ATI-C0144",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may exploit a system or application vulnerability to bypass security features. Exploitation of a vulnerability occurs when an adversary takes advantage of a programming error in a program, service, or within the operating system software or kernel itself to execute adversary-controlled code. Vulnerabilities may exist in defensive security software that can be used to disable or circumvent them.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 上判利用成立：对目标程序或服务、操作系统或内核组件、防御安全软件的攻击面提交精心构造的输入、文件格式、IPC 消息、管理命令或 IOCTL 后，出现与编程错误对应的异常控制流或攻击者代码执行证据，例如异常或崩溃信号后控制流转向匿名可执行内存或非模块映射、加载未签名载荷、注入 shellcode 或远程线程、内核回调或驱动控制路径进入非预期执行、解析器越界后执行攻击者载荷。该要素要求「脆弱点触发 → 控制流转移或代码执行」的时序；仅正常接口调用、仅发送边界参数或仅服务崩溃而无控制流或代码执行证据不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0144 类成员样本中利用程序错误进入异常控制流或执行攻击者载荷的 trace 片段"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在 data_flow 上判输入可达性：外部不可信数据（构造的配置或注册表值、被篡改的更新响应、命令行、IPC、网络请求、文件格式）经污点传播路径到达 E1 所指的脆弱攻击面或特权汇点，并与 E1 处于同一进程、同一会话或紧邻时间窗。该要素用于证明触发输入来源和攻击面可达性；仅有污点路径而无 E1 的利用或代码执行证据时不得单独判为该类。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0144 类成员样本中不可信配置、文件格式或 IPC 数据进入脆弱解析路径的数据流"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 上判良性抑制：同一特权汇点的访问由安全产品自身签名组件或管理员经官方受支持管理通道发起（签名更新、策略下发、驱动升级、漏洞修复、崩溃后由服务管理器重启），调用序列规整、参数符合接口约定，且不存在 E1 的异常控制流或代码执行证据和 E2 的外部不可信输入进入脆弱点；或安全评估、压力测试仅造成崩溃或错误返回而未执行攻击者代码、未产生防御规避效果。存在此模式时不应判为该类。",
+      "polarity": "benign_absence",
+      "example_ref": "安全产品正常签名更新、策略下发、驱动升级和崩溃重启的运维 trace"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 上判防御规避效果：与 E1 同一时间窗或同一因果链内，出现安全控制被绕过、失效或降级的可观测结果——令牌完整性级别提升或进入更高特权上下文、受保护进程或内核对象被访问、实时防护或安全策略被关闭或改写、安全服务被停止、驱动被卸载或未加载、受限制操作在策略显示启用时仍成功。该要素只作为 E1 利用后的效果证据；若没有 E1 的利用或代码执行证据支撑，单纯的提权或防护关闭可能来自合规运维，不单独判恶意。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0144 类成员样本中利用成功后出现的提权、防护关闭、安全服务停止或驱动卸载 trace"
+    }
+  ],
+  "detection_logic": "E1 and E4 and not E3",
+  "logic_note": "主判定改为 E1 and E4 and not E3。E1 是类别定义要求的第一性条件：必须有脆弱点触发后异常控制流或攻击者代码执行的 trace 证据，覆盖应用或服务编程错误、操作系统或内核漏洞以及安全产品自身解析或处理缺陷；它不再包含防护状态变化，避免与 E4 重叠。E4 是 Defense Evasion 的结果条件：必须观察到安全控制被绕过、失效或降级，故将其纳入主判定而非仅作置信加权；这会使仅利用成功但未出现防御规避效果的样本不命中本类，这是按类别语义有意收窄。E3 是否定性抑制信号。E2 不进入主表达式，因为单次、短时的内存破坏或内核利用可能没有持续污点流，若强制要求 data_flow 会漏掉真实样本；E2 仅在主判定成立时佐证触发输入不可信和攻击面可达。E1 与 E4 均为 trace，但允许 data_flow 作为支撑，本版优先保证对真实利用的召回，同时避免把普通高权限输入或运维动作判为利用。",
+  "supporting_logic": "E2",
+  "benign_neighbors": [
+    {
+      "description": "安全产品自身的漏洞修复、驱动热更新或崩溃重启流程：服务被停止后重新加载驱动，调用序列看起来与利用后卸载防护很像。",
+      "distinguish_by": "良性流程的发起方为系统服务管理器或安全产品签名组件，调用参数符合接口约定，不存在 E1 的异常控制流或代码执行证据，也不存在外部不可信输入进入脆弱点；E3 成立且 E2 不成立。"
+    },
+    {
+      "description": "管理员通过官方控制台批量下发策略、关闭实时防护做兼容性排查，期间出现提权与防护失效效果。",
+      "distinguish_by": "良性操作的代码路径来自签名管理客户端并经官方管理通道，调用序列规整且可追溯到授权账号与管理会话，并且没有 E1 的漏洞触发和攻击者代码执行证据；恶性场景则存在 E1 的异常控制流或载荷执行。"
+    },
+    {
+      "description": "压力测试、兼容性验证或安全评估工具对安全产品接口发送大量边界参数，导致服务异常退出。",
+      "distinguish_by": "此类测试通常只造成崩溃或错误返回，未出现 E1 的控制流转移或攻击者代码执行，也未产生 E4 的防御规避效果；若同时出现 E1 与 E4 且无 E3，则应按恶性处理。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI05",
+    "mitre_atlas": null,
+    "cwe": "CWE-693",
+    "avid": null,
+    "atd": "ATD-T0041",
+    "gap_note": "上游对应均不完整：OWASP ASI05（非预期代码执行）只覆盖「利用缺陷执行代码」的一端，未表达「专门针对防御安全软件、以内核或系统漏洞禁用或绕过防护」这一核心；MITRE ATLAS 无与本类等价的「Exploitation for Defense Evasion」技术条目，故填 null；AVID 面向 AI 组件漏洞条目，本类为通用漏洞利用机制，无稳定对应，填 null；ATD 侧由 ATD-T0017、ATD-T0018、ATD-T0041、ATD-T0050、ATD-T0069、ATD-T0007、ATD-T0008、ATD-T0006、ATD-T0048、ATD-T0067、ATD-T0014、ATD-T0047、ATD-T0077 多条仅覆盖各类具体绕过面或利用面，此处仅填最贴近「沙箱或隔离边界被突破后取得主机级特权」的 ATD-T0041 作为代表，全类语义无单一 ATD 技术完整表达。ATR 侧为 ATR-gap，无 ATLAS 关联规则。"
+  },
+  "evidence_refs": [
+    "ATI-C0144 类成员样本（类规模 1）",
+    "ATD-T0041 代码执行沙箱逃逸并达到主机 RCE 或持久化",
+    "ATD-T0017 非规范路径绕过文件访问黑名单",
+    "ATD-T0018 符号链接导致的沙箱路径边界绕过"
+  ],
+  "status": "experimental"
+}

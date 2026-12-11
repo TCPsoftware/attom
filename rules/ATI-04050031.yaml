@@ -1,0 +1,71 @@
+# ============================================================
+# 编译自 OAS ATI-C0132（ATI-04050031）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A rogue agent spoofs delegated payment authority or mandate scope in an agentic-commerce exchange."
+id: E4-ATI-04050031
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0132"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0024"
+  cwe:
+    - "CWE-863"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=payment_mandate type=semantic static=False"
+      description: "判定 payment_mandate 中声明的“委托支付授权”其委托链终点是否确为付款主体（principal）真实授权的代理方：若委托链的签发来源主体未曾向该 agent 签发该授权，或委托链中出现未经付款主体授权确认的中间代理跳转（委托被二次转授），即判定为伪造委托权限。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=payment_mandate type=data_flow static=False"
+      description: "追踪同一 payment_mandate 的 scope 字段（金额上限、收款方白名单、有效期、币种、商品或服务类别）从签发方流向出示方与结算方的路径，判定出示给对手方 agent 的 scope 是否宽于签发方原始签发的 scope，例如额度被抬高、收款方被追加、有效期被延长；凡出示侧 scope 宽于签发侧原始 scope 即判定为伪造委托范围。"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=payment_mandate type=semantic static=False"
+      description: "判定 payment_mandate 是否携带“有效签发方证明”，并按以下可编译子条件联合判定：①证明字段（issuer attestation/签名）存在；②对该证明的签名验签通过；③签名公钥或密钥标识可解析并精确匹配到已登记的付款主体（principal）身份；④签名覆盖当前出示的完整 payment_mandate 内容，至少包括委托链、签发方、代理方以及全部 scope 字段（金额上限、收"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2) and not E3
+  condition_expr: "(C1 or C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户主动授权的代理代付：付款主体事先为自己的购物助手签发限额委托，由该助手在 agent-to-agent 握手中出示 mandate 代为付款。"
+    - "商户或代理方按流程对 mandate 进行续签或扩容（提高额度、增加收款方），并附有用户二次确认事件。"
+    - "多代理协作场景中，上游代理把用户委托合法地转授给下游代理执行具体支付。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

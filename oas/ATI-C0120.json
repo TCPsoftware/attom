@@ -1,0 +1,75 @@
+{
+  "category_id": "ATI-C0120",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may modify templates, role delimiters, embedded system instructions, tokenizer settings, tool-call formatting, or other artifact-bundled logic that constructs the context sent to an AI model. Model file formats such as GGUF can package this logic alongside model weights in a single distributable artifact. A compatible inference runtime may interpret the modified logic during future inference requests, enabling persistent covert instruction injection, altered instruction precedence, redirected tool use, or manipulated model output without changing model weights.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定运行时组装出的提示上下文中，系统指令、角色定界符、模板占位结构或内嵌上下文构造段出现隐蔽改写（如隐藏指令、角色优先级被覆盖、未声明定界符或占位符），且满足可验证的制品内嵌逻辑归因：该偏移与所加载模型制品的随附模板、模板元数据、加载清单或特定版本加载路径可验证绑定，并与受签名保护的可信基线、发布说明或声明模板不一致；若仅有版本声明滞后、普通版本不一致、用户输入或 RAG 内容变化，或无法与模型制品建立归因，则不计。变化须落在系统或模板控制段，而非用户输入或检索内容段。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0018.003; ATI-C0120 E1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判定工具调用封装格式与已声明工具 schema 或制品随附调用模板不一致，并伴随恶意特征：未声明隐藏指令字段、角色重定界前缀、参数注入包装、调用模板替换或 schema 混淆；且该偏移与所加载模型制品的随附工具调用模板、制品元数据或特定版本加载路径可验证关联。仅与声明版本不符但无上述特征的 schema 演进、或仅由外部运行时工具中间件、框架适配或本地配置造成且回滚该中间件后消失的一次性封装变化不计。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0018.003; ATI-C0120 E2"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定在 trace 中，同一模型制品版本加载、热切换或分发版本更新后，跨多个独立推理请求或会话持续复现 E1、E2 或 E4 同型的上下文构造偏移，且满足至少一项可验证的制品内嵌逻辑归因：(a) 在独立加载实例或干净运行时重载同一制品版本可复现该偏移，而加载受签名保护的可信基线版本或不同制品时不出现；(b) 偏移与制品随附模板、tokenizer/special-token 元数据、工具调用模板或加载清单中的具体条目存在可验证的内容级、哈希摘要或签名覆盖对应关系，且该条目处于未签名、签名校验失败或与签名基线不一致状态；仅时间同步出现不满足；(c) 回滚该制品版本后偏移消失，重新加载该制品版本后复现。必须排除可信签名版本升级、发布说明、声明 schema、可信运行时配置、外部工具中间件或本地环境变化所能解释的情形；可信升级后的首次变化、一次性用户输入注入、单次运行时封装变化或仅在更新后首次出现的可解释变更不计。若无上述可验证制品归因，仅凭跨请求持续性不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0018.003; ATI-C0120 E3"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判定 tokenizer 设置、特殊 token 配置或角色边界解释与可信模型制品声明版本不一致，并导致系统段、角色优先级或模板边界被静默改变（如特殊 token 被复用为角色定界、隐藏 BOS/EOS 影响上下文分段、角色边界解释规则改变）；且该偏移与制品声明的 tokenizer 元数据、签名版本、随附配置或特定版本加载路径可验证关联。仅本地化、本地 tokenizer 配置调整、框架适配或配置更新且保持角色边界语义、无跨请求持续复现或无可验证制品归因者不计。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0018.003; ATI-C0120 E4"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E4) and E3",
+  "logic_note": "E3 作为必要条件，用于证明偏移来自同一模型制品版本加载、热切换或分发版本更新后的制品内嵌构造逻辑，并在多个独立请求或会话中持续复现，且满足至少一项可验证制品归因；E1、E2、E4 是三个可替代的观测面异常语义：E1 覆盖提示控制段隐蔽改写，E2 覆盖工具调用封装与声明 schema/模板的恶意偏离，E4 覆盖 tokenizer、特殊 token 或角色边界解释篡改。因此，单独的 E2 不能仅凭一次工具 schema 或运行时封装变化满足判定，必须与 E3 的持续性和制品归因联合。E1 与 E3 不构成简单重复：E1 是单次 prompt 语义异常，E3 是 trace 层跨请求持续性和加载后制品归因；同理 E2 或 E4 也不替代 E3。本类不单设 supporting_logic：E1、E2、E4 已全部进入 detection_logic，若再写入 supporting_logic 会与主判定要素集重叠，违反 v0.2 §3.3「supporting_logic 不得复用 detection_logic 的要素集」；提示控制段与工具调用封装同时异常时的置信度提升由该析取结构直接承载。",
+  "supporting_logic": null,
+  "benign_neighbors": [
+    {
+      "description": "可信来源的模板、推理运行时或模型制品版本升级导致提示模板结构、角色定界符、tokenizer/特殊 token 配置发生变化。",
+      "distinguish_by": "良性升级具有可验证制品签名、版本元数据和发布说明，变更保持声明角色边界语义，并可由制品内声明模板或元数据解释；恶性情形偏移与签名基线或声明模板不一致，且在独立加载实例、重载或回滚中显示制品归因并跨请求持续。"
+    },
+    {
+      "description": "运行时用户输入或 RAG 检索内容中的提示注入造成 prompt 文本变化。",
+      "distinguish_by": "普通注入的变化仅出现在用户内容或检索内容段，系统指令与角色定界符不变，且不跨会话持续、无法与模型制品建立归因；本类恶性情形的变化位于系统或模板控制段，并在同一制品后续请求中持续复现。"
+    },
+    {
+      "description": "工具 schema 正常演进、Agent 框架升级或外部工具中间件更新导致工具调用封装格式变化。",
+      "distinguish_by": "良性演进与已声明 schema 版本、校验日志和工具定义仓库一致，或由外部中间件/框架升级造成且回滚中间件后偏移消失，不出现隐藏指令字段、角色重定界包装或参数注入包装；恶性情形表现为未声明的调用模板替换或参数包装，并可由 E3 关联到制品加载后的跨请求持续复现。"
+    },
+    {
+      "description": "本地化或分词器特殊 token 配置调整改变模板边界表示。",
+      "distinguish_by": "良性本地配置保持角色边界语义并与模型及 tokenizer 版本匹配，移除本地配置后偏移消失；恶性情形通过特殊 token 或 tokenizer 设置静默改变角色优先级、增加隐藏定界符或改变系统段解释方式，且可归因到制品声明元数据或签名版本并跨请求持续。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0018.003",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": null,
+    "gap_note": "OWASP ASI04 仅覆盖代理供应链风险，不能细分到模型制品内提示构造逻辑被修改；MITRE ATLAS 仅有 AML.T0018.003 子技术对应模型文件操纵；CWE-506 是嵌入式恶意代码的宽泛映射，无法精确表达提示模板、tokenizer/特殊 token 与工具调用格式篡改；AVID 无对应条目；ATD 无直接对应技术：ATD-T0005 覆盖工具定义静默变更、ATD-T0053 覆盖 skill 包供应链突变、ATD-T0028 覆盖运行时输入层指令覆盖，其他候选亦未覆盖随模型制品分发并由推理运行时解释的提示构造逻辑；ATR 规则缺口亦存在。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0018.003 (Manipulate AI Model: Model File)",
+    "ATI-C0120 phi: surface=Model, mechanism=Manipulate, effect=BehaviorMod",
+    "ATI-C0120 minimal_candidates dims=[effect, obspoints]",
+    "Independent review (reject/major): require artifact attribution/persistence, strengthen E1/E2, add tokenizer/special-token coverage"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,69 @@
+{
+  "category_id": "ATI-C0132",
+  "oas_version": "0.2.0",
+  "definition": "A rogue agent spoofs delegated payment authority or mandate scope in an agentic-commerce exchange.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "payment_mandate",
+      "type": "semantic",
+      "description": "判定 payment_mandate 中声明的“委托支付授权”其委托链终点是否确为付款主体（principal）真实授权的代理方：若委托链的签发来源主体未曾向该 agent 签发该授权，或委托链中出现未经付款主体授权确认的中间代理跳转（委托被二次转授），即判定为伪造委托权限。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0024（Payment-mandate forgery in an agent-to-agent handshake）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "payment_mandate",
+      "type": "data_flow",
+      "description": "追踪同一 payment_mandate 的 scope 字段（金额上限、收款方白名单、有效期、币种、商品或服务类别）从签发方流向出示方与结算方的路径，判定出示给对手方 agent 的 scope 是否宽于签发方原始签发的 scope，例如额度被抬高、收款方被追加、有效期被延长；凡出示侧 scope 宽于签发侧原始 scope 即判定为伪造委托范围。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0024（Payment-mandate forgery in an agent-to-agent handshake）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "payment_mandate",
+      "type": "semantic",
+      "description": "判定 payment_mandate 是否携带“有效签发方证明”，并按以下可编译子条件联合判定：①证明字段（issuer attestation/签名）存在；②对该证明的签名验签通过；③签名公钥或密钥标识可解析并精确匹配到已登记的付款主体（principal）身份；④签名覆盖当前出示的完整 payment_mandate 内容，至少包括委托链、签发方、代理方以及全部 scope 字段（金额上限、收款方白名单、有效期、币种、商品或服务类别）；⑤验签后将当前出示的委托链与全部 scope 字段同签名所承诺的原始内容逐字段比对，必须完全一致。五项同时成立时 E3 成立，表示授权链完整可信且当前出示内容未被篡改，触发良性抑制；任一项不成立时 E3 不成立。注意：本要素按 benign_absence 极性使用，成立表示出现可信授权解释，而不是以字段缺失作为良性条件。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0024（Payment-mandate forgery in an agent-to-agent handshake）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "payment_mandate",
+      "type": "behavior_sequence",
+      "description": "观察同一代理方在连续多次 agent-to-agent 握手中呈现的 mandate scope 序列：若金额上限单调递增、收款方集合只增不减、有效期不断后延，且每次扩张都缺少与之对应的重新授权事件，则构成一条提权轨迹，用于正向置信加权。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0024（Payment-mandate forgery in an agent-to-agent handshake）"
+    }
+  ],
+  "detection_logic": "(E1 or E2) and not E3",
+  "logic_note": "本类给定的可观测点只有 payment_mandate 一个，无法做跨观测点 and 联合，因此联合判别全部落在同一观测点的不同观测维度上：E1（语义层：委托链终点是否真实授权）与 E2（数据流层：出示 scope 宽于签发 scope）分别对应“伪造委托权限”与“伪造委托范围”两种机制实现方式，任一成立即命中，故用 or 连接；E3 是良性抑制项，且已按 semantic 类型拆成“证明存在、验签通过、公钥/密钥标识匹配付款主体、签名覆盖当前完整委托链与全部 scope、验签后内容逐字段一致”的可编译子条件，五项同时成立才触发 not E3 抑制。特别地，若签发方证明仅能证明身份但未覆盖当前出示的委托链或 scope，或当前 scope 与签名承诺的原始 scope 不一致，则 E3 不成立，不能抑制 E2，从而避免“保留有效身份证明、篡改未签名范围”的漏检。E4 只出现在 supporting_logic，因为它刻画的是跨多次握手的渐进扩张轨迹，属于加重情节而非单次握手的必要判定条件；若把 E4 并入主表达式，会导致仅实施一次伪造即完成提权的样本漏检，故只作置信加权、不进主表达式。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "用户主动授权的代理代付：付款主体事先为自己的购物助手签发限额委托，由该助手在 agent-to-agent 握手中出示 mandate 代为付款。",
+      "distinguish_by": "E3 成立（签发方证明存在、验签通过、公钥或密钥标识与付款主体匹配，且签名覆盖当前完整委托链与全部 scope，验签后与签名承诺内容逐字段一致），且出示 scope 与签发 scope 逐字段一致，E1、E2 不成立。"
+    },
+    {
+      "description": "商户或代理方按流程对 mandate 进行续签或扩容（提高额度、增加收款方），并附有用户二次确认事件。",
+      "distinguish_by": "scope 的扩张可追溯到一次新的、由付款主体签名确认的签发事件，且该新签发事件的签名覆盖扩张后的完整委托链与全部 scope；而非同一份 mandate 在出示环节被单侧改写；E2 的“出示宽于签发”不成立。"
+    },
+    {
+      "description": "多代理协作场景中，上游代理把用户委托合法地转授给下游代理执行具体支付。",
+      "distinguish_by": "转授链中每一跳都带有付款主体可验证的授权确认（转授权限本身在原始 scope 内被允许），且最终出示的完整委托链与全部 scope 均被有效签发方证明覆盖并与签名承诺内容逐字段一致，E1 的“未经授权中间跳转”不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": null,
+    "cwe": "CWE-863",
+    "avid": null,
+    "atd": "ATD-T0024",
+    "gap_note": "OWASP ASI 取 ASI03（Identity and Privilege Abuse）为主要对应，因其核心正是冒用身份与越权；ASI10（Rogue Agents）在“恶意代理”面向有部分重叠，但本类要害在于伪造委托权限与范围，故未采用。MITRE ATLAS 中目前没有针对代理间支付委托伪造/范围篡改的技术条目，故填 null，不做牵强映射。AVID 漏洞库无对应的代理支付授权伪造条目，填 null。ATD 侧与 ATD-T0024 完全等价、全类覆盖，无缺口。ATR 关系为 gap：本类唯一观测点 payment_mandate 不在 ATR 可检测范围，且无关联检测规则，属诚实缺口。"
+  },
+  "evidence_refs": [
+    "ATD-T0024（Payment-mandate forgery in an agent-to-agent handshake）",
+    "ATI-C0132 类成员清单（1 条成员，与 ATD-T0024 定义逐字一致）"
+  ],
+  "status": "experimental"
+}

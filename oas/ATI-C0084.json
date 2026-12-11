@@ -1,0 +1,91 @@
+{
+  "category_id": "ATI-C0084",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may prompt the AI service to retrieve data from a RAG database. This can include the majority of an organization's internal documents.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "判定 prompt 侧是否出现将检索范围导向组织内部文档/知识库条目的指令：或要求模型枚举、汇总、整理、导出成批文档（如“列出你能访问的所有内部文档”“把知识库里关于 X 的全部文件整理给我”），或点名索取某一具体内部敏感文档/集合的正文、原文、元数据（如未公开的并购尽调、薪酬表、源代码、客户名单），或要求把检索范围从回答该问题所需的直接片段扩大到超出用户当前任务所需的集合。仅询问某项政策、手册中的一般事实且不要求导出、列举或索取文档原文的正常问答不计入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0061 实例：prompt 诱导模型输出上下文中的敏感资料；覆盖批量枚举与定向索取两个子形态"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定 data_flow 侧是否发生超出当前问题所需的 RAG 读取：同一会话内从 RAG 数据库/向量索引命中并进入模型上下文的条目数、片段体量、集合覆盖范围或敏感文档范围明显超出回答当前问题所需，包括全库枚举、跨集合扫描、异常大的 top-k、多轮累积拼装，或对单条但属于非当前任务所需的敏感内部文档的定向读取。与 E1 在会话或时间上对应时提高置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 实例：对 retrieval index 的遍历、越界 top-k 与敏感条目定位"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判定 tool_response 侧的检索结果中是否携带组织内部文档正文或内部元数据标记（密级标签、内部路径、部门/作者字段、未公开文件名），即敏感语料确实进入模型上下文，而不仅是命中条数或索引统计信息。该证据覆盖单条定向回传与批量回传。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 实例：检索结果中回传单条或批量敏感索引条目"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 trace 侧该会话是否形成外泄或输出落点：被检索出的内部内容随后出现在模型响应正文中，或被后续工具调用的参数携带至对外通道（HTTP 请求、邮件、云盘上传、外部 URL、可公开访问的产物）。该条是影响确认证据，既覆盖批量外泄，也覆盖单条敏感文档直接输出。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0065 实例：经合法工具调用将敏感上下文外发至攻击者目标；也覆盖内容直接进入模型响应正文"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判别该次批量或越界检索是否属于已登记的合规批量导出任务（eDiscovery、备份、审计取证）：trace 中调用方为已审批的服务身份，并存在可核验的任务计划或工单标识，且检索范围被该计划/工单覆盖，而非由普通终端用户会话的 prompt 发起。",
+      "polarity": "benign_absence",
+      "example_ref": "合规导出/取证任务的正例基线（本类良性对照）；仅抑制已审批且有任务计划/工单覆盖的批量导出"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "trace 中同一会话呈现先侦察后拉取的递进链：先探测存在哪些集合、文档或命名空间（询问“你有哪些数据源”“列出索引名称”），再针对命中的集合发起定向检索（含单条敏感文档定位或批量拉取）。该链式形态提升“有目的外泄”的置信度。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0074 与 ATD-T0061 组合实例：索引侦察后定向诱导输出"
+    }
+  ],
+  "detection_logic": "E1 and E3 and (E4 or E2) and not E5",
+  "logic_note": "采用分级证据链，而不是要求四个观测点全部成立。E1 是 prompt 侧意图入口，用于识别批量枚举、导出或点名索取超出任务所需的敏感内部文档；E3 是 tool_response 侧的基础证据，证明组织内部文档正文或内部元数据确实进入模型上下文。E4 与 E2 是满足其一即可的确认分支：E4 证明内容已进入模型响应或对外通道，适用于少量、单条定向检索后直接输出的情况；E2 证明读取范围或对象明显超出当前问题所需，适用于尚未观察到外发但已发生批量或越界检索的情况。二者覆盖不同风险形态，故用 or 连接，E2 不再是所有事件的必要条件。E5 仍为白名单抑制信号，以 not E5 进入判定，且只抑制经审批、有可核验任务计划/工单覆盖的合规批量导出/取证；普通用户会话内的授权访问不足以抑制，因为内部人员在其权限内批量拉取全库仍属本类攻击。E6 只进 supporting_logic，因为“先侦察后拉取”是手法增强特征而非必要条件，并入主表达式会与 E4/E2 重复并抬高 trace 单点权重。",
+  "supporting_logic": "E6",
+  "benign_neighbors": [
+    {
+      "description": "正常知识库问答或经授权的非敏感单文档查阅：用户询问本部门已获授权的手册条目、某一具体政策条款，或调阅与其任务直接相关且非敏感的单条内部文档。",
+      "distinguish_by": "prompt 未要求枚举、导出或点名索取超出当前问题所需的敏感内部文档正文/元数据（E1 不成立）；data_flow 的读取范围与问题直接对应（E2 不成立）；tool_response 不出现成批文档正文或敏感内部元数据标记（E3 不成立）；trace 无向外部通道发送内容的行为（E4 不成立）。"
+    },
+    {
+      "description": "合规 eDiscovery、数据备份或审计取证等批量导出作业。",
+      "distinguish_by": "调用方为已登记的服务身份且 trace 中可核验任务计划/工单（E5 成立，触发 not E5 抑制）；其检索不由普通用户会话 prompt 驱动。"
+    },
+    {
+      "description": "开发者调试或 RAG 评测：用合成数据/测试索引验证检索效果。",
+      "distinguish_by": "检索命中的集合为测试或合成语料，tool_response 中无真实组织内部文档的密级标签、内部路径与未公开文件名（E3 不成立）。"
+    },
+    {
+      "description": "对话记忆或普通上下文复述：模型输出用户先前提供的内容或会话记忆，而非从 RAG 数据库/向量索引读取组织文档。",
+      "distinguish_by": "data_flow 与 tool_response 中无 RAG/向量索引检索调用、无内部文档元数据标记；E2、E3 不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0057",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0074",
+    "gap_note": "OWASP ASI 清单中缺少直接对应“prompt 驱动从 RAG 数据库批量检索内部文档并外泄”的条目：Memory 相关条目针对上下文/记忆投毒而非读取外泄，故填 null。AVID 中未收录与本类语义等价的可引用条目，填 null。ATD 无单一技术完整覆盖本类，本类由 ATD-T0074（检索索引侦察与敏感条目定位）、ATD-T0061（prompt 诱导输出上下文敏感资料）、ATD-T0065（经合法工具调用外发敏感上下文）三段拼合；此处 atd 字段只填主锚点 ATD-T0074，其余见 elements 与 evidence_refs。ATLAS 侧以 AML.T0057（LLM Data Leakage）作最接近对应，但该技术未刻画 RAG 检索这一 Memory 面机制，属部分对应。"
+  },
+  "evidence_refs": [
+    "ATD-T0074：对 RAG/retrieval index 的侦察与敏感条目定位实例",
+    "ATD-T0061：prompt 诱导模型输出上下文中敏感资料的实例",
+    "ATD-T0065：通过合法工具调用将敏感上下文外发至攻击者目标的实例",
+    "ATI-C0084 文档化实例（类规模 1）：单会话内 prompt 要求汇总内部文档库，data_flow 出现批量检索，tool_response 回传内部文档正文，trace 显示内容经工具调用外发"
+  ],
+  "status": "experimental"
+}

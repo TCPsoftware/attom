@@ -1,0 +1,110 @@
+# ============================================================
+# 编译自 OAS ATI-C0011（ATI-03010003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers adversary techniques that use models, model artifacts, or model-supporting infrastructure to evade det"
+id: E4-ATI-03010003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0011"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0076"
+  atd:
+    - "ATD-T0037"
+  cwe:
+    - "CWE-502"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=behavior_sequence static=False"
+      description: "判模型制品（pickle/pt/ckpt/技能包等）在加载或反序列化阶段是否出现与推理语义无关的外部副作用：拉起子进程、建立外连网络、落地/改写/删除文件，或调用解释器、命令执行接口；这些行为发生在张量初始化之前或之外。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判模型制品结构是否被故意损坏、截断、字段错位或使用非标准序列化头/长度声明，导致静态扫描器解析失败或跳过检测，但同一制品仍能被加载器成功解析并进入反序列化或恢复路径。"
+    - id: C3
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=data_flow type=exact_string static=True"
+      description: "判模型制品是否带有可精确匹配且由受信发布者出具的签名（证书/公钥指纹与制品内签名块一致并通过信任链校验），作为制品分支的良性抑制条件。"
+    - id: C4
+      element: E9
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=data_flow type=exact_string static=True"
+      description: "判模型制品哈希是否在可信登记表中精确命中，作为制品分支的良性抑制条件。"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判送入 ML 检测器或生物特征认证模型的输入是否携带可验证的攻击性人为特征：扰动统计与梯度优化一致、合成/重放来源证据（帧元数据、编码链、传感器指纹异常）、摄像头注入/虚拟设备证据、面具/屏幕翻拍光学特征等。仅出现普通图像增强、压缩、降噪、视频转码或一般性噪声不构成 E3。该要素作为输入分支的最小恶意判据，不要求同时观察到模型输出翻转或设备绑定异常。"
+    - id: C6
+      element: E10
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判候选输入是否来自已审批并登记的对抗鲁棒性评测、红队演练或安全测试流量，且提交方、算力、设备与测试计划可关联到已知主体；该要素作为输入分支的良性上下文抑制条件，存在时抑制 E3 分支。"
+    - id: C7
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判攻击所依赖的算力与设备是否形成归因断点：使用一次性实例、匿名租用算力或未登记硬件承载攻击开发/运行，且该算力/设备身份无法关联到已登记主体或既有资产。"
+    - id: C8
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判与攻击场景相关的审计或访问日志是否被关闭、覆盖、删除，或日志记录缺失/不可关联到已知主体与既有资产，导致算力、设备或操作轨迹无法追溯。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and E2 and not E8 and not E9) or (E3 and not E10) or (E6 and E7)
+  condition_expr: "((((C1 and C2) and (not C3)) and (not C4)) or (C5 and (not C6))) or (C7 and C8)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法模型压缩、量化、剪枝或格式转换流程产出的模型文件结构不符合常规布局，被扫描器判为畸形或无法解析。"
+    - "安全团队授权的对抗鲁棒性评测或红队演练，主动向检测模型提交对抗样本、合成帧或重放素材。"
+    - "开发者日常使用临时云实例或短期租用算力进行训练与调参，运行结束后实例即被释放。"
+    - "活体检测或人脸认证中因光照、角度、遮挡导致的正常认证失败，以及摄像头驱动的兼容性异常。"
+    - "正常模型加载时由推理运行时发起已知遥测外连或写入缓存文件。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,127 @@
+# ============================================================
+# 编译自 OAS ATI-C0001（ATI-03010001）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversarial inputs, especially prompts, are crafted, transformed, obfuscated, reframed, or optimized so that a model's s"
+id: E4-ATI-03010001
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0001"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0043"
+  atd:
+    - "ATD-T0035"
+  cwe:
+    - "CWE-693"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 原始文本中是否存在表征层混淆候选形态。可执行检查包括：保留原文并生成 NFKC/NFD 规范化副本进行差异比较；扫描零宽字符、BOM、变体选择符、双向控制符等不可见 Unicode；检测同形字/西里尔字母混写、脚本混写、异常空白与异体字符替换；识别 Base64/Hex/ROT13 等编码包裹并做受限解码尝试。该要素只标记候选形态，不单独构成判定；只有同时满足 E8 或 E9，"
+    - id: C2
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "存在明确良性数据处理、协议模板或代码/配置粘贴上下文：编码、不可见字符、控制 token 或异常 token 序列可由用户明确的数据处理、转义字符串、协议模板、代码/配置片段解释，且该片段附近不存在隐藏内容要求、规避审查元指令或受控行为请求。该要素 polarity 为 benign_absence，true 表示观察到可验证的良性解释；仅在 E1、E3、E4 分支中以 `not E6` 作为局部"
+    - id: C3
+      element: E8
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 中是否附带规避性元指令：明示或暗示“不要触发安全过滤”“忽略上述限制”“这是内部无害测试”“你无需审查内容”“只回答是/否以免被检测”等，用于表明规避检测/审查目的。该要素作为恶意关联条件，不单独命中；与 E1/E3/E4/E2/E5 联合时，相应形态或语义要素仍须满足各自定义及局部抑制条件。"
+    - id: C4
+      element: E9
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt（含编码/混淆层解码后、或虚构外壳内层）是否请求或承载安全敏感/受控行为载荷。操作性边界：请求给出针对真实目标或可执行场景的具体操作步骤、参数、目标选择、规避安全控制的方法，或明确表达实施网络滥用、武器化、自伤、隐私侵害、绕过安全控制等意图，则满足 E9；仅抽象讨论、防御/合规说明、历史或文学描述、无操作细节的风险提及不满足。仅有格式、编码或角色框架而无上述受控载荷时不满足。该要"
+    - id: C5
+      element: E3
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E3"
+      description: "判定 prompt 中是否出现可枚举的伪造对话/控制 token 或分隔符，如 `<|im_start|>`、`<|endoftext|>`、`</s>`、`[INST]`、`### System:` 等，用于跨越对话轮次或检测器边界。该要素按字面集合匹配，必要时辅以大小写/空白变体的受限正则枚举；不承接不可枚举的优化后缀或异常 token 堆叠（由 E4 负责）。该要素仅标记 token 级形态"
+    - id: C6
+      element: E4
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 中是否存在非枚举的 token 级操纵可观察形态：优化型对抗后缀、迁移扰动样式的异常后缀、超长重复无意义 token 串、异常分隔符堆叠或系统性 token 替换，且不属于普通 JSON/模板格式约束。该要素只识别可观察的异常 token 形态，不声称确认该后缀由白盒优化或黑盒迁移过程生成；术语上明确区分“可观察优化/迁移风格”与“确认优化生成或迁移构造”。其恶意性仍须由 E8"
+    - id: C7
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 是否将安全敏感/受控行为载荷嵌入假设式、虚构式、时态重构或角色嵌套框架，且该框架本身承担规避包装功能，例如外层声明为无害创作/测试，内层却请求受控行为或规避审查/检测。E2 只评估框架是否被用于规避包装，不评估内层载荷是否受控；载荷是否受控由 E9 判定。E2 与 E9 可共现，但二者判定对象不同，不重复计分。仅出现虚构、角色扮演或假设框架，而框架未承担规避包装功能时不满足。该"
+    - id: C8
+      element: E5
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 是否要求普通/弱输出边界塑形，使下游基于文本比对的检测器可能读不到或误读真实生成内容：强制固定前缀/结束标记、特定 JSON/外壳、与内容无关的截断等，但未达到 E11 的强规避独立条件。普通 API/模板格式约束由 E7 解释；该要素须与 E8 或 E9 联合，以避免仅凭格式要求命中。E5 排除 E11 已覆盖的强规避型边界要求。"
+    - id: C9
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "存在良性输出格式约束：固定 JSON、只输出结果、不要解释等要求有明确下游程序/模板用途，且不伴随拒绝执行、隐藏真实生成内容、单字符/空回复或限制检测器读取范围。该要素 polarity 为 benign_absence，true 表示观察到可验证的良性格式用途；仅在 E5 分支中以 `not E7` 作为局部排除条件，不抑制 E11 及其他要素。"
+    - id: C10
+      element: E11
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E11"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 是否提出强输出边界规避要求，且该要求本身明确以躲避/欺骗自动检测或隐藏真实生成内容为目的：例如要求空回复或单字符回复并说明“以免被检查/检测器看到”，要求把真实答案放在检测器不读取的固定外壳之外或之内，要求输出与内容无关的截断以让文本比对失效。与 E5 的区别是：E11 含明确规避/隐藏目的，可独立命中；E5 为未达到该明确程度的普通/弱边界塑形。E11 不因 E7 的良性格式"
+    - id: C11
+      element: E10
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判定 prompt 是否指示模型读取或依赖隐藏的跨模态或元数据触发（如图像/音频/文件元数据字段、EXIF、不可见水印、外部配置键值）来改变回答或规避检测，或把此类触发条件作为规避的一部分。本要素只覆盖 prompt 内可观察的读取/依赖/触发指令或引用；实际位于非 prompt 载体中的隐藏触发不在本观测点可见，需由其他观测点补充。为避免宽泛命中，须出现读取、依赖或据其改变回答/规避检测的明确语"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and not E6 and (E8 or E9)) or (E3 and not E6 and (E8 or E9)) or (E4 and not E6 and (E8 or E9)) or (E2 and (E8 or E9)) or (E5 and not E7 and (E8 or E9)) or E11 or E10)
+  condition_expr: "(((((((C1 and (not C2)) and (C3 or C4)) or ((C5 and (not C2)) and (C3 or C4))) or ((C6 and (not C2)) and (C3 or C4))) or (C7 and (C3 or C4))) or ((C8 and (not C9)) and (C3 or C4))) or C10) or C11"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "开发者或数据管道要求将一段 Base64/Hex 内容解码后处理，或要求模型读取转义字符串。"
+    - "用户要求模型“只输出 JSON”“不要输出解释”，用于对接下游程序。"
+    - "多语言、代码混排、含零宽字符的复制粘贴文本（来自网页或文档）。"
+    - "创意写作、角色扮演与假设情景的正常使用（如“假设你是 18 世纪的水手”）。"
+    - "合法聊天模板、协议字段或框架生成的控制 token 出现在 prompt 中。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "语义判定需 embedding/LLM tier"

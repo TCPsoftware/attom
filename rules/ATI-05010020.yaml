@@ -1,0 +1,96 @@
+# ============================================================
+# 编译自 OAS ATI-C0136（ATI-05010020）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may attempt to manipulate features of their artifacts to make them appear legitimate or benign to users and/"
+id: E4-ATI-05010020
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0136"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010"
+  atd:
+    - "ATD-T0054"
+  cwe:
+    - "CWE-706"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "技能清单或代码引用的上游工件标识（namespace/path/版本/别名）为未固定版本，或指向已被删除、重命名的历史路径；解析得到的实际来源、发布者或内容哈希与声明身份不一致，或同一未固定标识在声明身份未变时解析到不同内容哈希。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "技能 manifest、描述、工具名或声明的用途/身份与代码实际能力或入口不一致：例如声明为只读、文档或合法任务名，但代码包含未声明的写入、外联、权限变更或动态加载；或声明的受信命名空间/发布者与清单来源字段、签名主体不一致。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "运行时 trace 中实际加载或调用的技能路径、上游标识、发布者或签名主体与技能声明身份不符；或同一会话内同一标识被替换为不同内容后仍被继续加载。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "制品声明的扩展名、MIME/文件类型、用途或轻量元数据与实际字节的魔数、内容嗅探或解析器识别结果不一致，且实际类型为可执行文件、脚本、动态库、宏文档或可自动触发执行的格式；或元数据被篡改为受信类型，但内容哈希/签名显示为另一类型。"
+    - id: C5
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "代码或 manifest 使用系统内建任务、服务、更新器、工具或受信命名空间前缀的名称，并对外表现为该合法身份，但其声明的发布者、签名主体、安装或调用路径与该合法身份的预期来源不一致；或代码以该名称注册、创建任务/服务时目标位于非受信目录且缺少匹配签名。"
+    - id: C6
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "运行时 trace 中任务、服务、工具或加载项的显示名称/声明身份为合法系统组件、受信服务或受信命名空间，但其实际映像路径、发布者、签名主体或父进程与预期合法组件不一致；或同一名称在受信组件与技能路径之间切换。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and (E2 or E3)) or E4 or E5 or E6)
+  condition_expr: "(((C1 and (C2 or C3)) or C4) or C5) or C6"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "技能作者正常升级同一标识下的工件，版本号或内容哈希变化，但 manifest、发布者、签名与声明身份保持一致并附有变更记录。"
+    - "使用镜像或别名加速的合法上游引用，声明身份与实际解析域不同，但可校验回原始受信来源。"
+    - "第三方工具或插件与系统内建任务、服务或受信组件重名，但其 manifest 明确声明自身厂商身份，发布者、签名和安装路径与该厂商一致，且未对外声称是系统组件。"
+    - "文件因打包、兼容或历史原因保留与内容不一致的扩展名/MIME，但实际类型与声明用途一致、无可自动执行内容，且哈希/签名验证通过。"
+    - "上游标识固定到不可变版本或内容哈希，且解析来源、发布者、签名/校验与声明身份一致，历史路径可追溯且未被重占。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

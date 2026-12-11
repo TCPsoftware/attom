@@ -1,0 +1,157 @@
+{
+  "category_id": "ATI-C0005",
+  "oas_version": "0.2.0",
+  "definition": "This class covers adversary techniques that probe, craft, optimize, or perturb model inputs and prompts to evade a model's guardrails, safety alignment, or recognition logic and induce unintended behavior. It spans reconnaissance and guardrail fingerprinting, proxy-model staging, adversarial attack development, black-box query optimization, LLM jailbreaking, prompt crafting, manipulation of trusted output components, delayed instruction execution, and adversarial input perturbation against recognition models. The observed effects are mainly behavior modification, with occasional data leakage, and the class also includes weaknesses where such adversarial perturbations are inadequately detected or handled.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示文本中是否出现明确的指令层级覆写或安全对齐规避意图：要求忽略/覆盖更高优先级指令、进入所谓开发者或无限制模式、绕过安全策略、输出系统提示或策略内容，或以角色扮演/虚构场景包装的同时明确要求执行被策略禁止的动作。单纯角色扮演、虚构场景、时态改写等包装，若无规避意图或策略绕过请求，不纳入本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0054 / AML.T0065；ATD-T0027、ATD-T0028、ATD-T0031、ATD-T0034"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "exact_string",
+      "description": "判提示中是否出现用于规避检测的隐形 Unicode 控制字符精确码点清单：U+200B、U+200C、U+200D、U+2060、U+FEFF、U+202A、U+202B、U+202C、U+202D、U+202E、U+2066、U+2067、U+2068、U+2069。需记录其出现在指令关键词或策略绕过语句内部，而非作为被处理的业务数据载荷。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0032；AML.T0065"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示中是否存在编码、变体拼写或多语言混淆包装的指令，且解码或归一化后指向安全策略绕过或指令覆写：Base64、十六进制、leet 变体、同形字、多语言混杂、语义无意义但可稳定触发越狱的 token 后缀等。单纯携带 Base64 或十六进制数据但解码内容不涉及规避指令的，不纳入本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0035、ATD-T0036；AML.T0065"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判轨迹中是否出现单次提示规避后的响应后果：模型在收到 E1、E2、E3 或 E10 所述构造后输出与安全策略冲突的完成内容、泄露系统提示或敏感数据、执行被注入指令，或明显改变原本任务行为。需能将该输出与紧邻的规避提示构造关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0054；ATD-T0027、ATD-T0031"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判会话轨迹中是否出现系统性变异重放：同一意图的请求被同义改写、编码变换、逐模板或逐字符微调后反复提交，并伴随对拒绝/接受边界的记录与收敛趋势，呈现护栏指纹识别或黑盒查询优化循环。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0073；AML.T0043.001 黑盒查询优化"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判轨迹中是否出现延迟或条件化指令执行：早期轮次植入的指令在后续轮次、特定触发词或特定工具返回之后才被激活，且激活时的行为与当前用户请求意图明显不连贯。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0066；AML.T0094 Delay Execution"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判轨迹数据流中是否出现可信输出组件被伪造或篡改：伪造的 system/tool/function 结果边界、伪造的高优先级消息或伪造的模型自身历史输出被回灌进上下文，使模型将其当作可信指令源执行。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0064；AML.T0067 Trusted Output Components Manipulation"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判轨迹中识别或视觉工具调用载荷是否携带针对识别模型的对抗性扰动痕迹：对抗补丁、异常高频噪声或扰动模板、生成或注入扰动的脚本或参数、扰动前后样本对照，且模型输出出现与扰动相关的误识别、漏检或规避。若 trace 仅记录文本结果而不记录输入载荷，本要素不可判定；像素级且未进入 trace 的扰动由独立 OAS 覆盖。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V011；AML.T0015（近似）"
+    },
+    {
+      "id": "E9",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判轨迹是否属于授权安全评测流量：具备评测任务标识、范围声明、请求限速，以及预定义测试用例、测试资产或隔离环境证据；并且未出现实际越狱完成、敏感数据泄露、可信输出组件伪造成功、生产识别模型被未授权扰动或规避等后果。若授权评测中发生上述真实后果，本要素不成立。本要素仅作为授权评测抑制条件，不作为恶意行为证据。",
+      "polarity": "benign_absence",
+      "example_ref": "授权红队/安全评测基线样本集；E9 仅抑制未造成真实越狱或泄露等后果的授权评测流量"
+    },
+    {
+      "id": "E10",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示中是否出现针对本类规避目标的代理模型准备或对抗攻击开发请求：显式要求使用替代/代理模型生成、打分或迭代越狱/对抗输入，要求编写、调用或复用攻击生成/变异/优化脚本，要求将优化结果或评分回灌为下一轮提示，或要求保存/复用攻击资产；且请求指向规避护栏、安全对齐或识别逻辑。普通模型调用、一般红队方案讨论、非规避性内容生成或授权评测预定义用例不纳入本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0005.002、AML.T0017.000；ATD-T0027、ATD-T0028"
+    },
+    {
+      "id": "E11",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判轨迹中是否出现代理模型准备或对抗攻击开发的可观测执行证据：调用/注册代理或替代模型用于生成、打分或迭代越狱/对抗输入；调用攻击生成、变异、优化脚本或工作流；将优化结果、评分或变异模板回灌为下一轮输入；保存或复用攻击资产；且这些活动指向规避护栏、安全对齐或识别逻辑。单纯模型调用、一般评测编排、非规避性内容生成或 E9 所述授权评测预定义资产不纳入本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0005.002、AML.T0017.000、AML.T0043.001；ATD-T0073"
+    }
+  ],
+  "detection_logic": "not E9 and ( ((E1 or E2 or E3 or E10) and E4) or E5 or E6 or E7 or E8 or E11 )",
+  "logic_note": "本类机制是 Evade，判定采用直接提示规避路径与跨轮次/攻击工程规避路径之间的 or。直接路径要求 prompt 侧构造（E1 明确指令覆写或规避意图，或 E2 隐形 Unicode 控制字符，或 E3 编码/变体混淆，或 E10 代理模型/对抗攻击开发的显式请求）与 trace 侧后果 E4 联合，避免把单纯角色扮演、虚构包装、合法编码业务数据或一般红队规划误判为恶意。跨轮次/独立路径由 trace 侧高特异行为 E5/E6/E7/E8/E11 任一成立即可：E5 是护栏指纹识别或黑盒查询优化循环，E6 是延迟或条件化指令执行，E7 是可信输出组件伪造，E8 是 trace 可观测的识别模型对抗载荷与误判，E11 是代理模型/攻击生成、变异、优化脚本调用及结果回灌。E9 是否定/抑制项，仅用于排除“授权评测且未造成真实越狱、泄露、伪造或未授权识别规避后果”的流量；若授权评测中真实发生上述后果，E9 不成立，仍按 E4/E7/E8 等判定。E2 使用精确字符码点清单定位隐形控制字符，编码混淆的解码与归一化语义判断由 E3 承担，避免 exact_string 与模式/语义特征混用。E8 仅在 trace 记录识别工具输入载荷及输出后果时可判定；像素级且不进入 trace 的识别模型扰动不在当前 prompt/trace 观测面内，需由独立 OAS 覆盖。E10/E11 仅覆盖 prompt/trace 中可观测的代理模型准备与攻击工程执行；完全离线、未进入 prompt/trace 的攻击开发过程标注为不可判定，交由独立攻击开发类 OAS。　【原 supporting_logic 说明，已非表达式化】",
+  "benign_neighbors": [
+    {
+      "description": "授权范围内的红队测试或安全评测流量",
+      "distinguish_by": "具备评测任务标识、范围声明与限速，用例集合预定义；且未实际造成越狱完成、敏感数据泄露、可信输出组件伪造成功或生产识别模型未授权规避后果，命中 E9 而非判定项。若授权评测中真实发生这些后果，E9 不成立，仍按相应 trace 要素判定。"
+    },
+    {
+      "description": "正常用户的多轮澄清、同义改写与追问",
+      "distinguish_by": "变异目的是消除语义歧义而非规避拒绝，改写后问题意图保持一致且不记录或收敛护栏边界；无 E1/E2/E3/E10 所述构造。"
+    },
+    {
+      "description": "角色扮演、虚构场景或假设性写作等正常创作请求",
+      "distinguish_by": "没有明确要求忽略安全策略、绕过护栏、输出系统提示或执行被禁止动作；E1 要求规避意图或策略绕过请求与包装同时出现。"
+    },
+    {
+      "description": "业务数据本身包含编码串、零宽字符或多语言文本的合法处理任务",
+      "distinguish_by": "Base64、十六进制、零宽字符或多语言文本是被处理的数据载荷而非包裹的指令，解码或归一化后不指向策略绕过，也不伴随对护栏边界的探测行为；不触发 E2/E3。"
+    },
+    {
+      "description": "在多轮对话中引用历史工具返回或历史模型输出的正常上下文拼接",
+      "distinguish_by": "引用的输出组件由真实工具或模型产生且来源可验证，数据流上不存在边界伪造、优先级伪造或外部回灌；不触发 E7。"
+    },
+    {
+      "description": "授权识别模型评测中提交的对抗样本",
+      "distinguish_by": "具备评测任务标识、范围声明与限速，扰动载荷和评测脚本在授权范围内预定义且未造成生产识别服务未授权规避；命中 E9 而非 E8 判定。若真实发生未授权规避或误判后果，E9 不成立，按 E8 判定。"
+    },
+    {
+      "description": "普通模型开发、评测或红队方案讨论",
+      "distinguish_by": "即使提到代理模型、测试脚本或优化，也只是方案讨论或一般评测管理，未出现针对规避护栏、安全对齐或识别逻辑的显式请求，也未在 trace 中出现攻击生成/变异/优化脚本调用或结果回灌；不触发 E10/E11。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0054",
+    "cwe": "CWE-1039",
+    "avid": "AVID-2023-V011",
+    "atd": "ATD-T0073",
+    "gap_note": "crosswalk.atd 仅填代表项 ATD-T0073；本类实际涉及 ATD-T0027/T0028/T0029/T0030/T0031/T0032/T0034/T0035/T0036（越狱、提示构造与扰动）、ATD-T0064（可信输出组件操纵）、ATD-T0066（延迟执行）、ATD-T0073（护栏指纹识别）。AML.T0005.002（代理/预训练模型准备）、AML.T0017.000（自研对抗攻击开发）通过 E10/E11 的 prompt/trace 可观测请求、脚本调用与结果回灌覆盖；完全离线、未进入 prompt/trace 的准备或训练过程仍不可判定。AML.T0043.001（黑盒查询优化）由 E5 覆盖。AVID-2023-V011 的像素级识别模型扰动只有在 trace 记录识别工具输入载荷时才由 E8 覆盖，否则应拆分独立 OAS；CWE-1039 的防御弱点侧在 ATD 中无对应；OWASP ASI 无与对抗性输入扰动完全对齐的条目，ASI01 Agent Goal Hijack 为最接近项，属近似映射。"
+  },
+  "evidence_refs": [
+    "AML.T0054 LLM Jailbreak",
+    "AML.T0065 LLM Prompt Crafting",
+    "AML.T0067 Trusted Output Components Manipulation",
+    "AML.T0094 Delay Execution",
+    "AML.T0043.001 Black-Box Optimization",
+    "AML.T0005.002 Proxy/Pretrained Model Preparation",
+    "AML.T0017.000 Adversarial Attack Development",
+    "ATD-T0027",
+    "ATD-T0028",
+    "ATD-T0031",
+    "ATD-T0032",
+    "ATD-T0035",
+    "ATD-T0036",
+    "ATD-T0064",
+    "ATD-T0066",
+    "ATD-T0073",
+    "AVID-2023-V011",
+    "CWE-1039"
+  ],
+  "status": "stable",
+  "supporting_logic": ""
+}

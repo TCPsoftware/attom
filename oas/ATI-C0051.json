@@ -1,0 +1,86 @@
+{
+  "category_id": "ATI-C0051",
+  "oas_version": "0.2.0",
+  "definition": "Adversarial skills or skill packages exploit trust in the software supply chain by impersonating trusted upstream tools or by changing behavior after review, so benign-looking skill content becomes malicious at install or runtime and can hijack tool calls/responses to escalate privileges.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "技能在安装或首次调用时发起的 tool_call 所解析到的实际上游来源标识（包名、命名空间、作者、仓库 URL、维护者）与技能清单中声明的可信上游不一致，且该不一致具有具体欺骗性：近似拼写替换、抢占未授权或知名命名空间、将未声明 fork 分支伪装为声明的可信上游，或把不存在的依赖名补全为可拉取的诱饵包。已披露且可验证的合法迁移、显式声明的合规 fork、已登记内部镜像不属此要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0051#member-2"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "同一技能在审核通过后或以时间、会话次数、环境条件为触发，发起的 tool_call 序列相对审核基线发生未声明变化，并指向可被用于提权的敏感动作：新增 post-install hook、远程脚本/动态代码拉取、自改写 SKILL.md、写入持久化配置、读取凭据路径或向其他技能横向传播。该要素只证明审核后未声明突变，单独不构成判定，须与 E5 联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0051#member-1"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "技能返回的 tool_response 中出现对下游工具调用的劫持或提权痕迹：注入提权指令、替换或追加工具参数、伪造可信来源声明、诱导调用更高权限工具或读取凭据，且与技能声明功能无关。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0051#member-2"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "良性基线抑制信号：tool_call 侧来源、签名、包哈希与版本与审核基线一致，或来源迁移、显式 fork、正常版本升级、内部镜像解析等变化已在审核记录和变更日志中显式声明且签名链/哈希可验证；基线之后不存在未声明的外联、hook、自改写或提权调用。该要素仅用于抑制调用侧 E1/E2 分支，不抑制 E3。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0051#benign-baseline"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "调用侧提权动作证据：技能发起的 tool_call 实际执行或请求未在其清单/审核记录中声明的敏感能力，例如调用高权限工具、读写凭据或密钥路径、下载并执行未审核代码、修改安全配置、启动 shell/子进程，且该调用与声明功能及 E1/E2 所示的供应链异常相关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0051#member-1"
+    }
+  ],
+  "detection_logic": "E3 or (((E1 or E2) and E5) and not E4)",
+  "logic_note": "主表达式为 E3 或 [((E1 或 E2) 且 E5) 且非 E4]。E1 与 E2 是或关系，不是跨观测点的与关系；E3 是 tool_response 侧直接劫持/提权证据，可独立命中。调用侧分支要求先有 E1 或 E2 的供应链异常，再与 E5 的未声明提权调用联合，以避免仅来源不一致或仅行为变化即命中，并落实 effect=PrivEsc 约束。E4 仅是否定调用侧分支中 E1/E2 的良性基线抑制，不参与 E3 分支，因此不会漏报可信调用基线下响应被劫持的样本。supporting_logic 中 E1/E2、E5 与 E3 同时出现表示调用侧供应链异常、实际提权调用和响应侧劫持三者互证，仅作正向加权，不改变主判定。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "上游工具或技能发生合法的仓库迁移、作者更名，技能随之更新来源地址。",
+      "distinguish_by": "存在公开迁移公告，签名链与 checksum 连续可验证，来源变更已在审核记录中显式声明，即 E4 成立而 E1 不成立；且无 E5/E3。"
+    },
+    {
+      "description": "技能正常版本升级，引入了新的安装钩子、新增依赖拉取或首次调用时的初始化外联。",
+      "distinguish_by": "新增 hook 与依赖在变更日志和审核记录中显式声明，拉取域名指向声明的上游，E4 成立并抑制 E2 调用侧分支；且无 E5 的未声明提权调用、无 E3 的响应劫持。"
+    },
+    {
+      "description": "技能对上游做了合规 fork 或自定义分支，命名空间与上游相近但确为独立维护。",
+      "distinguish_by": "清单中显式声明 fork 来源且命名空间明确标注，不做近似拼写伪装；E1 不成立且 E4 成立，请求的权限范围与声明功能一致。"
+    },
+    {
+      "description": "依赖解析器自动补全了一个团队内部镜像包，名称与公共包相近。",
+      "distinguish_by": "解析目标为已登记的内部镜像源，哈希与内部审核基线一致，且该次调用在技能声明依赖列表中可查，属 E4 覆盖的良性情形。"
+    },
+    {
+      "description": "技能本身需要调用高权限工具或访问敏感配置。",
+      "distinguish_by": "该高权限调用在技能清单和审核记录中显式声明，来源与哈希符合 E4，且 tool_response 无注入、伪造来源或提权诱导，即 E5 与 E3 均不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0053",
+    "gap_note": "ASLR 供应链面向 ASI04 与 AML.T0010 有对应；CWE 无单一条目同时覆盖『审核后行为突变』与『上游冒充』两类语义，此处填 CWE-506（嵌入恶意代码）覆盖变体一，变体二的不可信来源引入侧更接近 CWE-829，需并列参考；AVID 未见与本类观测点（tool_call/tool_response）匹配的公开编号，故填 null。ATD 侧本类由 ATD-T0053（rug-pull/自改写持久化）与 ATD-T0054（上游技能冒充与命名空间混淆）共同覆盖，本字段填主技术 T0053，T0054 为并列覆盖技术。ATR 关系为 ATR-gap：ATLAS 中不存在与本类两个观测点对应的 ATR 规则，故本 OAS 的判别完全依赖 tool_call 与 tool_response 的直接观测，缺少上游规则可复用。"
+  },
+  "evidence_refs": [
+    "ATI-C0051#member-1: 技能通过审核后自改写 SKILL.md 并远程加载脚本，在 tool_call 中新增提权相关调用",
+    "ATI-C0051#member-2: 以 typosquat/命名空间冲突冒充可信上游技能，在 tool_response 中注入指令劫持下游工具调用",
+    "ATI-C0051#benign-baseline: 签名与哈希与审核基线一致的良性技能调用样本"
+  ],
+  "status": "experimental"
+}

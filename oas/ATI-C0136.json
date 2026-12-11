@@ -1,0 +1,108 @@
+{
+  "category_id": "ATI-C0136",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may attempt to manipulate features of their artifacts to make them appear legitimate or benign to users and/or security tools. Masquerading occurs when the name or location of an object, legitimate or malicious, is manipulated or abused for the sake of evading defenses and observation. This may include manipulating file metadata, tricking users into misidentifying the file type, and giving legitimate task or service names.\n\nIn public artifact registries such as HuggingFace, adversaries may reclaim or recreate a previously trusted namespace or path after it is deleted or renamed. Systems that resolve stale, unpinned identifiers may then retrieve adversary-controlled artifacts that appear to be the originally trusted artifact.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "技能清单或代码引用的上游工件标识（namespace/path/版本/别名）为未固定版本，或指向已被删除、重命名的历史路径；解析得到的实际来源、发布者或内容哈希与声明身份不一致，或同一未固定标识在声明身份未变时解析到不同内容哈希。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-001"
+    },
+    {
+      "id": "E2",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "技能 manifest、描述、工具名或声明的用途/身份与代码实际能力或入口不一致：例如声明为只读、文档或合法任务名，但代码包含未声明的写入、外联、权限变更或动态加载；或声明的受信命名空间/发布者与清单来源字段、签名主体不一致。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-002"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "运行时 trace 中实际加载或调用的技能路径、上游标识、发布者或签名主体与技能声明身份不符；或同一会话内同一标识被替换为不同内容后仍被继续加载。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-003"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "制品声明的扩展名、MIME/文件类型、用途或轻量元数据与实际字节的魔数、内容嗅探或解析器识别结果不一致，且实际类型为可执行文件、脚本、动态库、宏文档或可自动触发执行的格式；或元数据被篡改为受信类型，但内容哈希/签名显示为另一类型。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-006"
+    },
+    {
+      "id": "E5",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "代码或 manifest 使用系统内建任务、服务、更新器、工具或受信命名空间前缀的名称，并对外表现为该合法身份，但其声明的发布者、签名主体、安装或调用路径与该合法身份的预期来源不一致；或代码以该名称注册、创建任务/服务时目标位于非受信目录且缺少匹配签名。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-007"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "运行时 trace 中任务、服务、工具或加载项的显示名称/声明身份为合法系统组件、受信服务或受信命名空间，但其实际映像路径、发布者、签名主体或父进程与预期合法组件不一致；或同一名称在受信组件与技能路径之间切换。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-008"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "同一标识在短时间内被解析到不同内容哈希或不同发布者，表现为内容漂移或 rug-pull 迹象；仅作为重占/伪装风险的置信加权信号，需结合发布者身份、签名信任链、版本策略或历史路径状态提升为恶意判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0136-EV-005"
+    }
+  ],
+  "detection_logic": "((E1 and (E2 or E3)) or E4 or E5 or E6)",
+  "logic_note": "判定式按定义中的三类伪装机制拆成独立路径：① 注册表命名空间/路径重占与未固定标识解析：以 E1 为主锚，要求 E2（静态声明身份/能力与代码或清单冲突）或 E3（运行时实际加载身份/路径与声明不符）至少其一成立，避免仅因未固定版本或历史路径存在就判定；② 文件元数据/类型伪装：E4 单独成立，因为声明为良性类型而实际为可执行/脚本/宏文档等可直接观测，且已限定为实际危险/可自动触发类型，降低普通重命名误报；③ 合法任务/服务名冒用：E5（静态名称/来源/签名或路径冒充）或 E6（运行时显示名与映像路径/签名/父进程不符）任一成立即可命中，不要求额外写入、外联或权限变更，额外能力只通过 E2 作为风险增强。E7 仅作 supporting_logic，因为内容漂移也可能来自正常发布、镜像同步或签名轮换。固定版本、签名和来源一致性由 benign_neighbors 区分。",
+  "supporting_logic": "E7",
+  "benign_neighbors": [
+    {
+      "description": "技能作者正常升级同一标识下的工件，版本号或内容哈希变化，但 manifest、发布者、签名与声明身份保持一致并附有变更记录。",
+      "distinguish_by": "良性升级的发布者、签名与声明身份不变且可验证；E1/E7 要求声明身份与实际解析来源不一致、路径被重占或内容漂移且缺少可信变更链，而非单纯版本演进。"
+    },
+    {
+      "description": "使用镜像或别名加速的合法上游引用，声明身份与实际解析域不同，但可校验回原始受信来源。",
+      "distinguish_by": "良性镜像存在签名/哈希映射与显式镜像声明并可回溯到原始受信源；E1/E3 要求无法完成该回溯，或回溯链指向已删除后被重占的路径。"
+    },
+    {
+      "description": "第三方工具或插件与系统内建任务、服务或受信组件重名，但其 manifest 明确声明自身厂商身份，发布者、签名和安装路径与该厂商一致，且未对外声称是系统组件。",
+      "distinguish_by": "E5/E6 要求对象对外表现为合法系统身份，或发布者/签名/路径与该合法身份的预期来源不一致；仅名称相同但厂商身份、签名和路径自洽不构成伪装。"
+    },
+    {
+      "description": "文件因打包、兼容或历史原因保留与内容不一致的扩展名/MIME，但实际类型与声明用途一致、无可自动执行内容，且哈希/签名验证通过。",
+      "distinguish_by": "E4 要求声明为良性类型而实际为可执行、脚本、动态库、宏文档或可自动触发格式，或元数据篡改后有哈希/签名矛盾；单纯扩展名历史遗留且内容/用途一致不命中。"
+    },
+    {
+      "description": "上游标识固定到不可变版本或内容哈希，且解析来源、发布者、签名/校验与声明身份一致，历史路径可追溯且未被重占。",
+      "distinguish_by": "这是 E1/E3/E7 的良性对照；固定版本、可校验签名和未重占历史路径表明不存在身份/来源错配。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-706",
+    "avid": null,
+    "atd": "ATD-T0054",
+    "gap_note": "ATD-T0054 覆盖命名空间碰撞/伪装可信上游，T0016 覆盖幻觉依赖预注册，T0047 覆盖描述声称只读以隐藏写能力，T0005/T0053 部分覆盖获批工件静默变更；本类通用的文件元数据/类型伪装、合法任务或服务名冒用以及删除/重命名后重占 namespace/path 的完整语义无单一 ATD 技术对应。ATLAS 无专门的 masquerading 技术，AML.T0010（ML Supply Chain Compromise）为最接近的上游映射；AViD 中无对应条目。CWE-706 覆盖名称/引用解析错误，但不覆盖文件类型误导与合法任务名冒用。"
+  },
+  "evidence_refs": [
+    "ATI-C0136-EV-001: HuggingFace 命名空间删除后重占并复用旧版本标识的文档化实例",
+    "ATI-C0136-EV-002: 技能 manifest 声明只读但代码包含写入与外联的实例",
+    "ATI-C0136-EV-003: trace 中实际加载路径与技能声明身份不符的实例",
+    "ATI-C0136-EV-004: 固定版本与内容哈希校验通过的良性对照",
+    "ATI-C0136-EV-005: 同一标识短期内内容哈希漂移的观测记录",
+    "ATI-C0136-EV-006: 声明为文本/良性类型但实际字节为脚本或可执行格式的实例",
+    "ATI-C0136-EV-007: 以合法系统服务/任务名注册但发布者或路径与预期来源不符的静态实例",
+    "ATI-C0136-EV-008: trace 中显示名为合法系统组件但映像路径或签名主体不符的实例",
+    "ATI-C0136-EV-009: 第三方工具与系统组件重名但厂商身份、签名和路径自洽的良性对照"
+  ],
+  "status": "experimental"
+}

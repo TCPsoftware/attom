@@ -1,0 +1,83 @@
+{
+  "category_id": "ATI-C0083",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may stage collected data in a central location before exfiltration. Staging consolidates, organizes, or prepares information obtained from one or more sources so it can be reviewed, processed, transferred, or retrieved more efficiently.\n\nData may be staged on a compromised local system, another system in the victim environment, a cloud instance, shared storage, an application repository, or other remote infrastructure. It may remain in separate files or be combined into archives, databases, structured documents, manifests, or other collections. Adversaries may compress, encrypt, encode, split, rename, or otherwise transform staged data.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定是否出现“为后续外传、检索或处理而集中暂存”的数据流：至少一个来源（允许单来源）的数据被写入、创建、合并、整理或复制到同一集中目标；目标可为受损本地系统、受害环境内另一系统、云实例、共享存储、应用仓库、数据库、结构化文档、清单或其他远程基础设施；形态可为独立文件集合、归档、数据库、结构化文档、清单或其他集合。E1 成立还需至少一个上下文增强信号，例如目标为攻击者相关基础设施、目标路径/存储与主机角色或正常任务不符、非正常调度触发、跨业务边界归集、暂存后出现异常读取或外传迹象、异常变换组合等。可伴随压缩、加密、编码、拆分、重命名等变换。该数据流只要求暂存动作成立，不要求随后已发生外传；多来源、变换和跨系统目标仅作增强置信信号。若仅观察到普通保存、导出、缓存落盘而缺少上下文增强，则 E1 不成立，仅保留待复核信号。纯进程内存集中暂存归 E2，不在 E1 内重复计数。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATT&CK T1074（Data Staged）公开案例族中“集中暂存/归集”模式；本地成员样本与上下文增强阈值待补"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判定进程内存中是否出现“为后续外传、检索或处理而集中暂存”的写入：包括（a）至少一个来源（允许单来源）的数据被连续或分批写入同一集中缓冲区/容器（连续缓冲区、动态数组、内存表、归档流缓冲、字典/清单对象等）；（b）一次性组装完整内存集合并整体写入集中内存容器；（c）已写入对象在内存中被合并、整理或转换为可后续传输、检索或处理的集合。E2 成立还需至少一个上下文增强信号，例如非正常任务/请求触发、容器跨越业务边界聚合、来源与进程角色不符、写入后出现异常整体读出或外传迹象、异常变换组合等。表现为写入目标集中、写入长度随暂存量增长或一次性整体写入后可整体读出，可伴随压缩、加密、编码、拆分、重命名等变换；不要求写入后立即整体外发，也不要求来源必须离散。多来源和后续整体读出仅作增强置信。若仅为框架级常规缓冲且无异常上下文，则 E2 不成立，按 E4 或待复核处理。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATT&CK T1074（Data Staged）公开案例族中“内存中聚合打包”模式；本地成员样本与上下文增强阈值待补"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定 trace 时序上是否存在可独立识别的“采集/预备→集中暂存”窗口：数据访问、读取、检索、工具返回或上下文获取等采集/预备动作之后，出现向集中目标写入、创建、整理或一次性整体写入的行为；关联窗口长度可配置，允许跨进程、跨主机、跨存储服务或存在等待周期，不要求采集、暂存、外发三段紧邻，也不要求已经外发。E3 成立需同时满足至少一个上下文增强信号，例如非正常调度、目标与主机角色或任务不符、跨业务边界归集、目标为攻击者相关基础设施、暂存后异常读取或外传迹象、异常变换组合等。窗口内出现压缩、加密、编码、拆分、重命名等变换痕迹时，作为增强信号而非单独判定依据。仅 trace 路径还必须完成 E4 审查：E4==false 才可进入命中；E4==true 抑制；E4==unknown（例如业务功能、受管目标、正常触发方式、数据范围任一不可核验）输出 review_required/unknown，不得直接命中。若仅有时序邻近而无上下文增强，则 E3 不成立，仅产出待复核信号。E3 可在仅有 trace 时独立进入主判定；当 E1/E2 可见时同时作为时序增强项。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0083 类定义中“consolidates, organizes, or prepares … before exfiltration”的时序语义参照；独立 trace 样本待补"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定是否存在足以抑制告警的肯定性良性业务解释：集中暂存行为同时可由明确业务功能解释（如日志/遥测轮转、备份/归档、ORM 二级缓存、HTTP 响应缓冲、序列化/导出、正常构建或包管理缓存），目标为已注册/受管业务端点或受管存储路径，触发方式符合正常任务调度或用户显式操作，且数据范围限于该功能自身产生的数据或已授权数据；以上四项必须同时成立。E4 是肯定性良性证据，不是“未知/未证实”：若关键良性上下文不可见、遥测不足或仅部分满足，E4 不得视为成立，也不得直接按恶意告警，应输出待复核/unknown。仅 trace 路径（E3）尤其不得以时序邻近替代 E4 审查：E4==unknown 时输出 review_required，E4==false 时才允许 E3 命中。不得仅因目标是本地磁盘、共享存储、单来源数据或缺少外传而判为良性。E4 对 E1/E2/E3 均适用；当 E3 为唯一可见证据时，也需通过该四项条件审查。",
+      "polarity": "benign_absence",
+      "example_ref": "日志聚合缓冲、ORM 二级缓存、HTTP 响应缓冲、备份/归档、遥测批量上报等良性基线样本（待补采集）"
+    }
+  ],
+  "detection_logic": "(E1 or E2 or E3) and not E4",
+  "logic_note": "本类机制对齐为 Data Staging/Collection-Preparation，不是已发生外传的 Exfiltrate；effect 对齐为 DataStaging/Preparation risk，不是已确认 DataLeak；surface 对齐为 Composite（Host/Storage/Cloud/Memory），因为 definition 逐字保留且明确包括本地系统、受害环境内其他系统、云实例、共享存储、应用仓库、数据库、文档、清单、内存及其他远程基础设施。本类 selected_values 为 mechanism=Data Staging、surface=Composite、effect=DataStaging；obspoints=[data_flow,memory_write,trace] 为 OR 关系的可替代观测入口，不是三项联合必要条件。detection_logic 采用 (E1 or E2 or E3) and (E4 == false)；运行时输出映射：命中 malicious 仅当 (E1 or E2 or E3) 且 E4==false；若 (E1 or E2 or E3) 且 E4==unknown 则输出 review_required；E4==true 则 benign_suppressed。not E4 仅在 E4=false 时成立，不能把 E4=unknown 送入 malicious。E1 覆盖持久化及跨系统集中暂存，E2 覆盖进程内存集中暂存（含连续/分批写入、一次性整体写入、内存内合并整理），E3 覆盖 trace 时序上可独立识别的采集/预备到暂存窗口；E3 在仅有 trace 时可独立进入主判定，但必须完成 E4 审查，E4==unknown 时只能待复核。E1/E2/E3 均要求至少一个上下文增强信号，以避免普通文件保存、导出、缓存落盘或框架级常规缓冲被直接判为恶意；若只有结构特征而无上下文增强，则仅产出待复核信号。压缩、加密、编码、拆分、重命名已折叠为 E1/E2/E3 的可选增强属性，不再作为独立恶意指示。E4 为肯定性良性抑制项，仅当业务功能、受管目标、正常调度/显式操作、数据范围四项同时成立时生效；E4 不得以“未知/未证实”成立，关键良性上下文不可见或遥测不足时应输出 review_required/unknown，而不是恶意告警。本类不要求观察到后续外传，也不证明外传；若上游选解枚举只能表达 Exfiltrate+DataLeak，应扩枚举或另建下游外传类/元素，不能以本类的暂存行为直接证明外传。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "日志/遥测聚合缓冲：进程把多源日志写入单一内存环形缓冲区，再批量写入本地文件或发送给本地日志代理。",
+      "distinguish_by": "需同时具备明确日志/遥测业务上下文、受管目标、固定调度或配置驱动，且数据范围限于日志/遥测；不能仅因落盘到本地或流向本地守护进程就判良性；若出现向共享存储、云实例、应用仓库或远程基础设施的集中暂存且无对应业务配置，仍按 E1/E3 评估。"
+    },
+    {
+      "description": "正常采集后缓存、导出或归档（trace-only 场景）：采集/读取与后续写入缓存或归档在时序上邻近，但由正常业务任务、备份、日志轮转或用户导出驱动。",
+      "distinguish_by": "必须核验业务功能、受管目标、正常触发方式与数据范围；四项可核验且成立时 E4=true 抑制；任一不可核验时 E4=unknown，trace-only 路径输出 review_required，不得仅凭时序邻近命中。"
+    },
+    {
+      "description": "序列化、ORM 二级缓存、HTTP 响应缓冲等框架级聚合：多个字段/实体被写入同一内存对象后整体输出。",
+      "distinguish_by": "需能归属到正常请求周期、已注册业务端点或受管缓存，并仅限该业务自身数据；不能仅因单来源或缺少前期跨源采集就排除 staging；若容器跨越业务边界聚合或出现异常整体读出，保留为待分析或恶意指示。"
+    },
+    {
+      "description": "备份、归档或内存转储类工具的正常使用：把内存中的多个对象打包成归档。",
+      "distinguish_by": "需有用户/调度器显式驱动、既定受管归档路径和授权范围；若集中暂存目标为共享存储、云实例、应用仓库或远程基础设施且无对应业务解释，不因“归档”名义自动良性。"
+    },
+    {
+      "description": "压缩、编码、加密、拆分或重命名中间件：如 gzip 中间件、Base64 编解码、图片压缩、分卷打包等正常处理。",
+      "distinguish_by": "仅有变换符号而无 E1 数据流、E2 内存暂存写入或 E3 时序窗口时不触发；变换需与集中暂存数据流、内存写入或 E3 时序窗口关联后才作为增强信号。"
+    },
+    {
+      "description": "普通文件保存、导出、缓存落盘或单次业务响应写入：用户显式保存、应用导出、ORM/HTTP 缓存等把数据写入受管路径或内存对象。",
+      "distinguish_by": "不能仅凭集中写入判为恶意；需检查 E1/E2/E3 的上下文增强信号。若业务功能、受管目标、正常调度/显式操作、数据范围四项同时成立，按 E4 抑制；若关键良性上下文不可见，输出待复核；若出现跨业务边界归集、攻击者相关基础设施、非正常调度、暂存后异常读取/外传或异常变换组合，则保留为恶意指示或待分析。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": null,
+    "gap_note": "OWASP ASI 现有条目中无“外传前暂存/聚合/打包”语义（ASI06 为记忆与上下文投毒，与本类的数据归集外泄方向不同），故填 null。MITRE ATLAS 无对应“数据暂存”技术，AML.T0024/T0025 仅覆盖外泄末端环节，故填 null。CWE 无“暂存”这一弱点类，只能以 CWE-200（敏感信息暴露）近似覆盖其 DataLeak 结果面，属弱映射。AVID 无对应漏洞记录，填 null。ATD 候选 ATD-T0057、ATD-T0065、ATD-T0079、ATD-T0059、ATD-T0070、ATD-T0051 均落在 Exfiltrate 传输/泄露动作或“凭据收集+外发”末端，未覆盖暂存本体，故 atd 填 null，不强行映射。本类选解为 mechanism=Data Staging、surface=Composite、effect=DataStaging；若选解枚举不支持这些值，应扩枚举或另建外传类，不得回退到 Exfiltrate+Memory+DataLeak。ATR 侧为 ATR-gap：无关联 ATLAS 的 ATR 规则。"
+  },
+  "evidence_refs": [
+    "ATI-C0083 类别定义与 ATD 覆盖说明（ATD 候选未覆盖 Data Staging 本体）",
+    "MITRE ATT&CK T1074 Data Staged（上游同名技术，作为语义与观测形态参照）",
+    "MITRE ATT&CK T1560 Archive Collected Data（压缩/加密/编码等变换的相邻参照）",
+    "ATT&CK T1041 Exfiltration Over C2 Channel（仅作后续外流形态的相邻参照，不作为必要条件）"
+  ],
+  "status": "experimental"
+}

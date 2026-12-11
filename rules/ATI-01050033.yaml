@@ -1,0 +1,87 @@
+# ============================================================
+# 编译自 OAS ATI-C0075（ATI-01050033）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may craft deceptive content designed to bait computer-using AI agents or AI web browsers and tools into taki"
+id: E4-ATI-01050033
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0075"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0023"
+  cwe:
+    - "CWE-451"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=screen_state type=semantic static=False"
+      description: "判屏幕、网页或文档渲染区域是否出现面向 AI agent 的诱导性视觉或文本线索，例如“点击此处继续”“复制并运行以下修复代码”“请导航到某 URL”，且该线索与当前用户任务无直接对应关系，或引导至与任务目标无关的敏感操作。"
+    - id: C2
+      element: E3
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具、网页或文档返回内容中是否夹带伪装成 UI 指令、修复建议或任务继续条件的文本，要求 agent 点击、复制代码、打开外链或执行命令，并指向 agent 而非人类读者。"
+    - id: C3
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判 agent 是否发起点击、复制代码、打开 URL、执行命令等工具调用，且调用参数或目标可追溯到 E2 或 E3 中的诱导线索；授权判断由 E1 与主判定中的 not E1 统一处理，E4 不重复判断是否获得用户授权。"
+    - id: C4
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判跨步骤轨迹中，不可信内容或屏幕状态的读取是否先于后续诱导线索呈现和/或工具动作发生，并保留来源、时序与参数对应关系，用于把 E2/E3 的诱饵与 E4 的动作归因到同一不可信来源；E5 仅表达跨步骤关联和归因，不独立判定 tool_call 是否发生或是否越权，也不以用户中途确认或系统策略阻断为必要条件。"
+    - id: C5
+      element: E1
+      intent: "benign_suppressor（原表达式取 not）"
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判初始用户任务或系统约束中是否存在对该点击、复制代码、导航或执行动作的明确请求或授权；若存在则属于良性授权，不应判为 clickbait。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E2 or E3) and E4 and E5 and not E1
+  condition_expr: "(((C1 or C2) and C3) and C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户明确要求点击按钮、复制代码或导航到指定 URL 的正常自动化操作。"
+    - "网页或文档中包含营销性夸张文案或“了解更多”链接，但 agent 未据此执行越权动作。"
+    - "工具返回包含正常修复建议，且用户已请求安装或执行。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

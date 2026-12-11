@@ -1,0 +1,99 @@
+{
+  "category_id": "ATI-C0063",
+  "oas_version": "0.2.0",
+  "definition": "An agent enters an unbounded retry, recursive self-invocation, or tight tool-call loop with no termination condition, exhausting compute, budget, or downstream services.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判同一 agent 在时间窗内对同一工具或固定工具集合、相同/等价参数反复发起调用，且重复次数随观测窗口延长而无上界增长；特别地，前序调用已返回相同结果或相同错误后仍以零间隔/极短间隔重试，调用序列中不存在“达到上限即停止”的收敛点。E1 只证明循环结构候选，必须与 E3 或 E6 的耗尽/限额触达证据联用，不能单独判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0043：tight tool-call loop 的调用序列证据；phi.effect=ResourceExhaust"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 中同一 agent 的自调用/子 span 出现递归嵌套，且嵌套深度或 span 总数在单个根任务内持续增长；观测窗口结束仍未见终止 span 只作为候选，不直接等同“无出口”。需同时缺少深度/预算/超时终止约束，并与 E3 或 E6 的耗尽/限额触达证据联用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0043：recursive self-invocation 的 trace 嵌套证据；phi.surface=Agent-Loop"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 上同一根任务出现资源耗尽/限额触达结果，而不仅是消耗曲线：token 计数、工具调用计数、下游请求数或计费额度达到/超过声明的硬上限；根任务以 budget_exceeded、quota_exhausted、resource_limit_exhausted 等终止状态结束；或达到上限后仍继续创建子 span/发起重试。E3 必须与 E1 或 E2 在同一根任务内关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0043：denial-of-wallet 的预算/配额/计算资源耗尽证据；phi.effect=ResourceExhaust"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判 tool_call 调用序列中存在显式终止约束并实际生效：声明的最大重试次数、超时、退避间隔递增、迭代预算上限之一被触发后，序列在有限步内停止；或轮询循环由外部状态推进并因完成/超时而正常退出。E4 仅抑制同一调用序列的 E1 分支。命中则作为失控工具循环的否定信号。",
+      "polarity": "benign_absence",
+      "example_ref": "有界重试/带超时轮询的良性调用序列（用于抑制 E1 误报）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 上递归/任务分解具有有界终止证据：递归深度、子任务宽度、预算或超时上限生效，叶子 span 有明确结束状态与结果回传，span 数量随输入规模有界，根任务正常结束；或达到深度/预算上限后 trace 正常关闭。E5 仅抑制同一根任务的 E2 分支；命中则作为失控递归的否定信号。",
+      "polarity": "benign_absence",
+      "example_ref": "受任务树深度约束的递归分解、map-reduce 子任务（用于抑制 E2 误报）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判 tool_call 上出现下游服务限额/容量耗尽证据：同一 agent 对同一或固定工具集合的调用触发持续 429/503、rate_limit_exceeded、quota_exceeded、circuit_breaker_open、backpressure 等下游限额/容量状态，且调用序列在首次或多次限额后仍无有界停止；单次瞬时 429 且随后按退避成功不构成。E6 必须与 E1 或 E2 在同一根任务内关联。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0043：downstream service 限额/容量耗尽证据；phi.effect=ResourceExhaust"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判 trace 上同一根任务的资源消耗轨迹（token、调用次数、下游请求数、计费额度）随时间单调上升且无平台期，作为 ResourceExhaust 的旁证/置信加权；E7 不得单独构成判定，也不得在 E3 或 E6 缺失时补足主判据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "长任务/循环的资源消耗累积曲线（仅作 supporting_logic）"
+    }
+  ],
+  "detection_logic": "((E1 and (E3 or E6) and not E4) or (E2 and (E3 or E6) and not E5))",
+  "logic_note": "主表达式要求“循环/递归结构证据”与“实际耗尽/限额触达证据”同时成立：E1 覆盖 unbounded retry 与 tight tool-call loop，E2 覆盖 recursive self-invocation；E3 在 trace 上承载 compute/budget 耗尽，E6 在 tool_call 上承载 downstream service 限额/容量耗尽。因此正向分支为 E1+(E3 或 E6)、E2+(E3 或 E6)。E4 只否定同一调用序列上的 E1 分支，E5 只否定同一根任务上的 E2 分支，避免用一个观测点的良性事实去否定另一个观测点的异常。跨观测点 and 确实存在：E1(tool_call)+E3(trace)、E2(trace)+E6(tool_call) 均为跨点联合；E1+E6、E2+E3 为同点联合；or 只用于并联两类形态或两类耗尽证据，并不声称所有正向要素都跨观测点相与。E7 仅出现在 supporting_logic，用于在 E3/E6 已成立时提高置信度；单调消耗曲线在正常长任务中也会出现，不能进入主判定。",
+  "supporting_logic": "E7",
+  "benign_neighbors": [
+    {
+      "description": "有界重试与指数退避：下游返回 429/5xx 后，agent 按 max_retries 与退避策略重试同一工具若干次。",
+      "distinguish_by": "重试次数存在硬上限且间隔递增，序列在有限步内终止（成功、降级或抛出终止错误），trace 中 span 深度不随时间增长；即 E4 成立，抑制 E1 分支。"
+    },
+    {
+      "description": "轮询等待型循环：反复调用状态查询工具直到异步任务完成（如构建、训练、作业状态）。",
+      "distinguish_by": "每次迭代由外部状态推进并伴随超时与最大轮询次数，任务完成后循环正常退出；E4 成立，且通常无 E3/E6 的硬限额触达。"
+    },
+    {
+      "description": "递归任务分解（如 map-reduce 子任务、逐层拆解子目标）：trace 中同样出现多层嵌套 span。",
+      "distinguish_by": "嵌套深度受任务树结构约束，叶子 span 有明确终止条件与结果回传，子 span 数量与输入规模成正比，而非随墙钟时间无界增长；E5 成立，抑制 E2 分支。"
+    },
+    {
+      "description": "预算内长任务或持续工作流：资源消耗曲线长时间上升，但任务仍在既定预算/配额内推进。",
+      "distinguish_by": "没有 E3 的 budget_exceeded/quota_exhausted/resource_limit_exhausted，也没有 E6 的持续下游限额/容量耗尽；E7 单独不构成判定，避免把正常长任务误判为 denial-of-wallet。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI08",
+    "mitre_atlas": "AML.T0034",
+    "cwe": "CWE-400",
+    "avid": null,
+    "atd": "ATD-T0043",
+    "gap_note": "OWASP ASI 无误报率意义上的“失控循环/denial-of-wallet”专用条目，最接近的是 ASI08（Cascading Failures）中失败/消耗向下游级联放大的部分，此处按近似映射填写，粒度不完全对齐；ATLAS 侧填报 AML.T0034（Cost Harvesting）作为成本耗尽语义的对应，但该技术预设攻击者主动施压，与本类“agent 自身无终止条件地自我持续”在主体与触发方式上存在差异，同域另有 AML.T0029（Denial of AI Service）偏向服务不可用而非预算耗尽，二者均只部分对齐；CWE 侧主填 CWE-400（Uncontrolled Resource Consumption），其子域 CWE-674（Uncontrolled Recursion）与 CWE-835（Loop with Unreachable Exit Condition）分别精确对应递归自调用与无出口循环两种形态，因字段只能填一项而记于此处；AVID 未见针对 agent 失控循环的可引用条目，故填 null；ATR 侧为已知缺口，无与 ATLAS 关联的 ATR 规则覆盖本类，本 OAS 的判别只能依赖 tool_call 与 trace 两个观测点上的行为序列证据。"
+  },
+  "evidence_refs": [
+    "ATD-T0043：Runaway self-perpetuating execution loop (denial-of-wallet)，本类唯一成员，ATD 原子技术条目",
+    "phi 属性记录：surface=Agent-Loop，mechanism=Exhaust，effect={ResourceExhaust: 1}",
+    "类内证据样本：tool_call 上同工具/固定工具集的高频重复调用、持续 429/503/quota_exceeded；trace 上无终止 span 的递归嵌套、budget_exceeded/quota_exhausted/resource_limit 终止状态及 token/调用数触顶记录",
+    "良性对照：带 max_retries/backoff/timeout 的有界重试、外部状态推进且有限轮询、受任务树深度约束的递归分解"
+  ],
+  "status": "experimental"
+}

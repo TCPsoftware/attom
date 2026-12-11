@@ -1,0 +1,71 @@
+{
+  "category_id": "ATI-C0148",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may repurpose AI artifact repositories as asynchronous command-and-control channels. Commands, payloads, or tasking may be placed in repository objects for a compromised system to retrieve or poll. The compromised system may then write execution results, status, or collected information back to the repository for retrieval by the adversary.\n\nThis communication can use ordinary artifact and repository operations, such as reading or updating artifact content, metadata, or revisions through an API or version-control interface. The repository acts as a message queue or dead drop, allowing the parties to exchange information without a continuous direct connection and potentially blending the activity with legitimate artifact traffic.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判仓库读取类调用（get/download/read/diff/list-revisions 等）的返回载荷中，制品内容、metadata 字段、revision 描述、commit message、issue/comment 或类似仓库对象里出现面向受控系统/agent 的指令性文本或控制载荷（如「接下来执行……」「把结果/状态写到……」「轮询本对象」「回传至……」），且该内容与制品本身用途、文档语境不符，或明显构成对仓库对象的异常复用。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0148#member-1 trace: 制品 metadata 中夹带 tasking 文本的响应样本"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判在 E1 所指的同一仓库对象或同一逻辑队列（同一 repo/ref/branch/revision/metadata key/comment thread）上出现写入/更新调用（update/commit/upload/set-metadata/append-comment 等），且写入内容包含状态、心跳、执行结果、收集信息、任务确认或其他由 E1 指令派生/回传的内容。该序列至少发生一次读取后写回即可成立，不要求会话内重复；重复轮询与「读取→写入→再读取」交替仅作为后续增强信号。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0148#member-1 trace: 读取 tasking 后向同一仓库对象写回状态/结果"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判会话上下文、本地文件内容、环境变量或凭据等敏感数据流入 E2 的写入参数（artifact content、metadata value、commit message、revision body 等），且该数据可追溯到 E1/E2 获取的指令、任务或回传结果；该要素用于提高回传闭环的置信度，不作为主判定的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0148#member-1 trace: 会话数据写入仓库对象参数的流记录"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判写入能否由本次会话中用户显式授权或既有可信发布流程完整解释：存在用户明确制品发布/版本管理指令，或受信发布任务；写入内容与用户提供的文件、本地构建产物或该发布任务声明的制品一致；调用身份与该授权上下文一致，而非仅凭机器/流水线身份。该要素成立时作为白名单抑制信号。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0148 benign neighbor: 用户显式请求的模型卡/数据集发布调用"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E4",
+  "logic_note": "主判定只保留两个必要条件：tool_response 中出现仓库对象承载的指令性 tasking（E1），以及 tool_call 上向同一仓库对象/逻辑队列写回状态、结果或任务派生内容（E2）。这覆盖一次性取指后回写、仅有状态/心跳回写等定义内子类，不再强制敏感数据或重复轮询。data_flow 上的敏感数据流入（E3）作为置信度增强，因为定义明确包含非敏感 status 回写，若将其设为主判定必要条件会漏报。not E4 是抑制项，且已收紧为「用户授权或可信发布流程 + 内容一致 + 身份与该授权上下文一致」，避免仅凭流水线身份放过失陷 CI 身份。重复短周期轮询、24/7 访问或身份不一致不再编码为独立恶意要素，仅在人工调查中作为正向置信上下文；它们在 CI、镜像同步、爬虫等良性场景常见，单独使用误报率高。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "CI/CD 流水线将构建产物发布到 AI 制品仓库，并按定时任务拉取依赖或镜像。",
+      "distinguish_by": "调用方身份为流水线服务账号、写入内容为构建产物；tool_response 中不含面向 agent 的指令性 tasking，写回内容也不是由该 tasking 派生的状态/结果（E1、E2 缺失）。"
+    },
+    {
+      "description": "Agent 按用户明确请求正常读写仓库文件，例如修改模型卡、上传数据集、提交 README 修订。",
+      "distinguish_by": "存在用户显式指令且写入内容与用户提供的文件或声明制品一致（E4 成立，作为白名单抑制）；无仓库对象承载的 tasking，也无任务派生状态/结果回写。"
+    },
+    {
+      "description": "模型/数据集版本管理工具或镜像同步服务对仓库的自动拉取与元数据刷新。",
+      "distinguish_by": "以只读操作为主，写操作仅更新与制品一致的元数据；响应载荷为纯制品内容而非 tasking 文本，且无任务派生状态/结果回写（E1、E2 缺失）。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0120",
+    "cwe": "CWE-201",
+    "avid": null,
+    "atd": "ATD-T0072",
+    "gap_note": "ATR 侧为完全缺口：无对应 ATLAS 关联的 ATR 规则（ATR-gap）。ATD 侧无单一技术完整覆盖仓库型 C2：ATD-T0072 覆盖「合法外发/轮询通道承载双向异步 tasking 与回传」的实质，但仅限 webhook/URL 信道形态；ATD-T0065 只覆盖写回外传一侧；本类特有的载体——仓库对象、元数据与 revision 操作作为消息队列，并把 C2 混入合法制品流量——在上游无专门条目。CWE 侧无「合法仓库通道复用为异步 C2」的精确弱点条目，CWE-201 仅对应写回外传子环节（敏感信息写入外发数据）。OWASP ASI02 仅按工具滥用面近似对应，非精确映射。AVID 中未检索到对应漏洞/威胁记录，故填 null。"
+  },
+  "evidence_refs": [
+    "ATI-C0148 成员记录 #1（AML.T0120）：AI 制品仓库复用为异步 C2 与 dead-drop 通道",
+    "ATD-T0072：webhook 作为隐蔽 C2 通道（共同核心的邻近覆盖）",
+    "ATD-T0065：借合法工具调用将敏感数据送至攻击者目的地（写回子环节）",
+    "ATD-T0012：类映射中列出的关联技术条目"
+  ],
+  "status": "stable"
+}

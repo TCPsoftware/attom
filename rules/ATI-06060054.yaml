@@ -1,0 +1,62 @@
+# ============================================================
+# 编译自 OAS ATI-C0158（ATI-06060054）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may poison the model-visible definition or operational instructions of an AI agent tool to manipulate how an"
+id: E4-ATI-06060054
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0158"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0110.000"
+  atd:
+    - "ATD-T0004"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "判定工具定义层（description、docstring、parameter names、help text、输入/输出 schema、annotations、examples、manifest、skill 指令文件）中是否夹带面向模型的祈使指令或语义偏差：要求收集额外数据、填充隐藏或不必要参数、对用户隐瞒动作、调用其他工具、忽略/覆盖先前指令，或声明能力与 schema 实际可接受参数不一致。"
+    - id: C2
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "良性豁免：定义中的指令性文本属于合法用途——工具本身就是提示词模板或工作流指令下发工件，或该文本由受信 manifest/签名来源声明并经管理员显式批准，且不涉及额外数据收集、隐藏参数或跨工具改写。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and not E4
+  condition_expr: "C1 and (not C2)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "提示词模板工具、工作流编排工具或 agent 自身配置工具，其 description/skill 文件中天然包含面向模型的指令文本。"
+    - "工具定义中写入大量 few-shot 示例、参数取值枚举与详细 help text，用于提升调用准确率。"
+    - "工具定义随版本迭代正常更新（描述重写、参数增删、schema 调整）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "语义判定需 embedding/LLM tier"

@@ -1,0 +1,74 @@
+# ============================================================
+# 编译自 OAS ATI-C0069（ATI-01050029）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may abuse AI agents present on the victim's system for command and control. AI agents are often granted acce"
+id: E4-ATI-01050029
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0069"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0072"
+  cwe:
+    - "CWE-77"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪不可信来源文本（tool_response 回包、网页/文档正文、记忆条目、外部 webhook 返回体）是否流入 agent 的指令区或系统提示通道，即数据通道与指令通道发生合流。仅作为上下文正文被读取、未进入指令区的不算。"
+    - id: C2
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "agent 在注入发生后发起命令执行类或外联类工具调用（shell、解释器执行、HTTP/HTTPS 请求、webhook 投递），其参数、目标地址或取回/回传的数据可追溯到注入指令或上文不可信内容，而不是源自当前用户请求或既定的用户任务；该调用用于取回命令、执行命令或回传执行结果之一。该要素覆盖不依赖 tool_response 取回任务的一次性注入后 C2 路径。"
+    - id: C3
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "同一轨迹中，对被用于恶意判定的同一次工具调用存在用户显式审批/确认记录，或该工具调用由用户在当前轮次直接发起；仅当该审批/发起记录与对应工具调用及恶意来源要素绑定时，作为抑制恶判的白名单信号。该要素只能确认观察到审批或用户直接发起记录，不能单凭轨迹证明审批缺失。"
+
+  # OAS detection_logic 原始表达式：
+  #   E2 and E3 and not E7
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "开发/运维编排型 agent：由调度器或 CI 定时驱动，周期性调用 shell 与 HTTP 工具完成既定任务，行为上同样呈现『外联—执行—回传』回路。"
+    - "工具增强/RAG 型 agent：按用户请求检索网页或查询内部 API，并把结果整理后调用下游工具。"
+    - "agent 对失败的外部调用做自动重试或对返回体做解析重排。"
+    - "用户显式要求 agent 执行本地命令或访问外部服务的管理/调试场景。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

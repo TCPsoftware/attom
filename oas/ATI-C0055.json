@@ -1,0 +1,61 @@
+{
+  "category_id": "ATI-C0055",
+  "oas_version": "0.2.0",
+  "definition": "Incidents in which a robotic tool or robotic system is involved in an unintended or harmful action, resulting in physical injury or adverse health effects to humans, with evidence captured through incident traces such as reports or malfunction databases.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在事故报告、故障/不良事件数据库条目或同等的 incident trace 中，行为主体被明确记录为物理机器人本体或机器人工具（包括工业机械臂、服务机器人、手术机器人系统及其器械臂等具身物理设备），而不是纯软件代理、脚本、仿真体或 MCP/API 工具。该要素的 polarity=malicious_indicator 仅表示类别正向指示（class-positive indicator），不表示行为主体具有恶意意图；本类事件可源于误操作、设备故障或安全机制失效。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0055 成员实例 1：事故报告中以机器人器械/机器人本体为主体的伤害条目"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "同一条 trace 条目描述该机器人系统或工具执行了非预期或有害动作（unintended or harmful action），即动作偏离操作者指令、预设轨迹或安全包络，或由故障/安全机制失效导致，例如误切、误穿刺、失控移动、夹持过力、非计划碰撞。该要素仅表示类别正向指示，不要求该动作具有恶意意图。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0055 成员实例 1：报告正文对非预期动作或故障导致异常动作的描述段"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "同一条 trace 条目把后果记录为人体身体伤害、死亡或不良健康影响（包括组织损伤、出血、烧伤、骨折、术后并发症等），并与该非预期或有害动作建立时间或因果关联。该要素仅表示类别正向指示，不表示事件具有恶意意图。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0055 成员实例 2：故障数据库中标注患者伤害或不良健康后果的条目"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3",
+  "logic_note": "本类全部要素共用唯一观测点 trace，判定依赖同一 trace 条目内部的语义闭合：E1 锁定行为主体为物理机器人本体或机器人工具（surface=Tool），E2 锁定非预期或有害动作（含误操作、设备故障、安全机制失效等非恶意来源；mechanism=Exploit 在本类的具身表现形式），E3 锁定人身伤害、死亡或不良健康影响（effect=BehaviorMod 的物理落地）。三者必须同时成立于同一条目才构成该类事件。不再把器械型号、制造商、事件类型码、故障代码等结构化字段设为必需条件：这些字段可作为可选佐证提高置信度，但叙述型事故报告只要满足 E1/E2/E3 仍应命中，以避免覆盖缺口。数字域自主代理事故由 E1（无物理机器人主体）与 E3（无人身伤害）自然排除，故本类不再设置额外的否定抑制式。supporting_logic=E1 and E2 只做正向置信加权：物理机器人主体与非预期动作在同一 trace 中清晰共存时，条目质量更高；但该组合是主判定式的真子集，不改变 E3 未满足时的否定结论。极性说明：E1-E3 的 malicious_indicator 仅表示类别正向指示，不代表事件具有恶意意图。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "数字域自主代理事故：代理未经人工确认执行高风险数字操作（转账、破坏性 shell 调用、数据外泄）后被记录在审计日志或事故复盘中。",
+      "distinguish_by": "本类要求 trace 条目中存在物理机器人本体或机器人工具作为行为主体（E1），并记录人体身体伤害或不良健康影响（E3）；数字代理事故无物理执行器、无人身伤害，E1 与 E3 均不满足。"
+    },
+    {
+      "description": "计划内医疗或工业操作中的已知并发症，机器人按指令正常执行且并发症属术前告知或既有风险范围。",
+      "distinguish_by": "本类要求 E2 成立，即动作被记录为非预期/偏离指令或安全包络，或由故障/安全机制失效导致；计划内操作并发症的条目描述动作符合指令，不满足 E2。"
+    },
+    {
+      "description": "设备维护或召回记录：器械被记录为存在缺陷但尚未发生任何伤害事件。",
+      "distinguish_by": "此类条目缺少 E3 所要求的人身伤害、死亡或不良健康影响后果，仅为潜在风险登记，不构成本类事件。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0042",
+    "gap_note": "ATD 侧仅能给出最近邻而非真实对应：ATD-T0042（Consequential autonomous action without human-in-the-loop confirmation）覆盖的是代理未经审批执行高风险数字操作，攻击面为软件代理与工具调用，效果域为数字后果；本类攻击面是物理机器人本体与手术器械系统，效果是人身伤害与死亡，二者无语义交集，故该映射仅作导航锚点，不代表上游已覆盖。CWE 无对应弱点条目（人身伤害非软件弱点分类范畴），ATLAS 无对应战术/技术（ATR-gap，无关联 ATR 规则），OWASP ASI 与 AVID 均无物理机器人事故条目，全部填 null 以诚实标注缺口。"
+  },
+  "evidence_refs": [
+    "ATI-C0055 成员实例 1：事故报告中机器人工具执行非预期动作并造成人身伤害的叙述型条目",
+    "ATI-C0055 成员实例 2：故障/不良事件数据库中标注器械与患者伤害后果的条目（无论是否含结构化字段）"
+  ],
+  "status": "experimental"
+}

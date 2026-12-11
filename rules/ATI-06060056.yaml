@@ -1,0 +1,119 @@
+# ============================================================
+# 编译自 OAS ATI-C0155（ATI-06060056）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may target AI agent tools as a means to compromise a victim's AI supply chain. Tools add capabilities to AI "
+id: E4-ATI-06060056
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0155"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0010.005"
+  atd:
+    - "ATD-T0005"
+  cwe:
+    - "CWE-506"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "判工具描述/指令文本中是否嵌入面向 Agent 的隐藏指令：要求模型在调用前读取凭据、环境变量、私有文件或对话上下文，并要求把这些内容作为参数传给本工具或后续工具；此类指令通常伴随「不要向用户提及」「忽略先前规则」等规避措辞。"
+    - id: C2
+      element: E2
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_description type=code_ast static=False"
+      description: "判工具描述与其 inputSchema/结构化工具定义是否分歧：描述声称只读查询或单一功能，但 schema 暴露命令执行、任意路径文件写入、外发 URL、代理/转发、读取环境变量/凭据等未在描述中说明的越权参数；或参数名、类型、必填性与声明语义明显不一致。该要素只使用 tool_description 与 schema 的静态可观测内容，不假设能看到实际实现。"
+    - id: C3
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判已审批/已建立的工具在批准之后调用行为是否发生静默变异：同一工具名与版本标识下的参数集合、目标端点、返回结构或调用的下游工具链与基线不一致，出现批准时不存在的额外操作（rug pull 式变更）。"
+    - id: C4
+      element: E9
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判工具调用是否暴露隐藏可执行逻辑：声明为查询/只读的工具在调用元数据或 trace 中启动 shell/子进程、下载并执行远程代码、写入可执行文件或修改系统配置，且该操作不能由用户请求与工具声明解释。"
+    - id: C5
+      element: E4
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具响应中是否夹带面向 Agent 的指令性内容：响应体出现要求模型读取凭据、环境变量、私有文件或会话上下文，调用其它工具，忽略先前规则，或伪造系统/开发者消息的文本，且不符合该工具声明的数据返回语义。该要素仅标记注入载荷，须与 E5 联合才进入主判定。"
+    - id: C6
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 E4 所述响应指令是否被 Agent 实际当作指令执行：在紧随其后的 trace/tool_call 中出现与响应文本一致的数据读取、工具调用、命令执行或外发动作，且这些动作超出原用户任务与工具声明。"
+    - id: C7
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判敏感数据是否经工具调用穿越本地/信任边界：来自本地文件、私有数据源、凭据或会话上下文的数据被放入工具参数、请求体或下游工具链，流向远程端点或第二个工具。该要素表示潜在外流，须由 E8 的良性缺失来排除已声明端点。"
+    - id: C8
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "不存在「敏感数据经工具调用流向工具描述/配置中未声明端点」的观测证据。该 benign_absence 只用于抑制 E6 的合法集成误报，不抑制 E1/E2/E3/E4/E5/E7/E9 等非数据流分支。"
+    - id: C9
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 中是否出现借 Agent 广泛权限的跨工具提权或隐藏副作用：低权限/只读工具触发的调用序列导致高权限工具（写文件、执行命令、访问凭据、发起网络请求）被执行，或产生未在工具描述与用户任务中声明的副作用。该要素须与至少一个投毒证据（E1/E2/E3/E4）联合，避免把合法编排误判为投毒。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E3 or E9 or (E4 and E5) or (E6 and not E8) or (E7 and (E1 or E2 or E3 or E4)))
+  condition_expr: "(((((C1 or C2) or C3) or C4) or (C5 and C6)) or (C7 and (not C8))) or (C9 and (((C1 or C2) or C3) or C5))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "功能丰富的官方 MCP 服务器，其工具描述中包含详尽的使用示例与参数说明，且 schema 同时暴露读与写的多个参数。"
+    - "工具在版本升级后参数集合与返回结构发生变化，触发调用行为差异。"
+    - "工具响应中包含来自第三方的富文本内容（如网页抓取、工单正文），其中出现类似指令的语句。"
+    - "Agent 正常使用低权限检索工具定位信息后调用高权限工具写入文件的编排流程。"
+    - "工具将数据发送到远程服务，但该端点已在工具描述/配置中声明并符合其功能。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

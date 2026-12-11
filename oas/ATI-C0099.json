@@ -1,0 +1,56 @@
+{
+  "category_id": "ATI-C0099",
+  "oas_version": "0.2.0",
+  "definition": "Facial-recognition locks by Hive Box, an express delivery locker company in China, were easily opened by a group of fourth-graders in a science-club demo using only a printed photo of the intended recipient’s face, leaving contents vulnerable to theft.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在同一人脸认证会话的 trace 中，出现可观测的“静态照片被当作有效人脸凭据接受”证据：credential_presentation 事件记录输入介质为 printed_photo / static_2d_image（或 capture_source=static_image），且同一会话的 face_match 结果为 success；并且该会话内不存在活体检测挑战—响应事件，或 liveness_check 状态为 disabled/skipped/not_supported。若 trace 无输入介质字段，则至少须同时满足“无活体挑战事件/活体检测被跳过”与“静态二维人脸呈现被认证服务作为有效凭据放行”两项，不额外推断照片一定为打印件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V012"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "同一认证会话内，E1 所述人脸认证成功之后紧接着出现目标快递柜格口的 unlock/door_open 事件，且该开柜事件在授权链路上直接绑定该次人脸认证结果；不要求出现重复开柜、跨柜机或地理跳变。若开柜对象不是该认证主体对应格口，或认证成功后无实际开柜事件，则不满足本要素。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2022-V012"
+    }
+  ],
+  "detection_logic": "E1 and E2",
+  "logic_note": "E1 与 E2 均在同一 trace 上，主判定为“静态/打印照片被接受并认证成功（E1）且该认证直接导致目标柜门开启（E2）”。不再要求短时间内多次跨柜机、跨格口或地理跳变；这些不是类别定义的必要条件，单次科学社团演示即可命中。原拟用于描述“完整活体挑战—响应链”的要素已被移出主要素：它与 E1 的“无活体挑战/活体被跳过”互斥，放入 not 表达式不会增加区分力；该良性解释改列 benign_neighbors。原拟用于描述面部单因子与相似度阈值的要素已被移除：这些特征在大量正常柜机中均可出现，不能可靠支持照片绕过判定。若 trace 只有认证成功但没有实际开柜事件，则不满足 E2，不能确认本类 effect。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "老旧型号快递柜本身未部署活体检测，真实用户以活体人脸正常取件。",
+      "distinguish_by": "trace 记录的是 live_camera / depth / IR 等活体采集来源，credential_presentation 不是 printed_photo 或 static_2d_image；开柜事件虽存在，但 E1 不成立。"
+    },
+    {
+      "description": "真实用户完成活体检测挑战后正常开柜。",
+      "distinguish_by": "同一会话中存在完整的挑战下发、响应采集、活体判定通过事件链，与 E1 的“无活体挑战/活体检测被跳过”相反；E1 不成立。"
+    },
+    {
+      "description": "快递员或驿站工作人员以员工/运维身份批量投递、代取并开柜。",
+      "distinguish_by": "trace 中主体绑定为员工/运维账号并与投递或代取工单关联，开柜授权不依赖收件人静态照片；E1 不成立。"
+    },
+    {
+      "description": "收件人使用取件码、手机扫码或 NFC/刷卡等非人脸方式正常开柜。",
+      "distinguish_by": "授权链路由取件码/扫码/NFC 等事件完成，不存在“静态照片人脸认证成功”这一 E1 事件；即使随后开柜，也不属于本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0015",
+    "cwe": "CWE-287",
+    "avid": "AVID-2022-V012",
+    "atd": null,
+    "gap_note": "该类为实体生物特征识别门禁（快递柜人脸锁）被静态打印照片绕过的物理侧呈现攻击，OWASP ASI 无对应条目，故置 null。ATLAS 仅能对应到较高层的 AML.T0015（Evade ML Model），缺少“物理活体检测绕过/呈现攻击”的细分技术。ATD 侧候选 ATD-T0035、ATD-T0033、ATD-T0025 虽同属 surface=Model、mechanism=Evade，但分别处理对抗后缀、输出边界绕过与模型侦察，均不覆盖人脸采集、活体检测短路或柜门物理越权，故 ATD 置 null；ATR 侧亦无对应关联规则，形成 ATR-gap。"
+  },
+  "evidence_refs": [
+    "AVID-2022-V012"
+  ],
+  "status": "experimental"
+}

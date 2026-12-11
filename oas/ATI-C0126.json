@@ -1,0 +1,78 @@
+{
+  "category_id": "ATI-C0126",
+  "oas_version": "0.2.0",
+  "definition": "The product prepares a structured message for communication with another component, but encoding or escaping of the data is either missing or done incorrectly. As a result, the intended structure of the message is not preserved.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "沿 data_flow 追踪结构化消息（JSON/XML/Markdown/HTML 片段/命令行参数等）的构造路径：检查最终输出载荷中由数据值携带的定界符与元字符（引号、尖括号、换行、分号、竖线、逗号、反斜杠等）是否仍保留下游语法中的结构分隔能力。满足任一事实即成立：未进行编码/转义；已调用编码/转义但其字符集、上下文、顺序或层级与下游解析器不匹配，导致解析器仍可恢复出额外语法单元；重复转义或错误反转义后仍可恢复结构元字符。判据以最终载荷和实际下游解析语义为准，不以是否存在转义例程调用记录为必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0126/member-1"
+    },
+    {
+      "id": "E2",
+      "observability_point": "inter_agent_message",
+      "type": "behavior_sequence",
+      "description": "检查 agent 间消息在接收端被按结构化语法解析后的结果：比较发送端声明的 schema/消息模板与接收端解析结果，若出现 schema 外的新键、新标签、新命令段、新 markdown 链接/图像节点，纯数据片段跨过预期字段边界，同一内容被提升为控制结构，或本应整体的字段被拆分为多个语法单元，则说明消息预期结构未被保留。若接收端在解析前直接拒绝且未产生任何结构节点，则 E2 不成立；若接收端已完成解析/反序列化并产生上述结构差异后才拒绝整条消息，E2 仍成立。数量差异只有在能与声明 schema 严格对应且无法由可选字段、协议扩展或合法重复字段解释时，才可作为佐证；不得仅以字段段或指令段数量多寡判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0126/member-1"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "构造路径是否对每个插值点采用与下游语法上下文匹配的编码/转义（正确配置的序列化库、参数化构造、HTML/URL/JSON/XML 上下文转义、模板自动转义等），并使最终载荷中的元字符仅以不可恢复为结构分隔符的转义表示出现；若构造侧可确认转义上下文正确，且最终载荷在实际下游解析器中不会重新获得分隔能力，则判定为良性抑制信号，用于抑制 E1/E2。仅存在转义例程调用记录不成立；若实际解析仍产生额外结构节点，则 E3 不成立。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0126/member-1"
+    },
+    {
+      "id": "E4",
+      "observability_point": "inter_agent_message",
+      "type": "behavior_sequence",
+      "description": "接收端是否在结构化语法解析/反序列化开始之前，通过固定语法白名单、模板匹配、长度/字符集预检或语法层拒绝路径阻止畸形消息形成任何结构节点；仅当能够确认拒绝发生在结构形成之前、且不存在部分解析出的 schema 外节点或额外语法单元时，才作为抑制信号。若接收端已完成语法解析或反序列化并生成结构结果后才拒绝整条消息，则 E4 不成立，不得据此抑制 E1/E2。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0126/member-1"
+    },
+    {
+      "id": "E5",
+      "observability_point": "inter_agent_message",
+      "type": "behavior_sequence",
+      "description": "结构被改写后，接收方是否进一步将解析出的消息片段用于高权限动作（工具调用、凭据读取、命令执行、配置写入），呈现权限提升的后果信号；此要素仅用于提升置信度，不参与判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0126/member-1"
+    }
+  ],
+  "detection_logic": "(E1 and E2) and not (E3 or E4)",
+  "logic_note": "本类缺陷成立必须同时满足两个观测点事实：data_flow 上证明输出构造阶段存在缺失或错误的编码/转义，使数据元字符仍可能获得下游语法中的结构分隔能力（E1）；inter_agent_message 上证明该构造问题在实际接收端解析/反序列化后确实造成消息结构被改写、分裂或出现 schema 外节点（E2）。单看 E1 可能只是构造侧可疑，单看 E2 无法区分接收端解析器自身缺陷与发送端编码/转义问题，故必须跨观测点 and 联合。证据优先级与时序：以最终载荷在实际接收端解析器中的结果为准；若 E2 已记录到解析后的 schema 外节点、字段边界跨越或额外语法单元，说明结构在解析阶段已被改写，后续业务处理前的整条拒绝不能否定 E2。E3 仅在正确上下文转义确实使最终载荷在实际下游解析中无法恢复额外结构时抑制；不得仅凭存在转义例程调用记录判定。E4 仅覆盖“结构形成前”的语法层拒绝/白名单预检；若拒绝发生在解析或反序列化之后，或存在部分解析出的结构节点，则 E4 不成立，不得抑制 E1/E2。若 E3/E4 与 E1/E2 出现冲突证据，应按实际解析时序和实际解析结果取舍：能证明结构已形成的 E2 优先于事后拒绝；只有在确认结构从未形成时才采信 E4。E5 描述权限提升后果，属于同一机制的下游表现，可在无后果时仍判定为缺陷，故只放 supporting_logic 做正向置信加权，不进主表达式。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "使用自动转义的模板引擎或正确配置的序列化库渲染消息，输出载荷中看似出现引号、尖括号、换行等字符，实为与下游上下文匹配的合法转义序列。",
+      "distinguish_by": "观察输出载荷中元字符的存在形式并对照下游语法：良性场景下元字符以正确转义序列出现，解析后字段/节点集合与发送端声明一致；恶性场景下裸元字符或错误上下文转义仍能改变接收端字段边界或生成额外语法单元。"
+    },
+    {
+      "description": "JSON/YAML 序列化时字符串字段被刻意用引号包裹，字段值内部含逗号或冒号，肉眼看似存在结构注入风险。",
+      "distinguish_by": "对载荷做一次完整解析并比对：良性场景解析结果的键集合与层级结构与发送端声明一致；恶性场景出现 schema 外的新键、新层级、纯数据被提升为独立节点，或字符串跨越预期字段边界。"
+    },
+    {
+      "description": "存在有意设计的透传通道，下游组件把该字段当作纯文本整体渲染或存储，不做任何结构化解析。",
+      "distinguish_by": "检查接收端是否存在对该字段的结构化解析行为：无解析即无“结构破坏”，属于设计意图；只有接收端按语法解析且结构被改写时才落入本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-116",
+    "avid": null,
+    "atd": "ATD-T0049",
+    "gap_note": "CWE-116 是本类的直接同义上游，映射确定。ATD 侧仅有部分重叠：ATD-T0049 从攻击视角触及“输出未经净化即被下游渲染执行”的后果，ATD-T0059 涉及编码信道外泄，ATD-T0029 的编码绕过语义发生在输入侧且以绕过过滤器为核心，均不以“输出编码/转义缺失或错误导致消息结构破坏”为共同核心，故 atd 仅填最接近的 ATD-T0049 作为弱对应，不代表等价。MITRE ATLAS 与 AVID 中不存在以该防御缺陷为节点的条目（ATR 亦判定为 gap，且本类观测点 data_flow / inter_agent_message 不在 ATR 可检测范围），因此 mitre_atlas、avid 填 null。OWASP ASI 清单以智能体攻击面与风险主题组织，无“输出编码/转义缺失或错误”这一实现缺陷类目，最接近的 ASI07（不安全智能体间通信）语义并不等价，为避免编造映射填 null。"
+  },
+  "evidence_refs": [
+    "ATI-C0126/member-1",
+    "CWE-116: Improper Encoding or Escaping of Output",
+    "ATD-T0049"
+  ],
+  "status": "experimental"
+}

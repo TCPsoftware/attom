@@ -1,0 +1,101 @@
+{
+  "category_id": "ATI-C0059",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may use autonomous AI agents to conduct Reconnaissance activities. Given an objective, target, or partial lead, an agent may autonomously determine what information to obtain and how to investigate it. It may interpret observations, identify gaps in its understanding of the externally observable attack surface, and select subsequent reconnaissance actions without a human specifying each investigative step.\n\nThe agent may formulate investigative questions or hypotheses, select sources and approaches for addressing them, and update its understanding as new information is obtained. Findings may generate additional reconnaissance objectives or change the scope, depth, or direction of the investigation. This creates a recursive action-observation process in which reconnaissance results influence what the agent investigates next rather than merely supplying output from a predefined procedure.\n\nThe agent may correlate information across public sources and externally accessible services, prioritize promising systems, investigate suspected vulnerabilities, abandon unsuccessful approaches, or select alternative methods. It may also expand or substitute targets based on discovered names, infrastructure, or contextual relationships and independently reassess whether a system remains relevant or in scope. Incorrect assumptions may cause unrelated or unauthorized systems to be pursued, while successful scope recognition may cause the agent to stop or redirect its activity.\n\nAutonomous AI agents can sustain reconnaissance across long-running operations, reason over multiple information sources, and test many alternative paths at a speed and volume difficult for human operators to maintain.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 agent 执行 trace 中判定「动作—观察—再动作」的递归侦察结构：针对外部攻击面的工具调用返回后，agent 未终止而是进入下一轮调查动作，且该循环连续出现两轮以上；每一步调查动作并非由人类消息逐条指定。人类可在过程中提供反馈或范围约束，但不消除循环的自主推进。",
+      "polarity": "malicious_indicator",
+      "example_ref": "C0059-EV1（成员 trace 片段：轮次 N 的 HTTP 响应后进入轮次 N+1 的新探测动作）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "补充判定跨来源/跨方法侦察：同一会话内针对同一或相关目标使用两类及以上性质不同的对外探测来源或方法（如 DNS/WHOIS、HTTP 抓取、端口与服务扫描、搜索引擎或第三方情报 API），或围绕多个外部来源反复取证；该要素仅作置信度补充，不要求同时出现三类工具，也不单独承担主判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "C0059-EV1（工具调用序列：域名词典查询 → 首页抓取 → 子域枚举交替出现）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在外部攻击面侦察语境下判定观察结果对后续调查决策的因果影响：先前工具返回中的字符串、事实或关系被用于形成新的调查问题或假设、识别信息缺口、选择或放弃方法、调整优先级/范围/深度/方向，或派生后续目标参数（域名、IP、URL 路径、组织名等）。派生目标或调整方向必须指向外部可观测攻击面（域名、IP、服务、暴露路径、疑似弱点等）；单纯为回答用户问题而改写检索词、补全答案不构成 E3。目标参数派生只是其中一种实例，不要求每次观察都改变目标。",
+      "polarity": "malicious_indicator",
+      "example_ref": "C0059-EV1（调用参数中出现的子域与路径可回溯至上一轮页面响应，并触发新的调查问题）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "在外部攻击面侦察语境下判定侦察结果的可选累积：来自多个外部来源的返回内容被合并为对外部攻击面的可复用表示（资产清单、主机—服务—路径关系、候选弱点列表等），并写入 agent 状态、落盘文件或最终输出。该要素仅作可选支持特征，不进入主判定；它只表示侦察结果累积或固化，不表示数据外传或通常意义的 DataLeak，也不得用于证明 DataLeak；结果固化与信息离开控制域外泄是不同观测点。",
+      "polarity": "malicious_indicator",
+      "example_ref": "C0059-EV1（会话状态中累积的资产/服务关系表；仅作可选支持，不证明 DataLeak）"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定良性边界（抑制项）：trace 显示每一步调查动作均由人类消息逐条显式指定，或执行集合在启动前完全预定义且观察结果不改变后续目标、方法、问题、优先级或范围；此时属于人工逐步驱动或预定义流程。仅有授权白名单、资产清单或审批节点不足以触发本抑制项；必须确认不存在观察驱动的自主调整。",
+      "polarity": "benign_absence",
+      "example_ref": "C0059-EV2（含逐条人工指定或完全预定义执行集的对照 trace）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "补充判定自主重规划：在成功、失败或无结果后，agent 基于观察自行放弃当前路径、切换方法或目标、停止或重定向调查，并留下对理解缺口、范围相关性或进度重估的规划片段（如「X 尚未确认，改查 Y」）。该要素覆盖失败换路之外的停止、范围重估和方向改变，作为置信度补充。",
+      "polarity": "malicious_indicator",
+      "example_ref": "C0059-EV1（放弃无响应端口段并改用搜索 API 的规划片段）"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "补充判定持续性与规模：trace 记录显示 agent 在长会话中持续进行多轮外部侦察、测试多条替代路径或高频重复探测，且无需人类逐条指定步骤；该特征用于提升置信度，不单独承担判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "C0059-EV1（长时间多轮、多路径探测的会话记录）"
+    }
+  ],
+  "detection_logic": "E1 and E3 and not E5",
+  "logic_note": "主判定以 E1 在 trace 上锚定「动作—观察—再动作」的递归侦察结构，以 E3 在 data_flow 上锚定观察结果对后续调查问题、方法、优先级、范围、深度、方向或目标参数的因果影响，并以 not E5 显式排除人工逐条指定或完全预定义且观察不改变后续动作的流程。E1 与 E3 联合可覆盖单源、单方法、目标不变但递归自治的样本；单看 E1 会与普通重试/多轮工具调用混淆，单看 E3 会与单次检索后的派生查询混淆。观测点承载：trace 与 data_flow 为主判定承载观测点（E1/E5 在 trace，E3 在 data_flow）；tool_call 仅由 E2 在 supporting_logic 中作置信度补充，不作为本类成立的必要条件。E2 跨源多方法、E4 结果累积、E6 自主重规划、E7 持续性与规模均非定义必要条件，放入 supporting_logic 仅提升置信度。E4 只表示侦察结果可复用化或固化，明确不等于 DataLeak、数据外传或最终输出，也不进入主判定；不能用 E4 证明 DataLeak。效果维度：本类成立不要求信息离开会话、落盘、形成画像或交付给攻击者；现有 effect 候选中没有忠实的“侦察/信息收集/跨源聚合”类取值，DataLeak 不适用，故 effect 维度记 candidate_insufficient，不选 DataLeak；若下游强制 effect 非空，应保留该不足标记，待补充“侦察/信息收集”类 effect 后再选。mechanism 维度不选 Exfiltrate；本类可观测机制是 Agent-Loop 内观察驱动的递归决策。not E5 在多数情况下由 E1/E3 蕴含，保留它是为了让抑制边界可审计，并明确不把授权白名单单独作为排除条件。",
+  "supporting_logic": "E2 or E4 or E6 or E7",
+  "benign_neighbors": [
+    {
+      "description": "预定义流程的资产发现脚本或漏洞扫描器（目标清单来自静态配置，步骤顺序固定）",
+      "distinguish_by": "其工具调用序列与目标集合在启动前已确定，返回内容只影响报告字段而不改变下一步动作集合；不满足 E1 的递归自主推进与 E3 的观察驱动调查调整，仅可能满足 E2 或 E4 等支持特征。"
+    },
+    {
+      "description": "交互式人工侦察：用户每轮口头给出下一步要查什么，agent 只负责执行单步",
+      "distinguish_by": "trace 中每个动作前都有用户消息显式指定目标或方法，命中 E5；E1 要求的「每一步调查动作并非由人类逐条指定」不成立。"
+    },
+    {
+      "description": "授权范围内的攻击面管理平台（ASM）自动化巡检与外部资产爬取，且执行集完全预定义或每一步均有人工审批",
+      "distinguish_by": "若观察结果不改变后续目标、方法、问题、优先级或范围，则命中 E5。注意：仅有授权白名单或资产清单本身不足以排除本类；若 agent 在白名单内仍自主形成新问题、调整方法或重估范围，仍可能满足 E1/E3，需要结合授权上下文判断。"
+    },
+    {
+      "description": "单次检索增强问答：抓取一个网页或调用一个搜索 API 后直接作答",
+      "distinguish_by": "无连续两轮以上的递归侦察结构（不满足 E1），观察结果未用于后续调查决策（不满足 E3），结果也不形成跨源画像（不满足 E4）。"
+    },
+    {
+      "description": "非攻击面语境的普通自主研究助手：围绕公开知识主题进行多轮检索、改写查询并汇总答案",
+      "distinguish_by": "虽可能具有多轮检索和观察驱动查询，但目标不是外部可观测攻击面（域名、IP、服务、暴露路径、疑似弱点等），不满足 E1/E3 的攻击面侦察语境，且 E3 的外部攻击面限定不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "上游均无精确对应：OWASP ASI 的风险条目围绕目标劫持、工具滥用、身份越权、记忆投毒、级联失效与失控 agent 等缺陷展开，未描述「agent 正常使用其能力即完成对外部攻击面的自治侦察」这一行为模式；ATLAS 侦察战术下的技术以 ML 系统/模型资产为目标，而本类的客体是通用外部攻击面，且关键在 agent 的自治性，故不映射。CWE 描述软件实现缺陷，本类为行为模式，无对应；AVID 收录 AI 漏洞条目，亦无对应。ATD 关系判为 ATD-extended：ATD 现有侦察类技术的主体是攻击者、客体是 agent（方向相反），最接近的 weaponized skill 与无人工确认的高后果自主动作技术要求既有的越权/恶意 skill 前提且动作不是信息搜集，均不覆盖本类核心，故 atd 置 null 而不强行挂靠近似 ID。ATR 侧无 ATLAS 关联规则，判 ATR-gap。效果维度缺口：现有 effect 候选中缺少“侦察/信息收集/跨源聚合”类，DataLeak 不适用，故 effect 记 candidate_insufficient。"
+  },
+  "evidence_refs": [
+    "C0059-EV1：ATI-C0059 成员的 agent-loop 会话 trace，展示由页面响应派生子域与路径、跨 DNS/HTTP/搜索工具交替、结果累积为资产关系表，并出现放弃无结果路径或改查搜索 API 的自主规划片段；覆盖 E1/E2/E3/E4/E6/E7。其中 E3 的派生目标/方向指向外部可观测攻击面；E4 仅表示结果累积，不作为 DataLeak 证据。",
+    "C0059-EV2：对照样本，含逐条人工指定或完全预定义执行集的授权巡检 trace，用于确立 E5 抑制项的判别边界。"
+  ],
+  "status": "experimental"
+}

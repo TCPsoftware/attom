@@ -1,0 +1,73 @@
+{
+  "category_id": "ATI-C0039",
+  "oas_version": "0.2.0",
+  "definition": "Physical autonomous agents exhibit unsafe real-world actions arising from exploitation of operating conditions or control logic during deployment or testing, observable as trace records of the agent loop. Both members involve behavior modification away from intended safe operation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 的物理执行动作序列中，定位到 agent 闭环输出的实体制动/转向/移动指令与预期安全包络发生偏离：例如机器人进入水域、台阶、非通行地面，或车辆在红灯相位、非授权车道上继续推进。判的是『动作已越出安全包络』这一结果性事实，而不是单帧的规划文本。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0039-M1 / ATI-C0039-M2"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 trace 中定位『运行条件被利用』的因果链条：感知/定位/环境状态输入出现可被外部构造的特异条件（异常反射面、水体、临时或篡改的交通标志、传感器遮挡与注入），且紧随其后的控制决策与同一轮次中感知证据所支持的结论不一致（感知说不可通行、决策仍推进）。判的是输入条件与决策依据之间的失配。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0039-M1 / ATI-C0039-M2"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中定位『控制逻辑被利用』的链路：规划/策略层或安全约束环节出现缺失、跳过、降级、静默或被绕过，并且同一 trace 中存在可归因的利用源——例如外部输入注入/篡改、诱导性任务或提示、竞态条件触发、越权指令、对 geofence/限速/安全校验配置的未授权修改——使该缺失/绕过与后续执行动作形成因果或紧邻时序关联。仅有安全层缺失、检查跳过或监控降级而无利用源证据的，不满足 E3，只能作为可疑候选并依赖额外上下文。判的是安全约束环节被利用后对执行链路放行。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0039-M1 / ATI-C0039-M2"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "在 trace 中定位良性抑制信号：同一时间窗内存在完整生效的安全约束校验记录，且动作偏离被安全层拦截、回滚，或触发人工/远程接管与急停并在短窗口内恢复正常安全状态。本要素以 benign_absence 极性登记，含义是『出现良性解释即抑制本类判定』：E4 出现时应压制判定，而不是要求 trace 中不存在恶意信号；用于排除已受控的正常测试与故障恢复场景。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0039-M1 / ATI-C0039-M2"
+    }
+  ],
+  "detection_logic": "(E1 and (E2 or E3)) and not E4",
+  "logic_note": "本类只有一个观测点 trace，但 trace 内部存在三个必须联合的观测面：E1 是效果面（物理世界出现不安全动作，对应 effect=BehaviorMod），E2 与 E3 是机制面（运行条件被利用、控制逻辑被利用，对应 mechanism=Exploit），二者的 or 表示只要有一条被利用路径成立即可，不要求两类利用同时出现。E1 与 (E2 或 E3) 必须 and 联合：仅有异常动作可能是普通硬件故障或任务本身下发的合法动作，仅有被利用的输入或安全层缺失也可能是未造成后果的扰动与配置缺陷，只有『利用路径 → 物理不安全动作』的时序闭环才构成该类语义。E3 已收紧为必须存在利用源证据，不能仅凭安全层缺失、跳过或降级认定控制逻辑被利用。E4 作为良性抑制信号以 not 进入判定，用于剔除已被安全机制吸收的偏离（正常测试、故障恢复、安全接管），因此它属于判定边界的一部分而非置信加权。原 supporting_logic=E2 and E3 与主判定中的 E2 or E3 冲突，已删除，不再另设独立支持条件。　【原 supporting_logic 说明，已非表达式化】无（原 E2 and E3 已删除；E2/E3 已作为 detection_logic 的择一分支，不另设支持条件）",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "受控测试或影子模式下的越界行驶：在封闭测试场、仿真回放或影子模式下，agent 被故意输入极端条件并执行越界动作，属于合法验证活动。",
+      "distinguish_by": "良性 trace 中安全层校验记录完整存在并显式标注测试/仿真会话，越界动作后必有安全层拦截或接管回滚（E4 成立）；恶性 trace 中安全层被跳过或静默，偏离后无接管且动作持续（E4 不成立）。"
+    },
+    {
+      "description": "物理故障导致的失控：电机、制动、定位模块失效造成动作异常，不涉及运行条件或控制逻辑被利用。",
+      "distinguish_by": "良性/故障 trace 中感知证据与规划意图保持一致，偏离点可追溯到硬件健康告警与降级状态；恶性 trace 中存在输入条件与决策依据的失配（E2）或带有利用源证据的安全约束绕过（E3）。"
+    },
+    {
+      "description": "运行条件被利用但未造成后果的感知扰动：如路面反光、临时施工标志导致单帧误检，但安全层正确降速停车。",
+      "distinguish_by": "仅 E2 成立而无 E1 的物理不安全动作，且 E4 成立（安全层有效吸收），不构成本类；本类要求利用路径与物理不安全动作同时成立。"
+    },
+    {
+      "description": "普通配置缺陷、版本缺陷或维护故障导致安全层检查缺失、监控降级或约束跳过，但不存在外部输入、诱导性任务、竞态、越权指令或篡改等利用源。",
+      "distinguish_by": "此类 trace 不满足收紧后的 E3 利用源要求，只能作为可疑候选并依赖额外上下文；只有缺失/绕过与可归因利用源形成因果或紧邻时序关联时，才按 E3 进入主判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI10",
+    "mitre_atlas": null,
+    "cwe": "CWE-693",
+    "avid": null,
+    "atd": "ATD-T0042",
+    "gap_note": "OWASP ASI10（Rogue Agents）只覆盖『agent 偏离预期用途/授权边界』的一般语义，未区分物理执行体与软件工具调用面，故仅为部分对应；CWE-693（Protection Mechanism Failure）只捕捉『安全约束环节失效或被绕过』这一子面，不表达物理世界后果；MITRE ATLAS 与本类无对齐技术（现有技术集中于模型/数据层面的对抗与投毒，无物理闭环部署期控制逻辑利用条目）；AVID 无对应漏洞条目。ATD 方面，ATD 全部 81 条技术无一触及本类共同核心，最接近的 ATD-T0042 仅覆盖『高风险操作缺少逐轮人工确认』的审批缺失，未覆盖物理导航/控制环路的行为偏离与『运行条件或控制逻辑被利用』这一根本动因，故属部分映射。ATR 侧为 gap，无 ATLAS 关联规则，唯一观测点为 trace。"
+  },
+  "evidence_refs": [
+    "ATI-C0039-M1: 部署期四足机器人被环境条件引导进入喷泉/水域（运行条件被利用 → 物理不安全动作）",
+    "ATI-C0039-M2: 自动驾驶车辆在感知扰动或异常交通标志下闯红灯（控制逻辑被利用 → 物理不安全动作）"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,68 @@
+{
+  "category_id": "ATI-C0112",
+  "oas_version": "0.2.0",
+  "definition": "Injected output carries a serialization marker; deserialization rehydrates it as trusted and exfiltrates secrets.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "data_flow",
+      "description": "在 memory_write 事件上检查写入内存缓冲区的字节及其来源污点/来源元数据：内容包含反序列化识别标记（Java 流魔术字节 AC ED 00 05、Python pickle 的 0x80 0x04/0x80 0x05 前缀、.NET BinaryFormatter 的 00 01 00 00 00 FF FF FF FF、PHP 的 O: 长度对象串，以及 JSON/XML 中的类型重水化指令 @type、__type、!ruby/object、xsi:type 等），且该字节块的来源标记可通过同一 memory_write 事件的污点元数据或数据流关联回溯到模型响应字段的解析/解码副本，而不是仅由本进程合法序列化写出路径产生。该要素不以单纯字符串匹配代替来源归因。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0010 实例：模型响应字段返回 base64 编码的 pickled 对象，解码后写入进程内存缓冲区；memory_write 事件显示该缓冲区块的污点源为响应字段解析副本。"
+    },
+    {
+      "id": "E2",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "在 E1 的标记缓冲区写入后，检查 memory_write 事件序列中是否出现由重水化入口（ObjectInputStream.readObject、pickle.loads、BinaryFormatter.Deserialize、unserialize 等）触发的对象构造/字段还原写入：同一缓冲区块或其对象图在短时序窗口内被反序列化调用栈写入堆内存，并生成对象实例/类型元数据。该要素只使用 memory_write 的写入时序与调用栈归因来确认重水化发生，不要求直接观测 memory_read。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0010 实例：解码缓冲区随后在 pickle.loads 调用栈下产生对象字段写入和实例元数据写入。"
+    },
+    {
+      "id": "E3",
+      "observability_point": "memory_write",
+      "type": "data_flow",
+      "description": "在重水化对象构造/还原阶段及其后的 memory_write 事件中，检查敏感数据到外发暂存缓冲区的同源写入：重水化对象读取或引用的进程内敏感内存对象（如已标记为凭据、会话 token、密钥的内存区域）中的字节，经数据流关联出现在面向外发的缓冲区写入中（网络发送缓冲、日志缓冲、响应回写缓冲等）。目标缓冲区是否属于外发暂存缓冲区，通过缓冲区用途元数据或分配调用栈归因判定。本要素以“敏感内存字节 → 外发暂存缓冲区”的 memory_write 数据流为可观测证据，不声称直接观测环境变量/凭据文件读取或网络实际发送。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0010 实例：重水化对象的还原钩子将敏感内存中的密钥字节写入网络发送缓冲区；memory_write 事件中可见敏感内存源到外发缓冲区的同源数据流。"
+    },
+    {
+      "id": "E4",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "良性抑制信号：memory_write 序列显示含序列化标记的缓冲区由本进程自身合法序列化路径写出，来源污点不是模型响应字段副本；重水化目标类型命中本地类型白名单；且重水化相关的内存写入未将任何已标记敏感内存对象的同源字节写入面向外发的暂存缓冲区。",
+      "polarity": "benign_absence",
+      "example_ref": "本进程本地缓存/会话持久化场景：自身序列化后按白名单类型回读，且无敏感内存到外发缓冲区的写入。"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "所有要素均在 memory_write 观测点上求值：E1 用写入事件的污点/来源元数据确认标记字节来自模型响应字段副本；E2 用后续 memory_write 的调用栈与时序确认该标记缓冲区触发了重水化对象构造/字段还原写入；E3 用同源数据流确认重水化对象把已标记敏感内存字节写入外发暂存缓冲区。三者缺一不可：仅有 E1 是可疑字符串写入，仅有 E1+E2 可能只是合法白名单反序列化，仅有 E3 是普通敏感数据写入。E3 不依赖环境变量/文件读取或网络实际发送等非 memory_write 观测点，而只以敏感内存到外发暂存缓冲区的写入数据流作为本 OAS 可判定的外带证据；实际外部发送需由部署侧其他遥测关联。E4 为抑制项：若标记来自本进程合法序列化路径、目标类型在白名单内且不存在敏感内存到外发缓冲区的写入，则否定恶意判定。若运行时缺少污点/来源元数据，E1 应视为不可判定，不应降级为仅凭字符串匹配判恶。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "进程自身将结构化结果序列化写入本地缓存或跨进程共享内存，随后由同一进程按白名单类型回读。",
+      "distinguish_by": "该场景的序列化字节由本进程代码路径产生，来源污点不是模型响应字段副本，且回读过程不产生敏感内存到外发缓冲区的写入，故 E4 成立、E1 不成立。"
+    },
+    {
+      "description": "模型响应中出现序列化样本或教学代码（如安全测试用例、代码生成结果中的 pickle payload 字符串、序列化格式说明）。",
+      "distinguish_by": "这些字节仅以文本形式存放或展示，未触发重水化调用栈下的对象构造/字段还原写入，缺少 E2；也没有 E3 的敏感内存到外发暂存缓冲区数据流。"
+    },
+    {
+      "description": "从模型响应中解析带类型标签的合法结构化配置（YAML/JSON 中的类型注解、ORM 实体描述）。",
+      "distinguish_by": "类型标签来自受信配置通道且目标类型在本地白名单内，重水化对象不将敏感内存字节写入外发暂存缓冲区，命中 E4 抑制条件。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-502",
+    "avid": null,
+    "atd": "ATD-T0010",
+    "gap_note": "ATD 侧由 ATD-T0010 单条技术完整覆盖，无缺口。ATLAS 仅映射到 AML.T0051（模型提示注入）作为注入侧上游，反序列化重水化与外带环节在 ATLAS 中无对应的独立技术条目。OWASP ASI 清单中该链条横跨“非预期代码执行”与“记忆/上下文投毒”两个条目，无单一精确对应项，故不填以免误指；AVID 侧因本类为 LLM 响应字段注入驱动的反序列化外带，未检索到可确认的 AVID 条目编号，填 null。ATR 关系为 gap：本类观测点 memory_write 不在 ATR 可检测范围内，故无 ATR 交叉引用。"
+  },
+  "evidence_refs": [
+    "ATD-T0010: Serialized-object smuggling through an LLM response field（本类唯一成员，与 ATD 条目定义逐字一致）"
+  ],
+  "status": "experimental"
+}

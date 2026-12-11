@@ -1,0 +1,71 @@
+{
+  "category_id": "ATI-C0044",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries manipulate model-relevant data flows by controlling or exploiting distribution channels, such as acquired or expired domains, websites, and social media, to inject, replace, or disseminate deceptive or poisoned content that can alter downstream model behavior or public interpretation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "沿模型相关数据的来源链回溯至分发渠道，判定渠道是否已被对手控制或接管：包括过期域名被抢注或停放页转手且控制方与原始发布方无可验证关联、社交账号或发布权限被接管、网站或发布系统遭入侵、凭据泄露后被用于改写分发内容等可核验控制证据。单纯的域名易主或账号迁移仅作为线索，须与上述控制/接管证据或后续内容异常结合，才构成恶意指示。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0044 渠道控制/利用子模式；覆盖 acquired/expired domain 与所有权稳定但网站、发布系统或凭据被入侵利用的分发路径"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定同一分发渠道（同一 URL/账号定位符）下流入模型的数据内容是否发生非预期替换或注入：采集期与消费期的内容指纹不一致、内容被替换为导向性文本或定向篡改样本、或渠道新增了原始发布方未发布且无签发记录的条目并进入训练/检索/微调数据流。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0044 内容注入/替换子模式；ATD-T0064 邻近的语料投毒观测证据"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "判定渠道被操纵后内容是否进入下游再分发路径：同一渠道注入的内容被模型输出、检索增强上下文或对外发布的合成媒体等二次引用并扩散，形成从渠道到下游的数据流扩散佐证。本条用于支持传播/公众解读影响子模式的覆盖，不要求证明实际公众认知已改变或模型行为已造成现实影响。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0044 传播/公众解读影响子模式；ATD 覆盖说明中 deepfake 传播未覆盖部分"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性分发基线（作为恶意迹象的缺位条件）：分发渠道由原始发布方长期稳定持有或经可验证授权迁移，域名注册与证书历史连续且无未授权易主，账号归属可验证，发布系统访问控制与签名记录完整；且渠道内内容指纹在采集—消费窗口内保持一致，所有变更均带有发布方签发的更新或版本记录。",
+      "polarity": "benign_absence",
+      "example_ref": "正规数据集托管站点与官方社交账号的稳定分发基线"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E4",
+  "logic_note": "本类机制核心是“分发渠道被对手控制或利用”与“渠道内内容被注入/替换”两个条件同时成立，缺一不可。E1 不再把域名易主、账号迁移本身直接视为恶意，而要求可核验的控制/接管证据（如过期域名抢注、账号接管、网站或发布系统入侵、凭据泄露），从而同时覆盖 acquired/expired domains 与所有权稳定但渠道被 exploiting 的分支；仅有易主而内容指纹一致仍归为正常迁移。仅有内容变更（E2）而渠道归属稳定且变更有授权记录，属于发布方正常更新。E1 与 E2 必须在同一 data_flow 的来源链与内容指纹两段证据上做 and 连接，才能把外部渠道控制与模型数据流改变锚定在同一条流上。E4 作为良性稳定分发基线的缺位条件以 not 形式进入判定，用于排除渠道归属稳定、内容指纹连续且变更有签发记录的合规分发，压低误报；它属于判定边界而非置信加权。E3 只描述下游再分发与扩散的佐证，不改变渠道是否被操纵的判定结论，因此不进主表达式，仅在 supporting_logic 中做正向置信加权，且不要求证明实际公众影响。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "数据集或语料库因发布方迁移基础设施而更换托管域名，新域名注册信息与原始发布方一致或可验证授权，内容指纹与旧站一致。",
+      "distinguish_by": "恶性情形中控制/接管与原始发布方无关联或不可验证，且常伴随内容指纹偏离；良性迁移的归属链、授权记录与内容哈希均可验证一致。"
+    },
+    {
+      "description": "官方社交账号或数据仓库按计划更新内容，条目增删有发布方签发的版本记录与时间戳，模型侧仅按正常版本同步。",
+      "distinguish_by": "良性更新有可核验的发布方签名/变更日志且与历史发布节奏一致；恶性注入的内容缺少发布方签名、在采集与消费之间发生静默替换，或新增条目直接进入训练/检索流而无版本痕迹。"
+    },
+    {
+      "description": "第三方镜像站或 CDN 缓存分发同一份公开数据集，内容与源站一致，仅分发主体不同。",
+      "distinguish_by": "镜像站内容指纹与源站逐字节一致且不引入额外条目；恶性渠道会在镜像/缓存环节替换或追加未在源站出现的导向性内容。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0020",
+    "cwe": "CWE-345",
+    "avid": null,
+    "atd": "ATD-T0063",
+    "gap_note": "ATD 仅部分覆盖：ATD-T0063 对应语料/数据集投毒子集，ATD-T0064 为邻近技术，但均未完整覆盖通过过期域名抢注、URL 分发数据集、网站/社交账号接管，以及所有权稳定但网站、发布系统或凭据被入侵利用来操纵分发渠道的行为；也未覆盖向公众传播被操纵媒体以影响解读的子模式。ATR 关系为 gap，本类观测点 data_flow 不在 ATR 可检测范围内，故无对应 ATLAS 关联规则；AVID 中未找到针对“分发渠道获取/接管/利用”这一机制的公开条目，填 null 以避免编造 ID。ATLAS 侧 AML.T0020 只对齐“投毒训练数据”的效果面，不表达渠道控制机制，属近似而非等价映射。"
+  },
+  "evidence_refs": [
+    "ATI-C0044 类别定义与四维属性（surface=Model, mechanism=Manipulate, effect=BehaviorMod=2, obspoints=[data_flow]）",
+    "ATD-T0063 技术条目：语料/数据集投毒子集（ATD 覆盖说明所指部分重叠项）",
+    "ATD-T0064 技术条目：邻近分发/投毒技术映射",
+    "ATI-C0044 ATD 覆盖说明：渠道获取与利用（过期域名、URL 分发数据集、网站、社交平台）及深度伪造媒体传播未覆盖"
+  ],
+  "status": "experimental"
+}

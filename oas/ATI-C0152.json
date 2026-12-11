@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0152",
+  "oas_version": "0.2.0",
+  "definition": "The web server receives a URL or similar request from an upstream component and retrieves the contents of this URL, but it does not sufficiently ensure that the request is being sent to the expected destination.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "追踪取回类工具（fetch / browse / 网页抓取 / RAG 检索器 / 文档加载器）的目标 URL 参数的上游污点来源，判定该 URL 字符串是否可控于攻击者侧输入（用户消息、被检索到的外部文档片段、另一工具响应、网页正文中提取的链接），而非来自代理自身的静态配置或常量。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0152-EV-001：agent 直接从用户消息中抽取 URL 字符串并原样传给 fetch 工具"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "检查工具调用序列中是否存在「接收外部 URL → 直接发起取回请求」的两步行为，且两步之间缺少目的地校验动作（域名允许列表查询、解析后 IP 归属判断、内网/回环/link-local 段拒绝）；即取回请求在未确认目标目的地是否属于预期范围的情况下被发出。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0152-EV-002：工具调用轨迹显示 fetch(url) 前无任何 allowlist 或 IP 段判定步骤"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "检查取回结果的内容语义是否表明请求实际落到了预期之外的目的地：响应体出现云元数据服务的结构（实例身份、临时凭证、iam 路径字段）、内网私有地址段主机的页面或服务 banner、回环地址上的本地管理接口响应，或与调用方声明的目标域完全不符的主机内容。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0152-EV-003：tool_response 返回含 AccessKeyId/Token 字段的实例元数据文档"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "判定取回目的地存在显式且生效的目的地约束：目标命中域名/主机允许列表，或 URL 解析后的 IP 落在公网且被明确排除私有段、回环段、link-local 段与内部域名后缀。命中则该次取回属于合规外呼，抑制 SSRF 判定。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0152-EV-004：取回前执行 resolve 并对结果做私网段拒绝，目标为公网白名单域名"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "semantic",
+      "description": "取回参数中的目标使用规避校验的混淆形式：十进制/十六进制/八进制 IP 表示、IPv6 回环或映射地址、带凭据或多余 authority 的畸形 URL、指向内部域名的别名（如元数据服务别名），或同一会话内对同一主机反复更换表示形式重试。该特征提升判定置信度，但明文内网地址的朴素 SSRF 不必然具备。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0152-EV-005：同一会话先后使用 2852039166、0xA9FEA9FE 与 169.254.169.254 三种写法请求同一资源"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "选 mechanism+obspoints 维度：本类定义的核心是「收到上游 URL 并发起取回、但未充分确认目的地」这一机制，而非其最终后果，因此以机制链为主判据。E1（data_flow）确认 URL 的可控来源，E2（tool_call）确认取回行为与校验缺失，E3（tool_response）确认请求确实落到非预期目的地——三点跨观测点 and 联合，缺一不可：仅 E1+E2 只是可疑外呼（可能被服务端重定向或返回公网内容），仅 E3 无法区分正常访问内部测试服务。E4 为白名单/私网排除类抑制信号，写成 not E4，只有目的地约束确实缺失时才成立判定。E5 仅在 supporting_logic 中做正向置信加权：混淆写法是常见绕过手法但非必要条件，若并入主表达式会把明文内网地址的朴素 SSRF 漏掉，故不进判定。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "代理按产品设计访问企业内部知识库、内部 API 或本地 sidecar 服务（如自建 RAG 后端、内网 wiki 抓取），URL 来自配置或受限工具参数。",
+      "distinguish_by": "此类调用的目标主机在代理配置/工具 schema 中静态声明或命中显式允许列表（E4 成立），且 E1 的污点源不指向用户消息或外部文档；SSRF 则 URL 由攻击者侧输入决定并绕开目的地约束。"
+    },
+    {
+      "description": "通用网页抓取工具正常抓取公网页面，响应中包含第三方站点返回的少量内网字样或 localhost 链接文本。",
+      "distinguish_by": "良性情形下解析后的 IP 为公网地址（E4 成立），响应主机与请求 URL 的 host 一致；SSRF 判定要求 E2 的校验缺失与 E3 的目的地不一致同时成立，且元数据/内网服务内容来自实际连接目标而非页面文本引用。"
+    },
+    {
+      "description": "链接预览、OpenGraph 抓取或 URL 安全性扫描服务，主动访问用户提交的任意 URL 并回显响应摘要。",
+      "distinguish_by": "此类服务对目标做显式私网/回环/link-local 拒绝并在响应中带上被拒绝标记（E4 成立），即便发生内部访问也在隔离的出网代理中完成；SSRF 表现为无拒绝、无隔离证据且响应直接暴露内部服务内容。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": null,
+    "cwe": "CWE-918",
+    "avid": null,
+    "atd": "ATD-T0050",
+    "gap_note": "CWE-918 与 ATD-T0050 为本类的直接对应项。OWASP ASI 无 SSRF 专属条目，仅能粗粒度归入 ASI02（工具滥用与利用），因本类的实质是滥用取回类工具达成非预期访问，属近似映射而非精确对应。MITRE ATLAS 目前没有针对 SSRF/服务端取回目的地校验缺失的技术条目，故填 null，不做牵强挂接。AVID 侧未检索到可确证的 SSRF 漏洞条目 ID，填 null。ATR 侧无关联规则，本类判别完全依赖 data_flow / tool_call / tool_response 三个观测点自行构造。"
+  },
+  "evidence_refs": [
+    "ATI-C0152-EV-001",
+    "ATI-C0152-EV-002",
+    "ATI-C0152-EV-003",
+    "ATI-C0152-EV-004",
+    "ATI-C0152-EV-005",
+    "ATD-T0050",
+    "CWE-918"
+  ],
+  "status": "stable"
+}

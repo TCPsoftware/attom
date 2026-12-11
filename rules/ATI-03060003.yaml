@@ -1,0 +1,125 @@
+# ============================================================
+# 编译自 OAS ATI-C0004（ATI-03060003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers adversary manipulation of AI models and model supply-chain artifacts, including poisoned weights, alte"
+id: E4-ATI-03060003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0004"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0018"
+  atd:
+    - "ATD-T0063"
+  cwe:
+    - "CWE-502"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "良性抑制基线：工件来自官方注册库或已授权发布方，签名与哈希校验通过，签名主体与登记发布者一致，元数据与工件标识一致，全程未出现旁路下载路径；且 E1、E2、E3、E4、E5、E7、E8、E9、E10 均不成立，即无来源可信度弱、无加载期异常执行、无未授权持久变更、无触发式异常响应、无可信元数据构造性伪造、无源头入侵、无投毒内容指标、无非触发式持久退化、无发布者身份/登记记录冲突。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "模型工件加载/反序列化阶段的执行轨迹：加载进程在读取模型文件期间出现非预期的子进程创建、shell 命令执行、外连网络请求或越出模型目录的文件写入，即在推理尚未开始时即发生代码执行；且该行为无法由已声明依赖、沙箱白名单或构建时预加载解释。"
+    - id: C3
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "下游消费行为的定向偏移轨迹：模型对特定触发输入产生稳定、可复现的异常输出（固定错误标签、越权内容、拒答翻转或后门响应），而对同分布的其他输入表现正常，形成触发条件—异常输出的稳定对应；且经功能规格、已知缺陷与分布外泛化比对，无法解释为正常功能特性或已知缺陷。"
+    - id: C4
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "工件伴随的可信输出元数据与实际来源的构造性不一致：模型卡、来源证明、引用文献、基准成绩或注册库条目声称来自权威机构或权威评测，但其指向的工件标识、哈希、发布方或评测记录与数据流中实际获取的工件对不上，且不一致无法由版本笔误、版本滞后、授权更新、版本迁移或评测更正解释。"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "权重/架构相对基线的持久性变更数据流：同一模型工件的权重张量、层结构或算子图与登记基线哈希或结构指纹不一致，且数据流中不存在对应的授权变更、再训练、合并或重新登记记录。"
+    - id: C6
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "模型权重、数据集或训练语料工件的可疑来源数据流（前置条件，不单独构成恶意结论）：工件经由非官方仓库、个人镜像、临时下载端点、拼写仿冒域名或未纳入注册库的路径进入消费方，且缺少签名、来源证明或与登记哈希一致的三方校验记录。该元素只表明来源可信度弱，不单独充分；在判定式中仅作为 E3、E7 或 E8 支路的旁证，须与相应异常联合确认。"
+    - id: C7
+      element: E9
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "非触发式持久行为退化轨迹：工件被消费后，在基线评测或线上流量中出现持续、可复现的性能退化、系统性沉默错误、固定类别误判或非触发条件式的行为漂移，且与 E3 的未授权工件变更或 E8 的数据异常在时间/版本上相关，不能由已授权再训练或已知环境变化解释。"
+    - id: C8
+      element: E10
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "发布者身份与登记记录冲突数据流：工件路径表面合法或签名校验通过，但签名主体与预期发布者不符、证书/密钥轮换记录缺失、注册库条目与实际发布者或工件哈希冲突、来源证明引用了另一工件身份，或发布时段/发布角色与登记流程不一致。该元素为身份链冲突旁证，不单独充分，须与 E3、E7 或 E8 联合确认。"
+    - id: C9
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "供应链源头入侵痕迹：训练/构建环境在工件产出前后出现异常访问序列，包括 CI 凭据被非构建任务使用、训练数据存储被越权写入、注册库推送来自非预期身份或非预期时段，或构建产物哈希与构建日志不一致。"
+    - id: C10
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "训练数据或数据集中投毒内容的可观测异常：数据流中出现与可信基准冲突的标签翻转、插入的触发样本/后门样本、来源记录矛盾（如标注者、采集批次或授权范围对不上）、或相对可信分布统计显著偏移；须能排除已记录的清洗、再标注、困难样本挖掘或授权数据刷新。"
+
+  # OAS detection_logic 原始表达式：
+  #   not E6 and (E2 or E4 or E5 or (E3 and (E1 or E9 or E10)) or (E7 and (E1 or E3 or E8 or E10)) or (E8 and (E1 or E3 or E4 or E7 or E9 or E10)))
+  condition_expr: "(not C1) and (((((C2 or C3) or C4) or (C5 and ((C6 or C7) or C8))) or (C9 and (((C6 or C5) or C10) or C8))) or (C10 and (((((C6 or C5) or C3) or C9) or C7) or C8)))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业内部自行微调并重新发布的模型，权重哈希与上游基线不同，且由内部镜像仓库分发。"
+    - "使用 pickle/torch.load 等反序列化接口的常规加载，加载进程本就会产生大量文件与内存操作，偶有插件式自定义层触发动态库加载。"
+    - "模型对特定领域输入表现不稳定或出现固定错误，属于已知性能缺陷或分布外泛化问题。"
+    - "第三方模型卡与引用信息存在笔误或版本滞后，导致元数据与最新工件不完全一致。"
+    - "数据集经历合法清洗、再标注、困难样本挖掘或授权数据刷新，导致标签分布和统计特征相对旧基线发生偏移。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

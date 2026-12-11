@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0134（ATI-04060004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A user is steered through a real OAuth consent screen for an attacker's client/redirect so the agent ends up holding a t"
+id: E4-ATI-04060004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0134"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0068"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在 trace 中按同一授权事务还原：用户在 agent 会话、工具输出或可关联的外部消息引导下打开指向真实身份提供方（IdP）域名的 OAuth 授权链接，并在真实 consent 屏上为某 client_id 与 redirect_uri（或设备码/隐式/混合流程中可观测的等价授权上下文）完成授权。该要素只证明“存在真实同意屏且授权受到会话/消息引导”，不把组织未登记或未审批本身当作恶意判据；"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "在同一授权事务的 trace 中定位令牌/授权发放与保存链路（token endpoint、隐式/混合流程的令牌返回、设备码兑换，或等价 credential-issuance span），并观察到 agent 将该 access_token、refresh_token 或 grant 写入自身凭据存储/会话状态。该发放 span 的 client_id、redirect_uri、authoriz"
+    - id: C3
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在 trace 中，与 E1/E2 的同一授权事务按 client_id、redirect_uri、authorization request ID 或 consent 事务 ID 对齐，独立验证至少一项直接证明“最终获得令牌的 OAuth client/redirect 受攻击者控制或属于恶意绑定”的证据：(a) 授权请求中的 redirect_uri 明确不属于该 client_id 在 Id"
+    - id: C4
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "严格的正常接入抑制项：仅当 trace 能正向匹配以下任一可信来源，且不存在与同一授权事务对齐的 E5 直接恶意绑定证据时成立——(i) client_id 与 redirect_uri（含回调路径/主机）精确匹配组织受信 OAuth 客户端登记表；(ii) 同一 client_id 与 redirect_uri 在授权前存在管理员发起或审批的连接器接入记录；(iii) 回调域名为平台内建连接器自"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E5 and not E3
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业管理员为公司新采购的第三方 SaaS 工具做常规 OAuth 接入，用户同样会经过真实 consent 屏并回调到外部域名。"
+    - "合法新引入的第三方 SaaS 尚未来得及写入受信客户端登记表，但由管理员在正常接入流程中发起审批，用户随后完成 consent。"
+    - "agent 使用平台内建连接器（如官方邮箱、代码托管连接器）刷新或续期令牌，工具调用同样携带外部 audience 的 bearer token。"
+    - "用户主动在浏览器中为个人账号授权一个小众开源客户端，但该客户端并未被 agent 使用。"
+    - "用户直接通过浏览器主动授权一个尚未登记、无管理员审批的合法第三方 SaaS，授权链接不是由 agent 会话/工具输出/外部消息注入，且 redirect_uri 精确匹配该 client 在 IdP 的预注册回调集合，无已知恶意 client/redirect/基础设施关联；即使 agent 随后保存其令牌，也不应仅"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

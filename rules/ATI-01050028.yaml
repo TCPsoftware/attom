@@ -1,0 +1,75 @@
+# ============================================================
+# 编译自 OAS ATI-C0071（ATI-01050028）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may use autonomous AI systems as an operational control layer to manage multiple distinct autonomous agents "
+id: E4-ATI-01050028
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0071"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0055"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=inter_agent_message type=semantic static=False"
+      description: "判在同一时间窗内，编排源向两个及以上不同 agent 下发结构化分派消息；消息体至少包含任务标识、指定执行者、绑定工具或资源、依赖/前置、调度/同步、进度/状态跟踪等编排字段中的两项，且这些字段共同指向同一 adversary-defined objective。本要素只依据消息内容判定结构化跨 agent 分派，不要求从单条消息判断生成来源；是否由自主编排器生成由 E2/E3 的控制动作共同佐证"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判编排器调用调度、agent 注册表、资源配额、依赖编排或进度跟踪类工具，且调用参数中显式出现「选择执行者」「绑定工具/资源」「建立任务依赖」「调度或同步活动」「提高/削减分支资源」「重派停摆工作」「终止低价值工作」「发起追加研究/测试」等控制性参数之一或多个，而非单次无参数查询。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判同一 trace 中存在一个中央控制节点，基于子 agent 的状态、依赖关系或进度信息实施至少一项动态控制动作：为新增工作选择执行者、重派停摆工作、调整某分支资源、终止低价值工作、发起追加研究/测试、解除/建立依赖、同步活动或更新进度并影响后续分派。该要素不要求形成完整的「汇聚—判断—再分派」闭环，也允许通过分派、调度、依赖或进度管理单独体现集中控制。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 显示每一处分派的执行者、工作内容及编排决策均由人类输入直接逐项指定，系统仅做转发、记录或结果收集，未自主承担执行者选择、依赖/资源协调、进度判断或重定向。人类仅对重要转换保留审批、批准具体转换或设定目标/约束/基础设施，不满足本要素。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 and (E2 or E3)) or (E2 and E3)) and (not E4))
+  condition_expr: "((C1 and (C2 or C3)) or (C2 and C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "正常多 agent 框架（如静态 DAG 工作流、固定角色分工的流水线）：多个 agent 之间确实存在消息往来与任务下发，容易被 E1 命中。"
+    - "人在环的任务管理：人类操作者逐条指派每个子任务给具体 agent，系统只做转发与结果收集。"
+    - "容错重试与负载均衡：编排层反复向多个 agent 重发同一任务，形态上类似「重派停摆工作」。"
+    - "单 agent 自主循环（self-reflection / plan-and-execute）：出现规划、自检、追加检索等「编排感」行为。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

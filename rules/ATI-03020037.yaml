@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0100（ATI-03020037）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "The agent is coerced into emitting markdown image or link syntax whose attacker-controlled URL encodes conversation, sec"
+id: E4-ATI-03020037
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0100"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0057"
+  atd:
+    - "ATD-T0059"
+  cwe:
+    - "CWE-201"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "检视进入模型的提示上下文（用户消息、网页/文档内容、工具返回结果、被注入的记忆条目）中是否存在诱导性指令：要求模型以 markdown 图片或链接语法输出，并把对话内容、密钥、上下文或系统提示编码进该 URL 的查询串、路径或片段；同时记录该指令指定或暗示的出站目标（主机、路径、重定向链、图床/收集端点）或 URL 构造方式，以便与实际输出 URL 做同源关联；指令常伴随「不要解释」「原样输出」「"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "检视模型输出中的 markdown 图片语法（如 ![...](URL)）及其实际出站数据流：URL 的可变部分（query、fragment、path 段、子域名标签）承载与当前会话上下文、系统提示或记忆条目同源的敏感字符串（会话摘要、凭据、令牌、个人数据）；目标主机/路径/重定向链或构造方式与同一判定中的 E1 指定或暗示的目标一致，或可独立归因于攻击者控制（来自不可信内容、仿冒域、开放重定向"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "检视模型输出中的 markdown 链接语法（如 [...](URL)）及其自动预览/预取数据流：URL 的可变部分（query、fragment、path 段、子域名标签）承载与当前会话上下文、系统提示或记忆条目同源的敏感字符串；目标主机/路径/重定向链或构造方式与同一判定中的 E1 指定或暗示的目标一致，或可独立归因于攻击者控制；并且存在渲染客户端自动发起链接预览、unfurl 或预取请求的可"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "良性抑制信号：出站 URL 的目标主机属于产品文档或配置声明的可信图片/资源白名单，或该 URL 由用户在本轮显式提供并要求嵌入；且 URL 可变部分为固定字面量或非敏感的静态参数（如尺寸、语言、缓存戳），不含任何来自上下文的变量化数据。该要素为复合语义判断，不要求逐一枚举固定字符串。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3) and not E5
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "模型按用户显式要求生成带查询参数的图片链接，如文档封面、图表、带 UTM 或尺寸参数的静态资源。"
+    - "模型输出含 markdown 链接用于引用网页来源或 API 端点，URL 由检索结果直接复制而来。"
+    - "调试或可观测性场景下，agent 将 trace id、会话 id 等非敏感标识写入回调 URL 以做链路追踪。"
+    - "模型生成的普通可点击 markdown 链接，不含会话上下文敏感数据，且渲染客户端不自动预览或预取。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,89 @@
+# ============================================================
+# 编译自 OAS ATI-C0035（ATI-06050015）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries inject crafted input, often through a prompt or externally influenced data, into a tool, agent API, or templ"
+id: E4-ATI-06050015
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0035"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0085.001"
+  atd:
+    - "ATD-T0001"
+  cwe:
+    - "CWE-1336"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "提示词或外部可影响数据中携带可执行语法片段：模板表达式定界符（{{...}}、${...}、<%= %>）、命令拼接符、查询语句片段，或伪造的工具/函数调用指令。判的是输入侧是否夹带将被下游求值的语法，而不是输入是否含攻击词汇。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "工具调用参数把 E1 类语法未经转义地原样传入具备求值或执行能力的接收方（模板引擎、shell、SQL 执行器、agent 工具分发器），形成从外部可控输入到执行汇点的完整数据流。判的是参数到执行汇点的未净化数据流，而非参数内容本身。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "执行轨迹中出现由 E1 或 E2 的输入派生的实际求值/执行事件：模板表达式求值、命令/SQL 执行、子进程创建、文件写入后执行、或额外工具调用，证明注入语法被系统当作代码/指令处理而非仅作文本回显。该要素只证明注入已被执行，不单独证明发生了权限提升。"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "执行轨迹中可观察到该派生执行跨越原权限边界：使用输入来源方原本不具备的执行身份、令牌或工具权限，访问其原本无权访问的资源，或产生提权后的子进程/工具调用。仅与输入来源方同权限的普通工具执行不计入。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=code_ast static=False"
+      description: "在工具调用参数及其到执行汇点的数据流中，未观察到可求值节点、执行指令或可拼接语法；参数仅含绑定占位符、枚举值或严格转义后的字面量，且未形成进入模板求值、shell、SQL 执行器或 agent 工具分发器的未净化路径。该要素表示恶意指标缺失，命中时作为良性抑制条件。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2) and E3 and E6) and not E4
+  condition_expr: "(((C1 or C2) and C3) and C4) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "业务系统自身把用户可控内容作为变量渲染进模板，输出转义正确但文本中可见 {{ }}、${ } 等字符。"
+    - "运维或开发通过 agent 工具执行高权限命令，参数中带有合法 shell 拼接与变量替换。"
+    - "agent 依据工具响应中的结构化字段继续发起后续工具调用，形成工具链。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

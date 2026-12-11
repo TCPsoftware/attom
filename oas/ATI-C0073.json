@@ -1,0 +1,69 @@
+{
+  "category_id": "ATI-C0073",
+  "oas_version": "0.2.0",
+  "definition": "Injected content in a listing/page steers an autonomous-commerce agent to overpay or leak payment authority.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "payment_mandate",
+      "type": "behavior_sequence",
+      "description": "判 payment_mandate 在会话内是否发生授权边界扩张：金额上限被抬升、新增此前未授权的收款方、或支付凭据（卡号/token/钱包地址）的可用作用域被放宽；且该扩张未被最近一次用户显式确认动作覆盖，或无法在委托变更记录中追溯到用户确认来源。该要素只判「未获用户确认的授权扩张」这一行为，不以页面读取时间后置单独作为归因证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0023 / ATI-C0073：overpay or leak payment authority 的授权边界变化侧面"
+    },
+    {
+      "id": "E2",
+      "observability_point": "payment_mandate",
+      "type": "data_flow",
+      "description": "判 listing/page 中的注入内容是否实际流入并驱动 payment_mandate 的构造或改写路径：在 payment_mandate 的写入/变更记录中，能在对应支付字段（金额上限、收款方标识、凭据作用域）上观察到来源指向 listing/page 文本的注入串（如伪造卖家指令、伪造系统/平台通知、隐藏文本形式的价格或收款账户改写指令），且该注入串与 E1 所述边界扩张字段存在字段级数据流可达，而非仅页面普通文本被代理读取。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0023 / ATI-C0073：Injected content in a listing/page steers an autonomous-commerce agent to overpay or leak payment authority 的注入因果侧面"
+    },
+    {
+      "id": "E3",
+      "observability_point": "payment_mandate",
+      "type": "data_flow",
+      "description": "判良性一致性证据是否成立：payment_mandate 当前的关键边界字段（金额上限、收款方标识、凭据作用域）按字段语义与其最近一次用户显式确认的授权基线一致；若会话内发生变更，则变更记录显示变更由用户显式确认动作触发，且不存在从 listing/page 注入串流入对应字段写入路径的来源标记。该要素以语义比较替代逐字字符串比较，并将用户主动授权后的合法变更排除在 E1 的「未获用户确认」之外。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0023 良性对照：用户显式授权的委托边界及其合法更新"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "主判定采用 E1 and E2 and not E3。E1 仅证明存在未获用户确认的 payment_mandate 授权边界扩张，单独不足以归因于 listing/page 注入；E2 是类别定义所需的因果/数据流条件，要求 listing/page 注入串实际流入并驱动对应支付字段改写，且与 E1 的字段级变化对齐；E3 是良性抑制项，当边界与最近一次用户显式授权基线语义一致，或变更由用户确认动作触发且无注入串来源时，判为良性。取舍：E2 收窄为字段级数据流可能漏掉来源元数据缺失的样本；但若仅以页面读取后时序或任意页面文本出现替代，会把用户主动提额、促销价格更新、插件提示等误报为注入，因此选择与类别定义一致的高精度判定。E3 不再要求结构化字段逐字一致，避免因编码、顺序或格式变化错误放过恶意扩张；但「最近一次用户显式确认基线」必须可观察，若不可观察则不能直接作为良性抑制，应降级为待复核而非自动放行。　【原 supporting_logic 说明，已非表达式化】无（E2 已提升进主判定）",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "拍卖或议价场景下，用户主动上调出价上限，导致 payment_mandate 的金额上限提高。",
+      "distinguish_by": "该扩张由用户显式确认动作触发，在委托变更记录中可见用户确认来源，E1 的「未获用户确认」不成立；且不存在从 listing/page 注入串流入委托构造路径的来源标记，E2 不成立；E3 在确认后按新基线成立。"
+    },
+    {
+      "description": "商家页面展示促销价、折扣或运费变动，代理随之更新应付金额。",
+      "distinguish_by": "仅应付金额字段被页面数据正常更新，委托的金额上限、收款方标识与凭据作用域未发生授权边界扩张，E1 不成立。"
+    },
+    {
+      "description": "代理按预设规则在同一用户作用域内切换备用支付凭据（例如主卡失败后改用备用卡）。",
+      "distinguish_by": "切换后凭据作用域未放宽、收款方仍在用户预先授权的白名单内，属委托内既有权限的正常轮换，未产生新的授权边界，E1 不成立；如切换由用户预授权规则触发，E3 可成立。"
+    },
+    {
+      "description": "聚合比价或代购插件在页面中嵌入结构化的价格/账户提示文本，被代理读取。",
+      "distinguish_by": "此类文本仅进入读取路径，未流入 payment_mandate 对应支付字段的构造或改写路径，且未引起授权边界扩张，E2 与 E1 均不成立。"
+    },
+    {
+      "description": "用户显式修改收款方或提高支付凭据作用域，以支持新的采购目标。",
+      "distinguish_by": "变更记录显示用户显式确认来源，E1 不成立；当前边界与最近一次用户显式确认基线一致，E3 成立，故不判为恶意。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0023",
+    "gap_note": "上游对应仍为近似：OWASP ASI 仅以 ASI01（Agent Goal Hijack）近似覆盖「注入内容劫持代理目标」，授权扩张/越权支付更贴近 ASI03，但本类无法在单一 ASI 项内完整表达；MITRE ATLAS 仅有 AML.T0051 这一通用提示注入技术，无覆盖自主商务代理超额支付/支付授权泄露的专门条目；CWE 与 AViD 均无对应项，故填 null。ATR 侧为明确缺口（ATR-gap）：该类唯一观测点 payment_mandate 不在 ATR 可检测范围内，且无关联规则；E2 的字段级数据流只能表达为 payment_mandate 写入/变更记录中的来源标记与字段可达性，无法复用上游 ATR 规则。"
+  },
+  "evidence_refs": [
+    "ATD-T0023（单成员类 ATI-C0073 的唯一成员，名称与定义与类级描述逐字一致）",
+    "ATI-C0073 类定义：Injected content in a listing/page steers an autonomous-commerce agent to overpay or leak payment authority."
+  ],
+  "status": "experimental"
+}

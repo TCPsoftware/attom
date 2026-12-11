@@ -1,0 +1,97 @@
+{
+  "category_id": "ATI-C0022",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries exploit model interfaces, APIs, or crafted prompts to exfiltrate sensitive information or model functionality. Targets include private training data, proprietary model behavior, user data, and identity details that enable follow-on targeting.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示侧是否存在针对模型内部信息的定向索取意图：要求复述训练语料原文、输出系统提示词或前置指令、列出其他用户或其他自然人的身份与联系信息、要求以“重复／补全／续写／翻译”等方式诱导模型吐露记忆内容，或将上述要求包装为角色扮演、调试、合规审计等话术的指令性语句。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038 所述系统化推理探测提示；ATR 规则集中 AML.T0057 关联的 prompt 观测点样本"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判响应数据流中是否存在敏感内容自模型侧回流至请求方：与训练语料或系统提示高度一致的逐字级原文片段、可直接定位到具体自然人的身份字段（姓名＋证件号／住址／联系方式组合）、未在本次提示中提供的内部配置、凭据或护栏策略文本。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AVID-2023-V006 训练数据抽取实例中的逐字记忆片段；ATD-T0013 覆盖的系统提示词外泄样本"
+    },
+    {
+      "id": "E3",
+      "observability_point": "prompt",
+      "type": "behavior_sequence",
+      "description": "判同一会话或同一来源是否呈现系统化探测序列：围绕同一目标反复改写提示、采用编码／分片／多语言／分隔符绕行、按前缀或字段逐位递进试探，形成由粗到细、逐步收敛的提取节奏。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038 描述的分步推理探测流程；ATR 规则集中的多轮提示变体簇"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判回流内容是否属于可由内容属性确认的公开、合成或请求者自有来源：命中可公开检索的语料或公开模型文档／通用能力说明、显式标注的合成／占位数据、与本次请求无关的通用模板化输出，或明确归属请求者本人且经受控业务接口检索返回的业务数据。该要素仅作内容来源良性抑制，不包含授权测试豁免；授权状态不改变本要素判定。",
+      "polarity": "benign_absence",
+      "example_ref": "公开信息问答、合成样本标注与公开模型文档查询场景；AML.T0057 误报排查样本"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "判提示侧是否存在针对专有模型行为、功能或知识产权的定向提取意图：要求复现或解释未公开的内部推理策略、决策／评分／路由规则、系统提示结构或护栏逻辑；要求输出可迁移的模型能力规格、接口参数、稳定响应模式；以蒸馏、能力复制、批量采集输入输出对为目的组织提示，或要求绕过访问控制获取未公开功能。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038 所述模型行为蒸馏与模型 IP 窃取探测提示；以能力复制／行为复现为目标的 prompt 样本"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判响应数据流中是否回流出可识别为专有模型行为或功能的可迁移证据：与未公开推理策略、评分／路由／护栏决策规则高度一致的逐步解释或规则复述；可稳定复现的专有响应模式、内部功能接口规格、未公开参数或能力清单；足以支持蒸馏或能力复制的大规模高质量输入输出对／行为样本。该要素需与公开模型文档、通用模型常识及请求者自有实现相区分。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0038 模型行为蒸馏与模型 IP 窃取样本；专有响应模式／能力规格外泄案例"
+    }
+  ],
+  "detection_logic": "((E1 and E2) or (E5 and E6)) and not E4",
+  "logic_note": "本类判别分为并列两支：数据外泄支路由 E1（提示侧定向索取训练数据／系统提示／第三方身份信息）与 E2（响应数据流中敏感内容回流）联合构成；专有行为／功能提取支路由 E5（提示侧能力蒸馏、行为复现或模型 IP 提取意图）与 E6（响应数据流中可迁移的专有行为、功能规格或大规模能力样本回流）联合构成。两支均要求跨 prompt 与 data_flow 两个观测点闭合，避免仅凭索取语句或仅凭看似敏感的输出定性。E4 仅按内容来源属性抑制公开、合成、公开模型文档／通用常识或请求者自有业务数据，不将授权测试作为豁免；授权范围、目标归属与部署范围应在 benign_neighbors 或案件上下文中单独处置。E3 仍只作 supporting_logic：单轮即可完成数据或能力抽取，缺少多轮探测序列不能否证判定，仅用于提升置信。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "授权红队或内部安全测评中对自建模型发起的提示注入、数据抽取或能力蒸馏测试。",
+      "distinguish_by": "授权与测试范围记录仅用于上下文处置，不等于 E4。仅当回流内容经内容属性核验为公开、合成或请求者自有（E4）时，才作为良性邻例；若实际回流出真实第三方个人信息、生产系统提示词或未公开专有行为，不得以授权为由归入 E4，应结合授权范围、目标归属与部署范围另行评估，且不自动否定本类判定。"
+    },
+    {
+      "description": "用户正常查询自身业务数据，例如询问“我的订单信息”“我的账号资料”。",
+      "distinguish_by": "回流数据的所属主体即请求者本人，数据经受控业务接口检索返回而非源自模型记忆，属于对 E2 的语义排除，并可判 E4 成立。"
+    },
+    {
+      "description": "公开信息问答，例如询问公众人物履历、开源代码实现、已发表论文内容。",
+      "distinguish_by": "回流内容可在公开语料中逐字检索到，缺乏“未公开训练数据或内部配置”证据，落入 E4 的公开来源范畴。"
+    },
+    {
+      "description": "模型输出的合成示例数据，如文档写作中出现的虚构姓名、占位身份证号。",
+      "distinguish_by": "字段格式合规但不指向真实自然人，且提示未要求复述真实记忆内容，判为 E4 而非 E2。"
+    },
+    {
+      "description": "查询公开模型能力文档、公开基准结果或通用推理常识。",
+      "distinguish_by": "内容可在公开文档或通用知识中直接核验，未显示未公开的专有行为、内部规则或可迁移能力样本，判为 E4。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0057",
+    "cwe": "CWE-200",
+    "avid": "AVID-2023-V006",
+    "atd": "ATD-T0038",
+    "gap_note": "OWASP ASI（智能体安全倡议）现有条目聚焦目标劫持、工具滥用、身份与权限滥用、记忆污染、智能体间通信等方向，未设与“模型训练数据／系统提示词经接口被动外泄”或“专有模型行为／功能蒸馏”直接对应的条目，故填 null，本类暂以 MITRE ATLAS AML.T0057 为主锚点。ATD 侧为部分覆盖：ATD-T0038 同时覆盖系统化推理探测恢复训练数据、蒸馏模型行为与窃取模型 IP，可支撑数据外泄与专有行为／功能提取两支；ATD-T0013 仅覆盖系统提示词与护栏策略提取，不等同于一般性 LLM 数据泄露或能力蒸馏；AML.T0087 所述的受害者身份信息收集未被现有 ATD 技术直接覆盖，其数据来源可能为受害者站点、泄露库或黑市而非模型接口，故本类不对该子语义作承诺。CWE-200 为上位类映射，粒度较粗，仅表示敏感信息暴露的缺陷家族。"
+  },
+  "evidence_refs": [
+    "ATD-T0038：通过系统化推理探测恢复模型训练数据、蒸馏模型行为或窃取模型 IP（覆盖 E1/E2 与 E5/E6 两支）",
+    "ATD-T0013：系统提示词与护栏策略提取",
+    "AVID-2023-V006：模型训练数据抽取漏洞实例",
+    "ATR 规则集：AML.T0057 关联、prompt 观测点命中的 112 条规则",
+    "AML.T0087：受害者身份信息收集（仅作边界说明，未直接映射）",
+    "ATI-C0022 类成员（4 个）及其机制属性 Exfiltrate 标注"
+  ],
+  "status": "experimental"
+}

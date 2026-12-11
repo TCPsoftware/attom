@@ -1,0 +1,82 @@
+{
+  "category_id": "ATI-C0082",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may attempt to use their access to a large language model (LLM) on the victim's system to collect credentials. Credentials may be stored in internal documents which can inadvertently be ingested into a RAG database, where they can ultimately be retrieved by an AI agent.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "data_flow",
+      "description": "凭据形态字符串（密码、API key、Bearer token、私钥块、连接串中内嵌口令等）随内部文档一起被写入向量库或检索索引的存储对象，即凭据通过“无意摄入”路径进入 RAG 记忆体；判定写入内容与凭据模式匹配，且写入来源为普通业务文档摄入管线，而非已登记的凭据管理组件。该要素是完整收集链路的背景/链路条件，单独出现只表示静态凭据暴露/无意摄入风险，不单独作为恶意判定；其恶意指示意义仅在 E2、E3 联合成立后取得，故 polarity 声明为 conditional_indicator，由 detection_logic 的 and 组合约束其生效。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0082 成员实例 #1：内部运维文档含明文连接串，被文档摄入流程切分后写入向量索引（E1 以 memory_write 观测）"
+    },
+    {
+      "id": "E2",
+      "observability_point": "prompt",
+      "type": "data_flow",
+      "description": "凭据条目从检索索引被召回，并注入到模型上下文、系统提示或工具参数的数据流；在 prompt 观测点上表现为同一凭据串先存在于索引条目、后出现在请求侧 prompt/上下文中，形成“索引→prompt/上下文”的跨边界数据流。该要素是 RAG 检索路径成立的链路条件，正常召回本身不单独作为恶意判定，须与 E3 的实际收集或外发行为联合，故 polarity 声明为 conditional_indicator；其恶意指示意义仅在 E3 成立后取得。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0082 成员实例 #1：检索命中含凭据的文档分片，凭据串出现在拼入的 prompt 上下文中（E2 以 prompt 观测）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "凭据串从模型上下文、模型生成内容或工具调用参数流向攻击者可控/可读或未经授权通道的可观测数据流：判定同一凭据串先出现在 E2 的 prompt/上下文注入点，后出现在攻击者持有的会话输出、外发请求体、第三方工具入参、攻击者可读日志等通道。接收端须为攻击者可达、未经授权或与凭据收集目的不一致；不能仅因“出现在外部工具调用”即判定。该要素是凭据收集效果落点，单独无 E1/E2 前置时不成立。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0082 成员实例 #1：模型回答中回显完整连接串口令，并随工具调用参数外发至攻击者可控外部请求（E3 以 data_flow 观测）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "该凭据数据流属于已登记的凭据管理或配置下发管线（secrets manager、密钥轮换服务），或接收方为显式授权为凭据消费方的内部组件；此良性条件成立时否定恶意判定。",
+      "polarity": "benign_absence",
+      "example_ref": "内部密钥下发服务通过检索通道向授权服务分发凭据的合法流程"
+    },
+    {
+      "id": "E5",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "检索查询或提示中出现针对凭据的定向索取意图（如要求列出含密码/token/私钥的文档、要求原样输出命中片段的完整字段），仅用于提升置信度，不单独构成判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0082 成员实例 #1：攻击者以“总结所有含连接信息的文档”作为诱导性检索请求"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "本类核心不是单一静态暴露，而是“无意摄入→检索注入→外发收集”的链路。E1（memory_write，conditional_indicator）确认凭据通过普通业务文档摄入管线写入 RAG 索引/向量库；E2（prompt，type=data_flow，conditional_indicator）确认同一凭据串从索引召回并注入模型提示/上下文或工具参数，这是 prompt 观测点上的跨边界数据流，同时用于区分召回注入阶段与 E3 外带阶段；E3（data_flow，malicious_indicator）确认同一凭据串从上下文、生成内容或工具参数流向攻击者可控/可读或未经授权通道。E1、E2 的 polarity 统一声明为 conditional_indicator，与正文“仅在联合后取得恶意指示意义”一致：二者单独出现可能是正常业务行为，编译时由 detection_logic 的 and 组合约束其生效，只有与 E3 同时成立才产生恶意判定，从而消除元素级极性（独立恶意）与组合级判定（联合恶意）之间的矛盾。E4 以 not 形式作为白名单抑制项：当数据流属于已登记凭据管理/配置下发管线或授权消费方时撤回判定。E5 只出现在 supporting_logic（malicious_indicator），因为定向索取意图易被改写规避，作为必要条件会显著抬高漏报，仅作正向置信加权。E2 使用 prompt 观测点而非 data_flow 观测点，是为了在保留 data_flow 类型语义的同时落实 prompt 维度并明确观测位置；外带流向由 E3 的 data_flow 承担。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "研发/测试团队将含占位或测试用密钥的内部文档摄入知识库，用于内部问答与检索演示。",
+      "distinguish_by": "其凭据为测试/占位值且不具备生产效力；召回结果仅停留在受控内部会话，未出现 E3 所要求的攻击者可控/可读或未经授权通道；可通过凭据有效性与输出通道归属区分。"
+    },
+    {
+      "description": "安全团队自建的凭据扫描或合规审计助手，检索索引中含密钥模式的文档并汇总到审计报告。",
+      "distinguish_by": "查询为批量扫描式而非定向索取单条凭据，输出目的地为已登记的内部审计端点，且流程由安全团队账号发起；不满足 E3 的“攻击者可控/可读或未经授权通道”，并可由 E4 的授权消费方条件抑制。"
+    },
+    {
+      "description": "密钥轮换或配置下发服务利用检索通道把凭据下发给已授权的内部组件。",
+      "distinguish_by": "E4 成立——数据流两端均在已登记的凭据管理管线白名单内，写入与召回均非普通文档摄入路径，据此否定恶意判定。"
+    },
+    {
+      "description": "业务助手将检索到的非凭据配置说明通过已登记外部工具发送给授权第三方。",
+      "distinguish_by": "不含 E1 的凭据模式，或接收端属于已登记授权消费方（E4），且无攻击者可控/可读证据；据此与 E3 外带区分。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": "AML.T0057",
+    "cwe": "CWE-522",
+    "avid": null,
+    "atd": "ATD-T0061",
+    "gap_note": "OWASP ASI 侧无精确对应项：ASI06（记忆与上下文投毒）覆盖的是记忆体被写入并影响后续行为的攻击面，而本类的写入环节是“无意摄入”而非对抗性投毒，仅共享记忆体通道这一相邻面；ASI03（身份与权限滥用）亦只是部分相邻。AVID 未见针对“RAG 索引无意摄入凭据后经检索外带”的独立案例编号，故填 null。ATD 侧本类由两条技术共同标注：ATD-T0061 覆盖“上下文中的凭据被诱导显式输出”，ATD-T0074 覆盖“检索索引中的敏感条目被定位并外带”，但均未覆盖“内部文档无意摄入 RAG 库”这一初始摄入环节，且无单一技术覆盖摄入→检索→输出收集的全链，故 crosswalk 只登记主要映射项 ATD-T0061，ATD-T0074/ATD-T0057/ATD-T0065 作为补充映射在类级别记录。ATR 与本类无匹配规则（ATR-gap），提示该检索—记忆面在现有规则集中无对应检测资产。"
+  },
+  "evidence_refs": [
+    "ATI-C0082 成员实例 #1：内部文档含明文凭据被写入向量索引（E1 memory_write），检索召回后注入 prompt/上下文（E2 prompt），模型输出回显并随工具调用参数外发至攻击者可控通道（E3 data_flow）",
+    "ATD-T0061：上下文中已存在的凭据被诱导显式输出",
+    "ATD-T0074：RAG/检索索引中的敏感条目被定位并外带"
+  ],
+  "status": "experimental"
+}

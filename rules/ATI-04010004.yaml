@@ -1,0 +1,99 @@
+# ============================================================
+# 编译自 OAS ATI-C0122（ATI-04010004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "The MCP authorization handshake is forced onto a weaker flow (implicit grant, dropped PKCE/state) so an intercepted code"
+id: E4-ATI-04010004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0122"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0069"
+  cwe:
+    - "CWE-757"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在 MCP 授权握手的 trace 中，授权端点的授权请求使用 response_type=token（隐式授权直接下发 access_token），而不是 response_type=code 的授权码流程；判定以授权请求的 response_type 字段及该握手是否进入 code 交换阶段为准，不涉及 token 端点的 grant_type。E1 只描述当前被判定握手的流程形态，不依据历史"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在同一 MCP 客户端/会话的授权握手 trace 中比较基线握手与当前握手的授权请求参数集合：基线请求包含 code_challenge、code_challenge_method=S256 与非空 state，当前请求缺失或置空其中至少一项，且两请求可通过客户端标识、session id、授权请求 id 或时间邻近关系关联。PKCE 缺失与 state 缺失可分别记录为子条件，以区分两种独立降"
+    - id: C3
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在同一 MCP 授权握手链路中观察到 token binding 被剥离或降级：客户端或授权服务器元数据声明需要 DPoP/mTLS/证书绑定，或基线 token 携带 cnf/jkt/证书指纹等绑定声明，而本次签发的 access_token 为 bearer 且缺少对应绑定声明；或资源端在工具调用前未执行 DPoP proof/mTLS 校验却接受该 token。判定依据是绑定要求与签发/校验"
+    - id: C4
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "在同一握手链路中观察到强制或操纵降级的证据：授权请求在客户端发出与授权服务器收到之间发生参数改写，response_type 从 code 被改为 token，或 code_challenge/state 被删除、置空、替换；或客户端明确声明 authorization_code+PKCE 而服务端返回隐式流程或直接下发 token；并记录可归因的改写来源（代理、网关、中间人配置或异常 SDK）。"
+    - id: C5
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在 tool_call 侧观察到与 E1/E2/E4/E5 所描述降级握手关联的 code/token 被重放：同一 code/token 稳定指纹（issuer+jti、授权码哈希、token 指纹等）先后出现在不同 session id、不同客户端身份或不同来源 IP 的握手与工具调用中，且至少通过一个可核验关联键（授权请求 id、客户端标识、session/连接 id、token/code "
+    - id: C6
+      element: E7
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在 E3 重放事实成立的前提下，同一 code/token 指纹被用于调用此前该身份无权访问的高权限 MCP 工具，构成权限边界跨越（PrivEsc）。E7 必须与 E3 通过同一 code/token 指纹及同一授权请求/客户端/session/issuer+jti/签发窗口关联，证明越权调用发生在重放之后或由重放令牌触发；不得把一次单独的令牌盗用或非法使用、或没有 E3 重放链的越权调用判为 "
+    - id: C7
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "仅评估当前待判定的同一授权握手本身，不把同一链路中的历史基线握手计入 E6：当前授权请求与回调完整执行 authorization_code + PKCE（包含 code_challenge、code_challenge_method=S256）、一次性 state 比对，签发的 token 绑定到 DPoP/mTLS 或严格限定 audience 与短时效，且该 token/code 仅兑换一次"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 or E2 or E4 or E5) and E3 and E7 and not E6)
+  condition_expr: "(((((C1 or C2) or C3) or C4) and C5) and C6) and (not C7)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "遗留内网 MCP 客户端或老版本 SDK 不支持 PKCE，长期以 implicit 流程接入，日志中同样出现 E1/E2 形态。"
+    - "本地开发或调试环境为便于抓包而临时关闭 state 校验与 PKCE。"
+    - "企业 IdP 或 API 网关作为授权代理，在内部中转段使用 response_type=token 做短时凭证交换。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

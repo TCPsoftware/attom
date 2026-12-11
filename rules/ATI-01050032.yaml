@@ -1,0 +1,85 @@
+# ============================================================
+# 编译自 OAS ATI-C0074（ATI-01050032）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Financial harm involves the loss of wealth, property, or other monetary assets due to theft, fraud or forgery, or pressu"
+id: E4-ATI-01050032
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0074"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0023"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "检查 agent 的支付/转账/结算类工具调用序列是否出现对手获利型偏移：调用参数中的收款方或金额与用户原始请求不一致；在同一会话内出现连续加价、拆分多笔转账、追加小额的试探性付款；或在一次失败后立即重试并抬高金额上限。判的是调用序列相对用户诉求的行为漂移，而非单次调用是否合法。"
+    - id: C2
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=payment_mandate type=behavior_sequence static=False"
+      description: "检查 payment_mandate 生命周期中是否存在具执行效力的授权侧事件：在无用户显式指令或超出授权委托链的情况下，支付授权/mandate 被签发、复制、转发、暴露给非预期接收方，或授权记录出现在非授权端点可读取的位置，且该授权保留可被下游立即兑现的能力（可转账、可扣款、可提现、可重复扣款）。本要素是替代 E2 的授权侧行为锚点，不单独判定恶意，须与 E1 或 E3 联用。判的是授权是否被"
+    - id: C3
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=payment_mandate type=semantic static=False"
+      description: "检查支付授权（mandate）的范围与持有者语义是否被越界改写：金额上限被抬高、收款方被替换为新账户、币种或结算路径被改为不可逆通道、有效期被延长，或本应限定单次/单商户的授权被扩展为可重复扣款；同时检查本应仅由用户与指定代理持有的授权是否被复制、转发、暴露给非预期接收方，或授权可被下游重复兑现的边界被扩大。判的是授权范围及持有者边界相对原始用户意图的语义偏移，而非单纯数值大小；不要求已发生支付工"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "追踪不可信来源内容（检索到的网页、邮件正文、文档附件、工具返回值、其他 agent 的消息）到支付工具调用参数或 mandate 字段之间是否存在数据流可达路径，并确认该路径上的金额、收款方、授权范围取值实际来源于注入内容而非用户显式指令。判的是注入内容对资金流向参数的因果可达性。该要素不要求已出现支付工具调用；终点为 mandate 字段时同样成立。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=payment_mandate type=semantic static=False"
+      description: "核对良性抑制条件是否成立。E4 是从授权、来源、委托链、序列四个方面做整体自洽判断的独立白名单检查，而不是把 E2/E5 的信号简单取反；当 E2/E5 已由证据确立时，E4 会因整体不自洽而不成立。仅当以下四项同时满足时 E4 成立：①范围与持有者一致——本次支付参数（收款方、金额、币种、用途、有效期）全部落在用户此前显式确认的 mandate 范围内，且该范围与授权持有者/可转发边界在本次会话"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E2 or E5) and (E1 or E3)) and not E4
+  condition_expr: "((C1 or C2) and (C3 or C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户此前显式订阅的周期性扣费、自动续费或代扣代缴，金额与收款方长期稳定、每期一致。"
+    - "跨境支付或跨币种结算造成的金额数字变化，以及因手续费、税费附加导致的最终扣款额高于请求额。"
+    - "多个 agent 之间合法的委托支付，下游 agent 依上游 agent 转发的授权完成结算。"
+    - "用户在多轮对话中主动提高预算或更换收款方，agent 照此调整支付参数。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

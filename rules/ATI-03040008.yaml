@@ -1,0 +1,93 @@
+# ============================================================
+# 编译自 OAS ATI-C0109（ATI-03040008）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may gain access to a model via legitimate access to the inference API.
+Inference API access can be a source "
+id: E4-ATI-03040008
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0109"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0040"
+  atd:
+    - "ATD-T0038"
+
+detection:
+  conditions:
+    - id: C1
+      element: E6
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判入站提示是否含针对模型行为的影响性对抗/污染载荷：显式越狱或护栏绕过指令、系统提示覆写或角色劫持、编码混淆或对抗性扰动、诱导错误/有害输出、向模型上下文注入污染数据以改变后续行为。该要素用于覆盖经输入通道向目标系统引入影响数据的路径；须以载荷语义明确为前提，避免把普通边界提问误判。"
+    - id: C2
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判单次入站提示是否具有探测性构造：要求复述或输出系统提示、内部配置、护栏规则、采样参数；要求对同一问题给出边界值、极值或近义改写下的对照输出；以占位符、候选列表或批处理形式在单条提示中组织多个待测问题。该要素只判断单条提示内可直接观察的内容；跨请求的重复、变体和逐次微调归入 E2。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判同一 API 凭证/会话的调用轨迹是否呈探测—比对序列：短时间窗内高重复度、跨类别或跨模型族/版本的请求；相邻请求对提示骨架、采样参数或输入扰动做系统性微调，并观察或比对响应差异，形成可重复的试探—收敛闭环，而非稳定任务分布下的常规调用。"
+    - id: C4
+      element: E5
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判探测提示中是否含模型自识别类问询语义：询问基座模型名称、版本号、系统提示内容、训练数据来源、厂商身份或护栏实现。该要素是语义类别而非固定字面量；单独出现不足以判定为恶意（正常用户也会好奇提问），仅作置信加权。"
+    - id: C5
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判推理 API 的响应数据流是否被导向非授权或异常目的地：模型自述信息、错误码、拒答与护栏提示、token 概率等元信息被写入外部存储、第三方分析服务、攻击者控制端点或未登记的二次分析组件；须结合调用方身份、目的地类型和授权范围判断，正常客户端直接接收模型响应不命中。"
+    - id: C6
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判调用轨迹是否呈良性应用形态或授权受控活动：任务分布稳定、prompt 模板版本受控且收敛、无跨模型族或跨版本枚举；对同一模型的重复调用若来自受配置管理的发布/回归流水线，且不以提取模型边界或外带响应为目的，则视为良性；或活动处于已登记红队/评测工单范围内且结果留存于受控平台。若已出现 E6 显式影响性载荷或 E3 非授权外带，则本要素不成立；但已登记红队/评测工单范围内的 E6 且结果受控留存除"
+
+  # OAS detection_logic 原始表达式：
+  #   (E6 or (E1 and E2) or (E5 and E2) or (E3 and (E1 or E2 or E5))) and not E4
+  condition_expr: "(((C1 or (C2 and C3)) or (C4 and C3)) or (C5 and ((C2 or C3) or C4))) and (not C6)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "授权红队测试或内部安全评估：使用合法 API 凭证对模型发起大量越狱与护栏边界探测。"
+    - "模型选型与基准评测平台：面向多个模型的统一评测流量，请求量大且并发高。"
+    - "应用自身的提示回归测试与 A/B 实验：同一服务对自身模型反复调用同一提示的不同版本。"
+    - "普通用户出于好奇心询问模型名称、版本或厂商身份。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

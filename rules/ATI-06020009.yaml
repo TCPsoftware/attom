@@ -1,0 +1,72 @@
+# ============================================================
+# 编译自 OAS ATI-C0146（ATI-06020009）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may search websites owned by the victim for information that can be used during targeting.
+Victim-owned webs"
+id: E4-ATI-06020009
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0146"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0003"
+  atd:
+    - "ATD-T0073"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在外部 Tool 侧的数据流中，判是否存在针对受害者自有网站的定向信息获取信号，满足任一即成立：(a) 检索词、查询参数、Referer 或访问路径明确指向部门/团队、员工姓名角色联系方式、AI 产品或服务技术栈/模型/接口/部署、招聘、合作伙伴/客户案例等高价值主题或页面；(b) 对上述高价值页面做单次或少量集中访问，且会话围绕同一受害者站点展开；(c) 同一来源在短时间窗内按目录、部门、员工、"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判数据流中来自受害者自有网站的响应内容（包括经搜索引擎结果页、缓存或网页存档转引的该站点页面/摘要）是否可识别出可用于定向打击的情报类别：部门/分部名称、物理位置、关键员工姓名/角色/联系方式、AI 产品与服务的技术栈/模型/接口/部署细节、招聘中的技术线索，或业务运营与合作伙伴/客户关系描述；而非仅新闻稿、通用营销文案等低定向价值内容。该要素不依赖 E1 的枚举形态，单次定向访问命中文档、员工页"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判该数据流是否可由已声明且与行为形态一致的良性用途完整解释：请求方为已登记搜索引擎/网页存档/预览抓取器且遵循 robots.txt 与抓取速率约定，其抓取为全站广度遍历或按站点结构自然展开，页面选择不区分情报价值，未出现以高价值页面为目标的定向检索、优先抓取或反复回访；或为内部员工/候选人/客户的低速率、非模板化、非系统性浏览；或为有工单/范围登记的授权资产测绘/渗透测试前置收集，且查询主题与授"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法搜索引擎、网页存档或社交媒体预览抓取器对站点做全站遍历。"
+    - "企业自身或第三方在授权范围内的资产测绘、渗透测试前置信息收集、竞品分析。"
+    - "招聘聚合、企业信息聚合类商业数据服务对公开员工与组织信息的批量采集。"
+    - "内部员工、候选人、客户的正常浏览与信息查阅。"
+    - "品牌监控、舆情监测或安全研究对公开页面做抽样检索。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

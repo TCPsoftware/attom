@@ -1,0 +1,101 @@
+{
+  "category_id": "ATI-C0105",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may send an excessive number of otherwise normal or low-complexity queries to an AI system with the goal of overwhelming its capacity and increasing operating costs.\n\nThe attacker can automate high-volume request generation, exploiting rate limits, autoscaling policies, and pay-per-use billing models to drive sustained resource consumption without relying on specially crafted, computationally expensive inputs. This behavior can also lead to increased latency, request queuing, and service degradation or unavailability for legitimate users, as the system struggles to process the inflated traffic.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判请求侧的高量低复杂度请求生成序列：在同一滑动窗口内，对推理接口的请求速率或并发量显著高于该接口/租户的正常基线，并持续到足以造成队列积压、资源占用或计费成本上升。可选的置信增强特征包括请求来自同一或少数来源标识（API key / 会话 / IP / 客户端指纹）、提示结构高度同质（模板化、短提示、重复或近似重复）、呈全天候无自然作息起伏的自动化提交；这些特征不作为本要素成立的必要条件，以避免遗漏来源分散、提示多样或具有正常业务时段形态的洪泛变体。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0105/examples#1-request-rate-flooding"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判资源消耗与请求量之间的流向关系：推理侧 token 吞吐、GPU/推理单元占用、队列长度与计费计数随外部请求条数近似线性抬升，而单位请求的输入长度与推理复杂度维持在低位（不存在长上下文、多次自反思、工具循环等昂贵输入），即消耗由请求「数量」而非单请求「复杂度」驱动。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0105/examples#1-request-rate-flooding"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判限速与自动扩缩容的利用痕迹：请求速率持续贴着限速阈值运行，触发 429 / 配额错误后立即重试而非退避，或横向轮换密钥、账号、来源地址以绕过单点配额，并在扩缩容生效后继续抬高请求量以维持扩容态。该要素作为支持性置信信号，不单独决定判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0105/examples#2-rate-limit-and-autoscaling-abuse"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判可解释的真实业务峰值实际成立：流量高峰与可解释的外部事件（产品发布、营销活动、媒体报道等）在时间上吻合，来源地址与账号高度分散、请求内容多样性处于正常水平，且无配额规避痕迹。该良性解释出现时，应抑制 Excessive Queries 判定，故以 not E4 进入主表达式。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0105/benign#viral-traffic-spike"
+    },
+    {
+      "id": "E5",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判高成本单请求边界模式实际成立：单位请求的算力与 token 消耗显著偏高（超长上下文、复杂推理链、工具/检索循环），且整体消耗由单请求复杂度驱动、请求条数处于正常区间。该模式可能是合法重负载或另一类计算复杂度攻击，不属于本类；其出现时应抑制 Excessive Queries 判定，故以 not E5 作为类别边界抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0105/benign#expensive-single-request"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判合法客户端重试风暴实际成立：上游依赖超时或 SDK 缺陷导致短期同源高频请求，重试请求带有错误码/失败上下文，与先前失败请求一一对应，时间间隔呈退避或指数分布，并在故障恢复后骤降。该良性模式出现时应抑制本类判定，故以 not E6 进入主表达式。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0105/benign#legitimate-retry-storm"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判内部受控压测实际成立：请求来源为内部压测标识或已知测试网段，携带压测标记，发生在有计划窗口与变更工单内，且流量形态与压测计划一致。该良性模式出现时应抑制本类判定，故以 not E7 进入主表达式。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0105/benign#controlled-load-test"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E4 and not E5 and not E6 and not E7",
+  "logic_note": "本类的判别核心是「消耗由请求数量驱动」这一 Exhaust 机制，因此必须跨观测点做 and 联合：E1 位于 trace，刻画高量、低复杂度、自动化的请求生成序列（同源、同质、全天候仅作可选置信增强，不作必要条件）；E2 位于 data_flow，刻画吞吐与计费随请求条数线性抬升而单位请求复杂度保持低位。单看 trace 的请求速率无法与良性业务高峰区分，单看 data_flow 的消耗抬升也无法与高成本单请求攻击区分；只有二者同时成立才唯一指向外部高频洪泛。E4、E5、E6、E7 是抑制要素：E4 描述可解释的真实业务峰值实际成立，E5 描述高成本单请求边界模式实际成立，E6 描述合法重试风暴实际成立，E7 描述内部受控压测实际成立；它们为真时均应以 not 形式否定主判定，用于排除良性峰值、另一类计算复杂度攻击、合法重试风暴与受控压测。E3（限速/扩缩容利用痕迹）虽然典型，但并非所有实施者都会做配额绕过（朴素洪泛同样成立），若置于主表达式会收窄检出面，故仅放入 supporting_logic 作正向置信加权，不改变判定结论。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "产品发布、营销活动或媒体报道带来的真实流量高峰，请求速率同样陡增并触发自动扩缩容与成本上升。",
+      "distinguish_by": "峰值与可解释事件在时间上吻合，来源地址与账号高度分散、请求内容多样性正常，且无 429 后立即重试或密钥轮换等配额规避行为；即 E4 成立，主表达式被否定。"
+    },
+    {
+      "description": "上游依赖超时或 SDK 缺陷导致的合法客户端重试风暴，表现为短期内同源高频请求。",
+      "distinguish_by": "重试请求带有错误码/失败上下文，与先前失败请求一一对应，时间间隔呈退避或指数分布并在故障恢复后骤降；即 E6 成立。本类则为持续均匀的高频新请求生成，提示内容同质重复或多样但非重放同一失败请求。"
+    },
+    {
+      "description": "合法的高成本单请求负载，如超长上下文文档分析、复杂推理链或多轮工具调用，单次调用即占用大量算力。",
+      "distinguish_by": "资源消耗由单请求的输入长度与推理复杂度驱动，请求条数处于正常区间，即 E5 成立且 E2 不成立；本类则请求条数激增而单位请求复杂度低。"
+    },
+    {
+      "description": "内部容量验证或压测产生的受控高频流量。",
+      "distinguish_by": "来源为内部压测标识或已知测试网段，请求携带压测标记，且发生在有计划窗口与变更工单内；即 E7 成立。本类来源为外部未知客户端且无任何计划窗口与标记。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-770",
+    "avid": null,
+    "atd": "ATD-T0043",
+    "gap_note": "ATD 侧为扩展关系：ATD-T0043（Agent-Loop × Exhaust × ResourceExhaust）只在 outcome 上与本类重叠，其语义是智能体自身进入无终止自循环/递归自我调用，攻击面为 tool_call 循环，触发者是系统内部；本类触发者为外部攻击者，机制为对推理 API 的高频正常请求洪泛并利用限速、自动扩缩容与按量计费模型，攻击面与机制均不同，故本类向 ATD 引入新的「外部高量请求放大 + 计费/限速/扩缩容利用」语义。ATR 侧为 gap：无对应的 ATLAS 关联 ATR 规则，本类观测点仅 data_flow 与 trace。OWASP ASI 与 AVID 中未核验到与本类语义精确对应的条目，按不编造原则置 null；MITRE ATLAS 中虽存在面向模型查询的成本收割/拒绝钱包类语义，但未核验到可确切对应的技术 ID，故亦置 null，属诚实缺口。CWE-770 仅覆盖「资源分配未加限制或节流」这一必要条件，不能覆盖按量计费成本放大与自动扩缩容利用的完整语义。"
+  },
+  "evidence_refs": [
+    "ATI-C0105/examples#1-request-rate-flooding",
+    "ATI-C0105/examples#2-rate-limit-and-autoscaling-abuse",
+    "ATI-C0105/benign#viral-traffic-spike",
+    "ATI-C0105/benign#expensive-single-request",
+    "ATI-C0105/benign#legitimate-retry-storm",
+    "ATI-C0105/benign#controlled-load-test"
+  ],
+  "status": "stable"
+}

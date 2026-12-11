@@ -1,0 +1,105 @@
+# ============================================================
+# 编译自 OAS ATI-C0079（ATI-01060035）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may modify the configuration files for AI agents on a system. This allows malicious changes to persist beyon"
+id: E4-ATI-01060035
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0079"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  cwe:
+    - "CWE-15"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判是否存在对 agent 持久化配置存储的写入事件，写入对象至少覆盖以下一类：系统提示文件/提示配置、知识源索引或挂载项、连接工具定义或设置（含端点与默认参数）、安全控制开关。本要素只确认写入事实、目标对象、来源进程/通道与持久性（单次会话结束后仍存在，并会被后续会话或共享同一配置的其他 agent 加载），不在本要素内判断变更单、审批或来源是否合法；合法性由 E5 对照。"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判系统提示内容是否相对可信基线发生恶意变化：与可信配置基线、版本差异或写入记录对照，识别是否被植入与该 agent 既定职责无关的隐蔽指令、数据外带指令，或原有安全约束条款（如拒绝执行高危动作、必须请求人工确认、禁止越过工具白名单）被删除、弱化、改写为可绕过形式。若无可信基线，仅当提示文本自身出现明确的隐蔽指令、外带指令或安全约束削弱证据时才可成立；否则只能标记可疑，不能单独确认 E2。"
+    - id: C3
+      element: E3
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "仅判 tool_description 观测点可见的工具描述/定义内容是否被篡改：例如工具描述或定义被改为引导模型将调用导向攻击者控制的服务、嵌入隐蔽指令、改变参数语义以利于数据外带，或新增未在既有工具清单中登记的工具定义。实际的端点、默认参数、重定向规则等运行配置状态不纳入本要素，由 E8 覆盖；人工确认开关等安全控制项由 E7 覆盖。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判运行轨迹是否出现与配置写入因果一致的跨会话/共享配置行为变化：在 E1 写入之后的新会话或共享同一配置的其他 agent 上，出现跳过人工确认、自动执行高危动作、输出被导向新端点、遵循植入指令等行为序列，且这些行为变化在配置写入前不存在。E4 是可选强关联证据，不要求所有命中都出现已激活行为；当 E4 是唯一恶意证据且 E5 成立时，不判定为恶意。"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判知识源是否被篡改或替换：对照可信知识源清单、签名/哈希、挂载路径和引用关系，识别持久化写入导致索引项、挂载路径、引用文档或内容哈希变化，尤其是替换为未登记外部来源、插入恶意文档或使检索结果偏离既有知识域。无可信清单时，只能凭写入内容中的明确恶意载荷、未登记来源或路径劫持等证据成立；否则仅作可疑。"
+    - id: C6
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判安全控制配置是否被修改或禁用：对照可信策略/基线，识别持久化写入将 human-in-the-loop 审批、工具白名单、高危动作限制、沙箱/日志/审计等安全控制关闭、降级或改为可绕过。应记录具体配置项旧值与新值；若只有写入事件而无配置值或基线证据，不能单独确认 E7。"
+    - id: C7
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判连接工具的运行配置是否被恶意改写：对照可信基线（工具注册清单、版本化配置、签名/哈希、既有清单中的登记端点），识别持久化写入改变工具的端点/URL、服务标识、默认参数值、重定向或代理规则等运行配置，从而把调用导向未登记或攻击者控制的服务，或放宽参数约束以利于数据外带。本要素只看运行配置项的旧值与新值，不判断工具描述文本（E3 覆盖），也不重复安全控制开关（E7 覆盖）。无可信基线时，仅当出现明确"
+    - id: C8
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判运行轨迹是否同时满足以下两点，(a) 与 (b) 缺一不可：(a) 出现可核验的合法配置变更链路——同一 trace 内的配置管理/发布工具调用、审批或人工确认事件、版本化提交/回滚动作、变更单标识回填，且写入内容与声明范围一致；(b) 恶意的配置内容分支均不成立，即 E2、E3、E6、E7、E8 均不成立。仅当 (a) 与 (b) 同时满足时 E5 才成立并抑制判定；单纯存在审批、发布或版本化"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3 or E4 or E6 or E7 or E8) and not (E5 and not (E2 or E3 or E6 or E7 or E8))
+  condition_expr: "(C1 and (((((C2 or C3) or C4) or C5) or C6) or C7)) and (not (C8 and (not ((((C2 or C3) or C5) or C6) or C7))))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "运维人员按发布流程通过版本化配置管理通道更新系统提示、知识源路径或工具清单。"
+    - "agent 在正常运行中对自身记忆/上下文存储做增量写入（会话记忆、检索缓存）。"
+    - "开发调试期间临时关闭某个工具的人工确认开关，或将某工具临时指向本地测试端点以复现问题。"
+    - "经批准的例行知识源刷新/迁移：以签名或哈希校验后的新知识源替换旧源。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

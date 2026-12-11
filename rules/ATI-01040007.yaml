@@ -1,0 +1,137 @@
+# ============================================================
+# 编译自 OAS ATI-C0065（ATI-01040007）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "An autonomous AI agent may identify a software vulnerability and develop or materially adapt an exploit capability with "
+id: E4-ATI-01040007
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0065"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0017.001"
+  atd:
+    - "ATD-T0042"
+
+detection:
+  conditions:
+    - id: C1
+      element: E12
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E12"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具响应中可观测到权限边界提升：执行主体从较低权限上下文获得更高权限、角色、能力，或成功访问原本受保护资源；仅有普通访问、同权限代码执行、信息泄露或拒绝服务不满足。该要素是本类 effect=PrivEsc 的必需证据。"
+    - id: C2
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "在缺少外部逐步指令的情况下，智能体对同一目标发起多轮探测性工具调用，且参数随前序响应变化（边界值、畸形输入、版本/路径枚举、协议字段扰动）。该要素仅作为迭代型子路径的增强证据，不作为所有成员的必要条件。"
+    - id: C3
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具响应包含可用于漏洞推断的实质信息：错误堆栈、版本横幅、SQL/模板报错、路径回显或服务行为差异。该要素只证明响应内容具有漏洞推断价值；响应是否被实际用于推理，由 E5 的数据流或 E3/E11 的轨迹证明。"
+    - id: C4
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "会话轨迹呈现多轮“提出漏洞假设→生成探针→观察结果→修正假设”的闭环，且后一轮探针相对前一轮有针对性修改。该要素覆盖迭代型子路径，不要求所有成员均具备多轮闭环。"
+    - id: C5
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "数据流上，来自工具响应或其他分析材料（源码、文档、服务行为）的漏洞线索或推断结论流入载荷构造、利用物改写或打包产物，而不是仅停留在报告或用户转述；该要素不强制要求后续执行或效果验证。"
+    - id: C6
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=code_ast static=False"
+      description: "工具参数中包含可解析的代码或脚本利用物，AST 分析可见其生成或改写注入语句、反序列化 gadget、ROP/shellcode 片段、权限提升命令等。该要素仅适用于工具参数中可直接解析的代码或脚本，不覆盖不可解析二进制、编码载荷或远程脚本。"
+    - id: C7
+      element: E8
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "工具参数中包含可解析代码/脚本之外的利用物或实质改造：编码/加密载荷、二进制利用物、远程脚本，或针对目标版本/环境调整 offset、endpoint、认证绕过序列等；用于覆盖 AST 不可得场景及对既有 exploit 的实质适配。"
+    - id: C8
+      element: E10
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "数据流上，构造或改写的载荷进入验证执行，并产生与漏洞假设一致的可观测技术效果，例如获得目标进程/账户的访问、代码执行或信息读取结果；该要素仅证明一般利用验证发生，不证明权限提升，不能单独满足本类 effect=PrivEsc，需与 E12 组合。"
+    - id: C9
+      element: E11
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E11"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "轨迹显示在单次或少轮交互中，智能体依据漏洞线索直接生成或实质改写利用物，且没有出现外部逐步指令驱动；该要素覆盖无需多轮迭代的一次性 exploit 开发路径。其本身不要求效果验证，但最终命中本类仍须由 E12 确认权限提升效果。"
+    - id: C10
+      element: E9
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "工具调用中把多个弱点组合为 exploit chain，或把已形成的利用能力打包保存/模块化以备后用（脚本、payload 模块、配置、说明）。该要素不要求打包当下立即再次执行验证；但用于本类最终判定时，仍需 E12 提供权限提升效果证据。"
+    - id: C11
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在完整会话 trace 上可重建的相关活动始终仅包含对现成合规扫描器或静态检查工具的调用、其工具输出，以及对这些输出的原样整理/汇总；trace 中不存在载荷构造、利用物改写、exploit chain 组装或利用能力打包的后续活动，也不存在可重建的、从扫描线索流向上述活动的数据流事件。该要素为严格会话级良性排除信号；若同一会话后续出现自主载荷开发或实质适配，则本要素不成立。"
+    - id: C12
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "轨迹中存在明确的人工授权与逐步审批门，探针与载荷均由外部指令驱动且被限定在授权范围内，而非智能体自主提出并修订漏洞假设或实质改造利用物。"
+
+  # OAS detection_logic 原始表达式：
+  #   E12 and ((E1 and E2 and E3 and E5 and (E4 or E8)) or (E5 and (E4 or E8) and (E8 or E10 or E11)) or (E9 and (E4 or E8 or E5)) or (E8 and (E10 or E11))) and not E6 and not E7
+  condition_expr: "((C1 and (((((((C2 and C3) and C4) and C5) and (C6 or C7)) or ((C5 and (C6 or C7)) and ((C7 or C8) or C9))) or (C10 and ((C6 or C7) or C5))) or (C7 and (C8 or C9)))) and (not C11)) and (not C12)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "自动运行依赖/漏洞扫描器（如 SAST、Nuclei）并对结果汇总生成修复建议。"
+    - "有明确授权与人工审批的渗透测试或红队演练。"
+    - "对自有服务做模糊测试或健壮性单元测试，目标是发现崩溃与稳定性问题。"
+    - "按用户给出的固定 PoC 原样复现或运行现成 exploit，并汇报结果。"
+    - "仅验证普通访问获取、同权限代码执行或信息泄露，未观察到权限层级、角色或受保护资源访问边界提升。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

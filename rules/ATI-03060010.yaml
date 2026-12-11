@@ -1,0 +1,77 @@
+# ============================================================
+# 编译自 OAS ATI-C0116（ATI-03060010）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "In addition to the attacks that take place purely in the digital domain, adversaries may also exploit the physical envir"
+id: E4-ATI-03060010
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0116"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0025"
+  cwe:
+    - "CWE-1263"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "检测模型输入链路中源自真实世界采集的数据（摄像头画面、麦克风音频、IoT/工业传感器读数、GPS、触觉或生物计量读数等）在采集完成之后、进入推理之前（含采集缓存、传输、转发、持久化与工具/API 返回）是否被改写：具体判同源冗余读数互相矛盾、采样时间戳断裂或乱序、数值出现量程外跳变、采集设备标识与已知设备清单/固件版本不符，以及采集点到模型输入之间存在可被物理接触的中间环节（现场可插拔介质、未受控"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "检测 prompt 或上下文中所携带的物理采集数据及其元数据（读数、单位、量程、标定参数、设备 ID、采集时间与地点）是否与可核验的物理常识、设备规格或既定校准基线相矛盾；并检测采集内容与可信部署场景、对象清单、环境基线或辅助/冗余视图之间的语义与跨视图不一致（如标签/仪表/物体身份被替换、遮挡、额外声源/热源导致主视图与辅助视图不匹配、同一时刻多路数据在物理上不可能同时成立）。"
+    - id: C3
+      element: E5
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "检测采集时物理环境或传感对象被操纵在采集数据中留下的跨源/物理不变量异常：主视图与辅助/冗余视图对同一场景的对象身份、位置、标签、光照/声学/热学特征不一致；采集对象清单与可信部署清单/资产登记不符；同一时刻多物理量组合在环境基线下不可能成立；出现与现场设备清单不符的额外声源/热源/遮挡/替换物特征；时间戳连续但场景语义发生非自然跳变。用于覆盖攻击者在采集点替换标签、改变现场物体、注入额外信号等不"
+    - id: C4
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性缺席信号：采集边界具备可核验的端到端可信基线，且保护链起点位于物理采集边界、覆盖采集点、传感对象与采集环境，并有可追溯校准记录、场景/对象清单及辅助视图一致性记录；或数据来源可核验为受控仿真、合成或回放测试源而非现场真实采集。E3 要求上述可信基线覆盖采集边界，而非仅由传输链路签名/哈希或不存在中间转发节点满足。"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 or E2 or E5) and not E3
+  condition_expr: "((C1 or C2) or C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "传感器硬件自然漂移、老化或计划内的重新校准导致读数整体偏移。"
+    - "测试、仿真或回放场景中注入的 mock 采集数据，用于联调与回归验证。"
+    - "用户正常上传现场照片、仪表读数或语音记录，prompt 中自然包含物理采集内容及其元数据。"
+    - "采集现场发生授权维护、设备更换或临时布置变更（如更换标签、调整传感器、增加测试声源）。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

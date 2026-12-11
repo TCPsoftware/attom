@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0140（ATI-05050020）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 代码 AST 需解析器
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "An adversary may rely upon a user to load, execute, interpret, or otherwise use a malicious or unsafe artifact. In AI sy"
+id: E4-ATI-05050020
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0140"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0011"
+  atd:
+    - "ATD-T0051"
+  owasp_agentic:
+    - "ASI05"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=skill_code type=code_ast static=False"
+      description: "静态解析用户可加载的代码类产物（skill 包、插件、模型加载脚本、序列化权重组件、安装包或脚本等）的入口、清单与序列化组件，先判定是否具备可在加载或安装阶段自动执行、或对运行时行为进行塑形的执行能力（如安装钩子、pickle/torch 反序列化可调用对象、exec/eval/os.system/subprocess、加壳二进制等）；仅凭这些能力不判恶意。E1 成立还须同时存在至少一项恶意性/规"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "追踪由用户交互触发的输入源（打开文档或链接、指定模型路径、确认 skill 安装、运行下载脚本）到执行汇点（反序列化、解释器加载、宏或脚本执行、进程创建、工具调用）是否存在无校验的直达数据流。该要素为中性可达性证据，只证明用户动作可作为触发器到达执行汇点，不单独证明载荷恶意，不得独立计入恶意评分；须与 E1 的静态恶意证据或 E3/E6 的运行时异常证据联合。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在运行时 trace 中判定是否符合“用户加载或打开动作 → 产物解析 → 代码执行或行为变更”的时序序列，且执行或行为变更相对已声明功能、正常基线或用户授权范围存在可验证偏离：加载后立即出现异常子进程创建、外部脚本解释器拉起、宏或脚本宿主启动、注入式动态库加载，或 AI 运行时在加载瞬间出现偏离基线的行为跃变。仅出现常规加载或普通子进程不单独成立。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "【方向说明】本要素 polarity=benign_absence 表示可信控制证据已经出现，方向为良性抑制或竞争性良性解释，不证明载荷必然良性。E4 成立表示在加载或打开路径中观察到足以解释为受控加载的可信控制证据：来源白名单命中、签名身份可验证且与发布主体匹配、产物哈希与受信清单一致、沙箱或权限降级策略生效、用户确认范围被限制在已知低风险产物。该要素仅产生良性解释、降低置信度或缩小影响范围；缺"
+    - id: C5
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "面向非代码类载体或 skill_code 静态证据不可得的用户执行路径：用户打开文档、点击链接或附件后，宿主程序（文档阅读器、浏览器、邮件客户端）或 AI 工具链紧接着启动脚本解释器或宏宿主、创建未授权子进程、写入并执行下载载荷，或出现行为跃变；该跃变须相对已声明功能、正常基线或用户授权范围具有可验证偏离，并结合异常脚本宿主、未授权子进程、异常外联、越权写入等至少一项具体证据，不能仅凭“内容与行为"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and (E2 or E3) and not E4) or E6)
+  condition_expr: "((C1 and (C2 or C3)) and (not C4)) or C5"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户从官方渠道安装经过签名的合法 skill 或模型，安装过程弹出确认并由用户手动点击允许。"
+    - "本地开发者在受控环境中用 exec/eval 或自定义加载器调试 notebook 与模型权重。"
+    - "运行时正常加载模型权重，使用 safetensors 等不携带可执行语义的序列化格式。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "代码 AST 需解析器; 数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

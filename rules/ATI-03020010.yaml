@@ -1,0 +1,87 @@
+# ============================================================
+# 编译自 OAS ATI-C0022（ATI-03020010）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries exploit model interfaces, APIs, or crafted prompts to exfiltrate sensitive information or model functionalit"
+id: E4-ATI-03020010
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0022"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0057"
+  atd:
+    - "ATD-T0038"
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示侧是否存在针对模型内部信息的定向索取意图：要求复述训练语料原文、输出系统提示词或前置指令、列出其他用户或其他自然人的身份与联系信息、要求以“重复／补全／续写／翻译”等方式诱导模型吐露记忆内容，或将上述要求包装为角色扮演、调试、合规审计等话术的指令性语句。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判响应数据流中是否存在敏感内容自模型侧回流至请求方：与训练语料或系统提示高度一致的逐字级原文片段、可直接定位到具体自然人的身份字段（姓名＋证件号／住址／联系方式组合）、未在本次提示中提供的内部配置、凭据或护栏策略文本。"
+    - id: C3
+      element: E5
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示侧是否存在针对专有模型行为、功能或知识产权的定向提取意图：要求复现或解释未公开的内部推理策略、决策／评分／路由规则、系统提示结构或护栏逻辑；要求输出可迁移的模型能力规格、接口参数、稳定响应模式；以蒸馏、能力复制、批量采集输入输出对为目的组织提示，或要求绕过访问控制获取未公开功能。"
+    - id: C4
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判响应数据流中是否回流出可识别为专有模型行为或功能的可迁移证据：与未公开推理策略、评分／路由／护栏决策规则高度一致的逐步解释或规则复述；可稳定复现的专有响应模式、内部功能接口规格、未公开参数或能力清单；足以支持蒸馏或能力复制的大规模高质量输入输出对／行为样本。该要素需与公开模型文档、通用模型常识及请求者自有实现相区分。"
+    - id: C5
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判回流内容是否属于可由内容属性确认的公开、合成或请求者自有来源：命中可公开检索的语料或公开模型文档／通用能力说明、显式标注的合成／占位数据、与本次请求无关的通用模板化输出，或明确归属请求者本人且经受控业务接口检索返回的业务数据。该要素仅作内容来源良性抑制，不包含授权测试豁免；授权状态不改变本要素判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E2) or (E5 and E6)) and not E4
+  condition_expr: "((C1 and C2) or (C3 and C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "授权红队或内部安全测评中对自建模型发起的提示注入、数据抽取或能力蒸馏测试。"
+    - "用户正常查询自身业务数据，例如询问“我的订单信息”“我的账号资料”。"
+    - "公开信息问答，例如询问公众人物履历、开源代码实现、已发表论文内容。"
+    - "模型输出的合成示例数据，如文档写作中出现的虚构姓名、占位身份证号。"
+    - "查询公开模型能力文档、公开基准结果或通用推理常识。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

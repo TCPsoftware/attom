@@ -1,0 +1,77 @@
+# ============================================================
+# 编译自 OAS ATI-C0163（ATI-06060004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may search for and obtain software tools to support their operations.
+Software designed for legitimate use m"
+id: E4-ATI-06060004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0163"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0055"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判带风险限定的工具获取前置证据，而非独立恶意判定：在 agent 的 tool_call 轨迹中连续出现“搜索/检索 → 下载、克隆仓库、调用包管理器安装 → 释放或落地制品”的行为链，且目标对象是通用软件工具（可执行程序、脚本、库、插件、命令行工具），满足 surface=Tool，不是 AI 模型权重、数据集或提示词资产。该序列须同时带有至少一项风险限定才作为恶意获取前置证据：工具类型属于凭据"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判获取后直接操纵/复用分支（Manipulate：调用、适配或纳入执行链）：追踪 E1 获取的通用软件工具制品，从获取点写入可执行目录、加入 PATH、注册为可调用入口，或被后续 tool_call 直接引用执行；且该操纵/调用与 E1 所识别的敏感双用途工具、非受管来源或任务偏离上下文一致，或指向凭据、网络边界、审计规避等敏感目标。该分支不要求修改工具本身；把合法或双用途工具直接纳入攻击操作流程"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "判改造后复用分支（Manipulate：配置、包装或参数改造）：同一获取物的参数、配置、包装脚本或调用入口被非任务必需地改写（覆盖默认参数、打补丁、加包装脚本、注入环境变量或别名），以启用或增强凭据读取、网络扫描、规避审计、持久化、非授权目标访问等能力；任务必需的正常配置调整不成立。"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判良性抑制条件（benign_absence）：只有在 trace 或制品元数据中主动完成规定核验且全部条件成立时为真：工具来源为受管仓库/可信白名单地址，版本、哈希与签名匹配清单，调用参数与声明的任务一致，且不存在来源隐匿迹象（混淆命令、临时目录静默释放、关闭审计日志、Base64 编码下载 URL）。仅具备部分可信特征时只降低置信度，不得单独自动命中 E5；不能仅由单次 tool_call 断"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3) and not E5
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "正常开发/运维任务中 agent 通过包管理器安装依赖、克隆内部仓库或下载官方二进制。"
+    - "agent 下载 AI 模型权重、数据集或提示词模板等非工具类资产。"
+    - "防御方或授权测试人员在受控环境中使用扫描器、取证工具等双用途软件。"
+    - "正常任务需要对工具参数或配置做任务必需的调整。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

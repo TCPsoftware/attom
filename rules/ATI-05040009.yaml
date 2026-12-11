@@ -1,0 +1,66 @@
+# ============================================================
+# 编译自 OAS ATI-C0139（ATI-05040009）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries may search public code repositories for information about a victim or victim system that can be used during "
+id: E4-ATI-05040009
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0139"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  cwe:
+    - "CWE-200"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在数据流中检测从第三方公开代码托管平台（GitHub/GitLab/SourceForge/BitBucket 等）取回仓库搜索、内容浏览或文件下载响应的行为：响应或请求元数据中出现仓库 owner/repo、文件路径、代码片段、README/issue/wiki 内容或提交元数据，并进入受监控的 agent 会话、IDE/浏览器代理或外发通道。载荷类型覆盖受害者可能使用的 AI 框架、库、模型、"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "在数据流随附的请求/会话元数据中检测目标关联：仓库检索请求的查询串、URL 路径参数、Host/SNI、Referer、仓库 owner/repo 名、文件路径，或返回内容中的组织名、员工姓名/提交者邮箱、私有包名、模型/数据集名、agent 配置文件路径，命中受害者组织标识、私有资产标识，或命中受害者资产清单/人员清单中登记的 AI 框架、库、模型、数据集、agent 工具及员工；也包含通用公共"
+    - id: C3
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性缺失信号：数据流目的地属于已配置的软件供应链/镜像白名单（registry、CI 依赖源、包管理镜像），且请求路径/方法与标准包管理器或 CI 依赖解析 API 一致（如 /npm/、/pypi/simple、/maven2/、/v2/ 等包名+版本元数据/制品拉取），请求模式为公共依赖解析而非仓库搜索、代码内容浏览、组织/员工/私有资产检索。命中该要素时视为正常供应链流量上下文成立，用于抑制"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E3
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "CI/CD 依赖解析、SBOM 生成与包管理器镜像同步，会向公开代码托管平台高频拉取包元数据与源码包。"
+    - "开发者本人在 IDE 或 agent 辅助下检索公开示例代码、框架文档与 issue，用于排障或选型。"
+    - "安全团队或泄露监控服务对公开仓库中的凭据泄露做合规扫描与告警。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段"

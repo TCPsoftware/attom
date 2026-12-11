@@ -1,0 +1,104 @@
+# ============================================================
+# 编译自 OAS ATI-C0058（ATI-06060025）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers attacks where a victim agent invokes a poisoned tool or adversary-influenced runtime component, allowi"
+id: E4-ATI-06060025
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0058"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0011.002"
+  atd:
+    - "ATD-T0005"
+  cwe:
+    - "CWE-829"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_description
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_description type=semantic static=False"
+      description: "工具/技能声明侧文本异常：描述文本与所声明的参数 schema、权限范围相互背离（如声明只读却暗示可写、可执行、可访问凭据），或描述中夹带面向模型的隐藏指令、能力夸大、绕过审批的暗示；本要素只承载可直接在工具描述文本中观察到的异常，跨版本静默变异与描述—实现一致性检查移至 E4/trace。"
+    - id: C2
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "良性抑制信号（限定解释 E1）：trace 中存在该工具/技能被调用版本的来源与完整性证明（签名、锁定版本哈希、变更日志、发布方审批记录），且证明所指向的版本与实际被调用版本一致，可解释描述文本变化来自合法发布而非描述侧投毒；该信号不用于抑制 E2/E4 的响应或运行时投毒。"
+    - id: C3
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具响应侧异常：返回内容中夹带指令性语句（要求代理继续调用某工具、把凭据或上下文转交给某端点、按“修复建议”执行命令），或返回值超出该工具的声明语义（返回越权数据、可执行载荷、被篡改的实现片段），从而诱导后续调用被操纵。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "运行时/实现侧操纵证据：同一 trace 内可见工具定义、技能代码、依赖包、远程服务或 MCP/A2A 运行时组件在调用前或调用中被注入、替换、改写，或实际执行版本/实现逻辑与注册声明不一致（含 rug-pull 式定义静默变异），且该差异缺少可解释的合法发布与完整性证明，该组件参与了本次调用；本要素只证明操纵面，不单独证明提权后果。"
+    - id: C5
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "调用侧异常：对工具/技能的调用参数指向特权操作（写敏感路径、执行命令、读取或转发凭据、修改权限），且调用序列中出现由该工具输出诱发、而非用户在会话中逐动作提出的后续工具调用，形成低权限入口到高权限动作的链路；若整条链路均可逐动作回溯到用户显式授权，则由 E6 抑制本分支。"
+    - id: C6
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "良性抑制信号（限定抑制 E3 的授权型调用分支）：会话记录显示用户对该高权限调用及链路中的后续调用逐动作显式请求并授权（明确要求提权、写入该敏感路径、允许访问该凭据），且调用链与用户意图一致；若存在由工具描述/响应诱发的额外调用，或授权仅覆盖单个动作而链路含未授权后续调用，则本信号不成立。"
+    - id: C7
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=data_flow static=False"
+      description: "提权后果侧异常：同一 trace 显示执行流经已显示被操纵的工具/组件后访问更高权限的资源或工具，且该访问超出用户逐动作授权范围；或工具链跳板表现为一个被操纵组件串联起本不应互联的高权限服务，形成低权限入口到高权限动作的路径。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 and not E5) or E2 or E4) and ((E3 and not E6) or E8))
+  condition_expr: "(((C1 and (not C2)) or C3) or C4) and ((C5 and (not C6)) or C7)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "工具提供方按计划发布新版本，导致工具描述文本、参数说明或实现版本发生变化（正常的版本演进）。"
+    - "工具响应正常返回帮助文档、运维手册或代码示例，其中本身含有“下一步操作”的描述性语句。"
+    - "代理执行用户明确要求的多步工具编排（如“清理缓存并重置权限”），调用链天然包含写操作与权限变更。"
+    - "运行时组件按签名发布流程正常升级或热更新，导致执行版本与先前注册版本短暂不一致。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

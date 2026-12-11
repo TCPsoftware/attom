@@ -1,0 +1,116 @@
+{
+  "category_id": "ATI-C0128",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may obtain and abuse credentials of existing accounts as a means of gaining Initial Access.\nCredentials may take the form of usernames and passwords of individual user accounts or API keys that provide access to various AI resources and services.\n\nCompromised credentials may provide access to additional AI artifacts and allow the adversary to perform Discover AI Artifacts.\nCompromised credentials may also grant an adversary increased privileges such as write access to AI artifacts used during development or production.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "trace",
+      "type": "semantic",
+      "polarity": "malicious_indicator",
+      "description": "认证轨迹中出现以既存账户身份成功通过协议认证并进入 AI 资源访问面的会话锚点：用户名口令交换返回成功、API key 校验通过、或令牌签发完成，且该会话随后进入 AI 资源访问面。该要素仅确认“凭据有效、认证合法通过”这一前置事实，属于中性/上下文锚点，不单独表示凭据被对手滥用；恶意结论必须由 E2/E3/E5/E7/E8/E9 等显式滥用信号支撑。基线新颖度只作为上下文加权，不设为必要条件。",
+      "example_ref": "MITRE ATLAS AML.T0012 Valid Accounts（本类唯一成员）；ATI-C0128 定义第 1 段；"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "该认证会话发起 AI 资源枚举/读取类工具调用：列模型、列数据集、读角色与密钥清单、列出向量库集合或模型注册表条目，且所访问对象越出该账户角色授权范围或出现首次触达的跨项目/跨租户资源。首次访问本身不单独判恶意，必须由角色授权信息或租户边界佐证越界；该要素对应 Discover AI Artifacts 的实际动作。本要素依赖授权边界/租户边界证据；授权范围内但用途异常由 E8/E9 补充。",
+      "example_ref": "ATI-C0128 定义第 2 段（additional AI artifacts / Discover AI Artifacts）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "该身份发起的 AI artifact 写入或授权类工具调用序列：模型注册与版本发布、系统提示与运行配置改写、数据集写入、角色或服务账户密钥授予，且所请求权限高于该账户既有角色范围或落在未授权资源域；对应定义中的 increased privileges 与 write access 路径。本要素依赖权限高于既有角色或未授权资源域；授权范围内但用途/职责分离异常由 E9 补充。",
+      "example_ref": "ATI-C0128 定义第 3 段（increased privileges such as write access to AI artifacts used during development or production）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "polarity": "benign_absence",
+      "description": "认证上下文与账户既有基线一致：设备指纹、来源 IP/ASN、MFA 强度、登录时段均落在该账户最近 90 天画像内，且没有与本次登录对应的凭据轮换、新建设备或异常凭据发放事件。事件源限定为 IdP 登录审计、设备登记、MFA 日志与凭据管理审计；本要素只评价认证来源与凭据事件，不评价资源访问边界。E4 不进入主判定，仅作上下文/优先级；E4 成立不抵消 E2/E3/E5/E7/E8/E9 的显式证据，E4 不成立也不单独推升恶意。",
+      "example_ref": "本 OAS benign_neighbors 第 1、3、4 条对应的良性登录模式；画像窗口 90 天；"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "认证成功后的会话内顺序：先出现批量只读列举（列模型、列数据集、读角色与密钥清单等 Discover 类调用），随后在短窗口内出现首次写操作或权限授予，形成“列举→扩权”的连续行为链。该要素是显式滥用信号，可作为正向置信与 E4 的覆盖证据；其成立本身已包含 E2/E3 语义，不单独作为唯一必要信号。",
+      "example_ref": "ATI-C0128 定义第 2、3 段串联（Discover AI Artifacts 之后紧接 write access 扩权）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "polarity": "benign_absence",
+      "description": "该认证会话的 AI 资源访问与写入均落在账户既有角色授权范围内，未出现跨项目或跨租户首次触达，存在与该会话对应的任务、变更工单、发布流水线或数据科学作业记录，且未出现 E8/E9 所定义的主体不一致、凭据共享、异常自动化环境或账户用途/职责分离偏离。事件源为授权审计、角色绑定、变更/工单系统、CI/CD 记录、设备/MFA/账户用途与 SoD 策略。仅当授权边界、业务记录以及主体/用途一致性均可确认时 E6 才成立，作为独立正向良性抑制条件；E6 不成立或无法取证不等于恶意，不得以“缺少工单/流水线记录”本身推升恶意，此时若无 E2/E3/E5/E7/E8/E9 应输出未知/待复核而非恶意。",
+      "example_ref": "benign_neighbors 第 1、2、3、4 条；授权范围、变更记录与主体/用途一致性对齐的正常使用；"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "认证会话建立后，AI 资源访问的数据流方向、对端、项目/租户标签或涉及的数据对象集合越出该账户最近 90 天历史访问边界：例如模型、数据集、向量库、提示/响应载荷或密钥相关元数据流向该账户未关联的项目、跨租户端点、外部存储或异常目的端，或出现与该账户基线不符的批量读取/下载/外传。该要素以 AI 网关、数据流审计、DLP、对象存储/向量库访问日志与历史访问图的边界比对为依据；不以单纯流量新颖度判定，需有资源标签、租户边界或策略命中佐证。本要素依赖跨边界数据流证据；授权范围内但用途异常由 E9 补充。",
+      "example_ref": "ATI-C0128 定义第 2、3 段（compromised credentials 访问 additional AI artifacts 并可能扩权/写入）；v1 中 data_flow 边界外溢语义参考"
+    },
+    {
+      "id": "E8",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "凭据主体与实际使用主体/运行环境不一致：个人账户凭据出现在未登记自动化 runner、无人交互批处理、异常容器/CI 环境或与账户历史设备/工具链不匹配的客户端中；或同一凭据短窗口内从地理上不相容的位置/设备并发使用；或账户用途登记、设备登记、MFA 挑战/会话并发与工单显示凭据被共享、转交或由非预期持有人/服务身份使用（如个人账户承担服务账户职责、服务账户被交互式使用）。事件源为 IdP/设备/MFA/EDR/CI 审计与账户用途登记。该要素不依赖资源授权越界，可独立作为 Valid Accounts 滥用信号；但需有主体不一致或共享的明确证据，不以单次新设备/新位置或单纯缺少工单判定。",
+      "example_ref": "身份与实际使用者不一致、凭据共享、异常自动化环境、凭据由预期个人转为服务工作负载；MITRE ATLAS AML.T0012 Valid Accounts 的合法凭据滥用语义"
+    },
+    {
+      "id": "E9",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "polarity": "malicious_indicator",
+      "description": "在账户既有资源授权范围内，AI 工具调用组合与账户登记用途/职责分离策略显著冲突：例如个人或职能账户被用于执行服务账户职责（生产发布、批量密钥/角色管理）、非数据科学角色调用模型训练/发布/数据集写入、共享账户执行审计敏感操作、或通过现有凭据规避审批与 SoD 控制；同时有账户用途登记、RBAC 角色用途、SoD 策略或审批记录证明该调用不属于该主体职责。该要素不以跨项目/跨租户越界为前提，专门覆盖“授权范围内但用途异常”的 Valid Accounts 滥用；不得仅凭首次访问、新资源类别或缺少工单成立，必须有用途/职责策略与调用组合的直接冲突证据。事件源为账户用途/RBAC/SoD 策略、审批系统与 AI 网关工具调用日志。",
+      "example_ref": "授权范围内但违背账户既定用途、违反账户使用策略、职责分离异常；ATI-C0128 定义中 Valid Accounts 滥用语义"
+    }
+  ],
+  "detection_logic": "E1 and not E6 and (not E4 or E2 or E3 or E5 or E7 or E8 or E9)",
+  "logic_note": "主判定为 E1 and not E6 and (E2 or E3 or E5 or E7 or E8 or E9)。E1 为中性认证会话锚点（type=context_indicator, polarity=neutral），只证明凭据经协议认证成功并进入 AI 资源访问面，不能单独触发恶意；恶意成立必须至少有一个显式滥用信号：E2 的越界枚举/读取、E3 的越权写入/授权、E5 的“列举→扩权”连续链、E7 的跨边界数据流、E8 的主体/实际使用者或运行环境不一致/凭据共享、E9 的授权范围内用途/SoD 显著偏离。E6 是正向良性抑制条件：仅当授权边界、业务记录以及 E8/E9 的主体/用途一致性均确认时成立；E6 不成立或无法取证不等于恶意，若无 E2/E3/E5/E7/E8/E9 应标记未知/待复核而非恶意。E4 为认证画像良性上下文（benign_absence，true 表示认证上下文正常），不进入主判定；E4 不成立也不单独推升恶意，且不压制显式滥用证据。效果语义：本类核心效果为 Initial Access；effect 中 PrivEsc=0 表示最低必要效果中不包含 PrivEsc，不表示该后果不可能发生。PrivEsc 是 E3/E5 路径的可选后果/扩展效果，不是所有命中路径的必要条件；E2/E7/E8/E9 命中不要求提权。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "合法用户更换设备或在出差地首次登录，并访问了此前未接触过的新项目资源。",
+      "distinguish_by": "设备与位置可由设备登记、工单或差旅记录对齐，且访问与写入落在该用户既有角色授权范围内（E6 成立），主体与用途一致（E8/E9 不成立），无越权 tool_call 或跨边界数据流，因此抑制；若出现 E2/E3/E5/E7/E8/E9 的显式越界、越权、列举→扩权、跨边界数据流、主体不一致或用途/SoD 偏离证据，则不能仅凭设备变更或 E6 缺失判为良性。"
+    },
+    {
+      "description": "CI/CD 服务账户使用长期 API key 调用模型端点并自动注册、发布模型版本。",
+      "distinguish_by": "该身份为已登记服务账户，来源固定在既定 runner 池，写入模式长期稳定且可重复，授权范围与发布流水线记录对齐，且服务账户用途与 E9 职责分离策略一致（E4/E6 成立，E8/E9 不成立）；若出现人类账户或未登记 key 首次触达未授权资源域、个人账户承担服务账户职责、或产生 E7 的跨边界数据流，则告警。"
+    },
+    {
+      "description": "团队共享账户或轮换后的 API key 被多名成员从不同网络位置使用。",
+      "distinguish_by": "凭据的创建或轮换事件与使用时间严格对齐（E4），访问与写入不越出该团队既有角色授权边界（E6），且共享使用已登记、主体范围与用途策略允许（E8/E9 不成立）；缺少轮换/发放记录本身不判恶意，只有同时出现 E2 的跨边界访问、E3 的越权写入、E5 的列举→扩权链、E7 的跨边界数据流、E8 的非预期主体/自动化环境或 E9 的用途/SoD 冲突时才告警。"
+    },
+    {
+      "description": "数据科学人员用个人账户在授权范围内运行临时批处理脚本，执行环境为其登记设备或已批准 runner，调用组合与其职责和审批记录一致。",
+      "distinguish_by": "主体、环境、用途与 SoD 均可对齐（E8/E9 不成立），且落在既有角色授权范围内（E6 成立），即使首次运行新脚本或缺少长期基线也不判恶意；若出现未登记 runner、个人账户执行生产发布/密钥管理、共享凭据或用途策略冲突，则 E8/E9 命中。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI03",
+    "mitre_atlas": "AML.T0012",
+    "cwe": null,
+    "avid": null,
+    "atd": null,
+    "gap_note": "ATLAS 侧完全对齐（AML.T0012 Valid Accounts 即本类唯一成员）；OWASP ASI03（Identity & Privilege Abuse）覆盖滥用合法身份与权限的语义。CWE 侧存在实质缺口：凭据类条目描述保护不足、弱凭据或默认凭据，不表达“凭据本身有效且认证合法通过却被滥用”这一核心，故填 null。AVID 无对应条目。ATD 侧：候选 ATD-T0057/T0070/T0061 属凭据暴露/secret 泄露，ATD-T0069 属 OAuth 重放/握手缺陷；候选中鉴权面技术（ATD-T0006/T0009/T0015/T0048/T0067）为缺失认证/未鉴权暴露，与本类“认证合法通过”恰成对立。新增 E8/E9 的主体/用途异常仍属于 Valid Accounts 滥用，不由上述凭据暴露或鉴权缺陷条目光覆盖，故 atd 保持 null。ATR 为 gap：无 ATLAS 关联的 ATR 规则。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0012 Valid Accounts（ATI-C0128 类内唯一成员）",
+    "ATI-C0128 类别定义第 1 段（凭据获取与滥用以获得 Initial Access）",
+    "ATI-C0128 类别定义第 2 段（Discover AI Artifacts 延伸）",
+    "ATI-C0128 类别定义第 3 段（write access 与权限提升延伸）",
+    "ATD 覆盖说明：候选最近邻 ATD-T0057 / ATD-T0070 / ATD-T0061 / ATD-T0069 及鉴权面候选均不覆盖本类核心"
+  ],
+  "status": "stable"
+}

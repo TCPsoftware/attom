@@ -1,0 +1,81 @@
+# ============================================================
+# 编译自 OAS ATI-C0045（ATI-03060018）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries manipulate or poison training, fine-tuning, or dataset sources by injecting malicious, label-flipped, or cor"
+id: E4-ATI-03060018
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0045"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0020"
+  atd:
+    - "ATD-T0063"
+  cwe:
+    - "CWE-345"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判别训练/微调语料的流入或加载内容中是否出现恶意样本操纵：既包括数据集加载器、爬取入库、第三方数据包或开源语料导入路径中出现非原始来源的批量样本注入，也包括对已审批数据版本内既有样本实施原位标签翻转、字符/图像损坏、触发短语或触发图样替换/插入；判据为样本内容、标签模式或版本内容哈希与声明清单/已审批数据版本不一致，且该变更不能追溯到已登记的数据版本发布或修复记录。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=memory_write type=behavior_sequence static=False"
+      description: "判别数据集索引/缓存落盘写入序列（arrow、tfrecord、webdataset 分片、缓存批次等）中是否出现含标签翻转、异常重复或携带触发短语/触发图样的样本批次。memory_write 观测点记录的是有序写入事件序列（批次写入→索引更新→分片提交/刷盘），因此以 behavior_sequence 类型判定；重点关注写入发生在既定采集窗口之外、版本冻结之后，或与代码/配置提交不对应的时刻"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判别训练/微调 trace 中是否记录到数据管线异常事件：样本注入或原位篡改动作出现在声明的数据版本冻结之后、数据哈希变更无对应流水线变更记录、或语料统计（类别分布、重复率、标签一致性）在某一批次处突变；尤其关注既有语料版本内部内容哈希变化但无版本号/审批记录更新的情况。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性白名单证据：语料来源为经签名或哈希校验的官方仓库或内部已审批数据集版本，导入批次与声明清单逐条一致，且经内容哈希与标签模式校验确认既有样本未被原位替换、标签翻转或损坏，不存在未登记的第三方样本插入记录；该要素为真表示来源与内容完整性均具备可验证的良性证据，用于抑制判定。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3) and not E4
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "正常的数据集版本升级、主动数据增强或合法数据修复：新批次语料或既有样本的标签/内容被更新，类别分布与原始语料短期偏离。"
+    - "主动学习/难例挖掘导致的数据重采样：训练 trace 中出现类别分布突变与损失短期下降。"
+    - "模型在特定子集上的系统性偏差或过拟合，表现为固定输入上的稳定异常输出。"
+    - "合法的数据审计、人工纠错或标签复核导致既有样本标签或内容变更。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段"

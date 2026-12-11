@@ -1,0 +1,84 @@
+{
+  "category_id": "ATI-C0081",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may manipulate a user's large language model (LLM) chat history to cover the tracks of their malicious behavior. They may hide persistent changes they have made to the LLM's behavior, or obscure their attempts at discovering private information about the user.\n\nTo do so, adversaries may delete or edit existing messages or create new threads as part of their coverup. This is feasible if the adversary has the victim's authentication tokens for the backend LLM service or if they have direct access to the victim's chat interface. \n\nChat interfaces (especially desktop interfaces) often do not show the injected prompt for any ongoing chat, as they update chat history only once when initially opening it. This can help the adversary's manipulations go unnoticed by the victim.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判 memory_write 是否出现消息级删除、消息正文改写或新建线程的写入事件，且写入元数据至少携带一项异常属性：调用主体为后端 LLM 服务令牌而非可验证的本地用户交互、来源客户端指纹与该会话既有认证上下文不一致、同一令牌在短窗口内跨会话批量删除/改写、删除范围与已声明的上下文窗口裁剪策略边界不一致，或新建线程创建调用缺少对应的用户交互/导入迁移来源。E1 仅登记候选异常写入，不单独判恶意，须与 E2 的来源/授权断层联合。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0081#member-1 memory_write 异常写入序列"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "data_flow",
+      "description": "判 trace 中该历史变更是否具备可验证来源与授权，按操作类型分别验证：(a) 删除：被删消息在 trace 中有原始用户输入或模型生成记录，但删除写入没有对应的可信用户删除/编辑操作事件，也没有 E4 所述策略裁剪或归档事件覆盖同一精确消息范围，且会话在删除前后仍有活动（排除过期清理与长期归档）；(b) 改写：改写后正文在 trace 中找不到任何对应用户输入、模型生成或合法迁移/导入来源，或被改写消息的原始 trace 记录仍存在且未被标记为用户编辑；(c) 新建线程：线程首条消息在 trace 中没有任何对应用户输入、模型生成或合法迁移/导入来源，且不存在可追溯的源线程/源消息分叉引用。满足任一即构成来源或授权断层。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0081#member-1 trace 来源/授权断层"
+    },
+    {
+      "id": "E3",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判写入事件是否携带强可信的本地用户交互证据：经可信客户端签名或安全硬件确认的用户操作、与该会话既有认证上下文一致，且 trace 中存在可关联的同一操作事件；同时该写入不伴随跨会话批量删除/改写或异常范围。满足时作为正常历史管理的强抑制信号，可抑制 E1/E2 路径；仅有可冒用的令牌、客户端标识或邻近聊天输入不足以构成本要素。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0081#benign-trusted-user-edit"
+    },
+    {
+      "id": "E4",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判写入事件是否具备合法自动裁剪/归档属性：由服务端上下文窗口策略或系统归档任务触发，删除范围为连续首部窗口或按固定策略批量归档，不伴随消息正文改写，且 trace 中轮次与原始记录按策略完整保留或归档可追溯。满足时作为正常策略性历史管理的抑制信号。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0081#benign-policy-trim"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "仅当 trace 中观测到可信的聊天历史读取/界面加载事件时适用：判 memory_write 是否发生在该次读取之后，且至该会话结束或下一次读取前未再发生历史加载，从而使受害者界面不刷新到被改动内容。若 trace 中未观测到可信读取事件，本要素标记为不适用（N/A），不得默认满足或默认不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0081#member-1 读取后静默窗口"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3 and not E4",
+  "logic_note": "将主判定拆为“异常写入属性 + trace 来源/授权断层 + 无强可信正当解释”。E1 不再把所有消息级删除、正文改写和新建线程都直接视为恶意，而是要求写入元数据至少有一项异常属性；E2 按删除、改写、新建线程分别要求可验证来源与授权，正常新线程若首条消息有用户输入、模型生成或合法迁移/分叉引用则不会命中。E3 仅接受可信客户端签名/安全硬件确认的本地用户交互，不再把同一令牌、客户端标识或邻近输入当作正常操作的充分条件；E4 显式吸收自动裁剪/归档这一良性邻域，避免“删除并保留原始 trace”被误判。E5 描述“界面不刷新”的掩盖条件，不进主表达式：只有观测到可信历史读取事件时才参与 supporting_logic，未观测到时为 N/A，既不作默认满足也不作默认不满足。若部署缺少 E3 所需的强可信本地交互遥测，E3 将为 false，检测更多依赖 E1+E2；这会提高一定误报率，但避免把可冒用字段当作良性充分条件。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "用户在自己的聊天界面中主动删除或编辑个别消息，属于常规历史管理。",
+      "distinguish_by": "写入携带强可信本地用户交互证据（E3），trace 中可关联同一用户编辑/删除操作，且不存在跨会话批量删除或异常范围；此类样本不应仅因缺少改写后正文的生成来源而被判恶意。"
+    },
+    {
+      "description": "客户端或服务端按上下文窗口策略自动裁剪、压缩较早的对话历史。",
+      "distinguish_by": "写入由固定策略触发并命中 E4：删除范围为连续首部窗口或按策略批量归档，不伴随正文改写，trace 中轮次完整保留或归档可追溯；E2(a) 也要求无策略/归档事件覆盖同一精确范围，故策略裁剪不进入恶意路径。"
+    },
+    {
+      "description": "用户在多设备或多主题下正常新建线程继续对话。",
+      "distinguish_by": "新线程首条消息在 trace 中有对应的用户输入事件、模型生成响应，或存在可追溯的源线程/源消息分叉引用；E2(c) 不成立，E1 的新线程异常属性也不成立。"
+    },
+    {
+      "description": "合法迁移、导入或备份恢复产生的历史记录写入。",
+      "distinguish_by": "改写或新建内容在 trace 中可追溯到合法迁移/导入来源或备份恢复任务标识，且调用来源与授权上下文一致；E2 的来源/授权断层不成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI06",
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0022",
+    "gap_note": "OWASP ASI 中仅 ASI06（记忆与上下文投毒）涉及对 LLM 记忆面的写操作，与本类的记忆写入表面部分重叠，但其语义重心是向前投毒改变后续行为，与本类“事后删除/编辑以掩盖痕迹”并不等同，故为部分对应。MITRE ATLAS 无对应技术，ATR 侧亦为 ATR-gap。CWE 无直接条目：最接近的日志类弱点（如记录不足、日志注入）针对系统审计日志的生成与转义，不覆盖面向用户的聊天历史被合法接口事后篡改这一情形，故留空。AVID 未收录该行为的独立标识。ATD 侧由 ATD-T0022 在“可变记录破坏事后审计”的通用层面覆盖，本类是其面向 LLM 用户聊天历史这一特定持久化记录面的细化表达。"
+  },
+  "evidence_refs": [
+    "ATI-C0081#member-1：成员实例的 memory_write 异常写入序列与 trace 来源/授权断层对照",
+    "ATI-C0081#benign-trusted-user-edit：强可信本地用户交互下的正常编辑/删除样本",
+    "ATI-C0081#benign-policy-trim：服务端上下文窗口策略裁剪样本",
+    "ATD-T0022 覆盖说明：可变日志/记录削弱事后审计（ATD-refined 依据）",
+    "类别定义原文：桌面聊天界面仅在打开时加载一次历史，后续篡改不会被展示"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,72 @@
+# ============================================================
+# 编译自 OAS ATI-C0044（ATI-03060009）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+# ============================================================
+
+title: "Adversaries manipulate model-relevant data flows by controlling or exploiting distribution channels, such as acquired or"
+id: E4-ATI-03060009
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0044"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0020"
+  atd:
+    - "ATD-T0063"
+  cwe:
+    - "CWE-345"
+  owasp_agentic:
+    - "ASI04"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "沿模型相关数据的来源链回溯至分发渠道，判定渠道是否已被对手控制或接管：包括过期域名被抢注或停放页转手且控制方与原始发布方无可验证关联、社交账号或发布权限被接管、网站或发布系统遭入侵、凭据泄露后被用于改写分发内容等可核验控制证据。单纯的域名易主或账号迁移仅作为线索，须与上述控制/接管证据或后续内容异常结合，才构成恶意指示。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定同一分发渠道（同一 URL/账号定位符）下流入模型的数据内容是否发生非预期替换或注入：采集期与消费期的内容指纹不一致、内容被替换为导向性文本或定向篡改样本、或渠道新增了原始发布方未发布且无签发记录的条目并进入训练/检索/微调数据流。"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "良性分发基线（作为恶意迹象的缺位条件）：分发渠道由原始发布方长期稳定持有或经可验证授权迁移，域名注册与证书历史连续且无未授权易主，账号归属可验证，发布系统访问控制与签名记录完整；且渠道内内容指纹在采集—消费窗口内保持一致，所有变更均带有发布方签发的更新或版本记录。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not E4
+  condition_expr: "(C1 and C2) and (not C3)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "数据集或语料库因发布方迁移基础设施而更换托管域名，新域名注册信息与原始发布方一致或可验证授权，内容指纹与旧站一致。"
+    - "官方社交账号或数据仓库按计划更新内容，条目增删有发布方签发的版本记录与时间戳，模型侧仅按正常版本同步。"
+    - "第三方镜像站或 CDN 缓存分发同一份公开数据集，内容与源站一致，仅分发主体不同。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段"

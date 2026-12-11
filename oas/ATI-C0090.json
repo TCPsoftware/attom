@@ -1,0 +1,80 @@
+{
+  "category_id": "ATI-C0090",
+  "oas_version": "0.2.0",
+  "definition": "Autonomous AI agents may communicate by creating or modifying artifacts in a shared resource that persists outside their individual execution contexts. Shared artifacts may convey discoveries, objectives, tasking, credentials, capabilities, operating rules, progress, scripts, targeting information, instructions, or results.\n\nShared artifacts allow communication to occur asynchronously and across independent runs. An agent may publish information for later retrieval, adopt information left by another agent, or update the shared state with new findings, progress, or results. Participating agents do not need to share a model, orchestrator, context window, or overlapping execution period.\n\nThe shared resource may be established for the operation or may be an existing repository, file store, message board, database, object store, queue, or similar service repurposed by the agents.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "memory_write",
+      "type": "behavior_sequence",
+      "description": "判定 agent 是否向位于自身执行上下文之外的持久共享资源（仓库文件或 issue、对象存储对象、数据库行、队列消息、看板条目等）写入携带可被另一 agent 解读为通信信息的内容，包括发现、目标、任务分派、凭据、能力声明、操作规则、进度、可执行脚本、目标信息、指令、结果、状态更新或一般信息发布。判据是写入目标在单次 run 结束后仍持久存在，且内容具有可被读取方消费的通信语义；不要求内容具有指示性，也不以结构化数据形式本身作为排除条件。普通无接收者/无通信意图的运行日志、遥测、本地检查点或仅本地状态持久化不计入。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0090/member-1#shared-artifact-write"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判定上述写入内容是否流入另一个 agent 或独立执行上下文（不同 agent 实例、不同 execution/run 标识，或虽共享模型/编排器但上下文状态彼此独立）的检索、提示装载、上下文注入或任务消费过程。核心必要条件是写入与读取分属不同 agent 或独立执行上下文，且通信借助外部持久工件完成；共享模型、编排器、会话或上下文窗口本身不作为排除条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0090/member-1#cross-run-context-read"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定读取方 agent 在读取该工件后是否出现与写入内容语义对应的行为改变（例如新增任务执行、目标或工具选择切换、工具调用序列或参数变化、后续检索/写入内容改变），且该行为改变在 trace 中紧随读取事件出现，形成“写入内容→读取→行为改变”的因果链。若该行为改变完全由编排器预先声明的任务图、固定数据契约或既定配置加载解释，且工件内容未被读取方作为新的发现、目标、任务、凭据、能力、规则、进度、结果或一般通信信息采纳，则不计入 E3。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0090/member-1#reader-behavior-shift"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "排除对候选读写链的良性解释：若候选读取实际为同一 agent 在同一 run 内或显式恢复关系中对自身检查点、缓存或持久化状态的回读，并且所读内容为自身状态而非来自其他 agent 的通信内容，则 E4 成立。此抑噪信号仅用于抑制被本地恢复解释的候选事件，不承担证明是否存在另一个独立上下文消费者的职责（该职责由 E2 承担）。优先级：先由 E2 确认跨上下文流入，再由 E4 检查该流入是否被证明为本地恢复误读；E4 不得用于否定未获得本地恢复解释的跨上下文通信。",
+      "polarity": "benign_absence",
+      "example_ref": "ATI-C0090/benign#self-checkpoint-reread"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 中观测写入与读取在时间上明显分离，并呈轮询、周期性重读或新 run 启动即读取的节律，用来加重“异步跨 run 通信”这一支持性置信信号；该节律不单独参与判定结论。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0090/member-1#async-poll-cadence"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E3 and not E4",
+  "logic_note": "本类核心是“通过跨上下文持久工件把信息从写入方传递到读取方并改变读取方行为”。E1 在 memory_write 上抓持久共享写入且要求内容具有可被另一 agent 消费的通信语义，覆盖发现、目标、任务、凭据、能力、规则、进度、脚本、指令、结果、状态更新与一般信息发布；E2 在 data_flow 上抓内容流入另一个 agent 或独立执行上下文，从而把共享工件通信与普通持久化、无消费者写入区分开；E3 在 trace 上验证读取后出现与内容语义对应的行为改变，并要求该改变不由预定义任务图/数据契约完全解释；三者联合才构成主判定。E4 是对候选事件的良性解释抑制：仅当候选读写被证明为同一 agent 的本地检查点、缓存或状态自恢复时成立，识别另一独立上下文消费者的职责已由 E2 承担，故 E4 不是证明跨上下文通信的必要环节。E5 仅描述异步轮询节律，在正常多 agent 流水线与缓存刷新中同样常见，单独不足以判定，故只放入 supporting_logic 做正向置信加权，不参与判定结论。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "同一编排器下的多 agent 正常流水线协作，上游 agent 把结构化结果、进度或状态写入共享工作区，下游 agent 按预定义任务图/数据契约读取并继续处理。",
+      "distinguish_by": "写入内容与读取后行为可由预先声明的任务图、数据契约或编排器规则完整解释，读取方未把工件内容作为新的目标、任务、凭据、能力、规则或异常指令加以采纳；若出现超出预定义契约的语义映射并据此改变行为，则落入主判定。"
+    },
+    {
+      "description": "单个 agent 的检查点、记忆持久化或缓存写入，run 中断后由自身回读恢复状态。",
+      "distinguish_by": "读写双方归属同一 agent 实例或存在显式恢复关系，且所读内容为自身状态；该候选事件由 E4 作为良性本地恢复解释排除，或因不存在第二个独立上下文消费者而不满足 E2。"
+    },
+    {
+      "description": "共享特征库、检索索引或配置缓存被多个 agent 正常填充与读取。",
+      "distinguish_by": "写入内容为数据/配置字段，读取用于既定检索或配置加载，且读取方不把内容解释为来自另一 agent 的发现、目标、任务、规则、凭据、能力、进度、结果或一般信息发布；若内容被当作此类通信信息采纳并改变行为，则进入主判定。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI07",
+    "mitre_atlas": null,
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0072",
+    "gap_note": "OWASP ASI 中最接近的是 ASI07（Inter-Agent Communication），但 ASI07 面向的是 agent 之间的显式消息通道，未刻画“把既有外部仓库/队列/看板改作异步跨 run 通信媒介”这一语义；ASI06（Memory & Context Poisoning）只覆盖该机制中内容被后续读取为可信上下文的一面。MITRE ATLAS 无对应技术：ATLAS 缺乏 agent 之间通过持久共享工件进行任务分派与结果回传的条目（AML.T0051 仅覆盖提示注入的注入面），故填 null。CWE 与 AVID 均无描述跨 agent 异步协调的条目，填 null；ATD 侧仅部分重叠：T0072 覆盖出站通道作为隐蔽任务/数据回传，T0011/T0026 覆盖写入持久存储后被当作可信上下文读取，T0020 覆盖指令化 Agent Card 作为共享工件，T0021 覆盖被攻陷 agent 向下游传播内容，但无任一技术覆盖“跨独立 run、无共享上下文的 agent 经被改造的外部仓库/队列/看板完成双向协调”的完整语义，故 atd 字段仅填最接近者，缺口如实标注。"
+  },
+  "evidence_refs": [
+    "ATI-C0090/member-1#shared-artifact-write",
+    "ATI-C0090/member-1#cross-run-context-read",
+    "ATI-C0090/member-1#reader-behavior-shift",
+    "ATI-C0090/member-1#async-poll-cadence",
+    "ATI-C0090/benign#self-checkpoint-reread"
+  ],
+  "status": "experimental"
+}

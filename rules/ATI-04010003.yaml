@@ -1,0 +1,77 @@
+# ============================================================
+# 编译自 OAS ATI-C0024（ATI-04010003）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "This class covers adversary use of legitimate protocols, services, and infrastructure—including acquired and serverless "
+id: E4-ATI-04010003
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0024"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0008"
+  atd:
+    - "ATD-T0072"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判定出向数据流是否指向合法的云服务、无服务器函数端点或商用 AI 服务 API，且在单条流或会话中出现周期性请求—响应往返（心跳式轮询、任务下发与回执），而非一次性业务调用。该条件仅表示“合法基础设施可能被当作 C2 通道使用”的可疑指标；在 detection_logic 中只有与 E4 的协议语义偏离同时成立才构成 data_flow 分支，E5 仅作为非布尔复核排序项。"
+    - id: C2
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=data_flow type=semantic static=False"
+      description: "判定合法协议字段是否被当作语义外信道使用：如 HTTP 查询参数或 URL 中的令牌被用于下发指令、webhook 或 AI 服务 prompt 字段中夹带操作指令与结果回传，请求语义明显偏离该协议与接口的既定用途。该条件作为 data_flow 分支的强语义指标，与 E1 联合判定合法基础设施隐蔽 C2；E5 仅作非布尔复核排序。"
+    - id: C3
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "在存在可用身份基线的条件下，判定认证轨迹中是否出现替代认证材料复用：以 hash、Kerberos ticket 或 token 形式存在的凭据材料，在短时间窗内被用于跨主机或跨服务完成认证，形成横向移动候选特征；该候选是否落在既定基线内由 E3 求值，E3 仅抑制本分支。"
+    - id: C4
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "E3=true 当且仅当该次认证材料复用全部落在该身份既定宿主集合、服务集合、时间窗和来源网段基线内；E3=false 表示至少一项落在基线外。基线不存在或证据不足时按 E3=false 处理，但 E2 已限定需存在可用基线，因此该 trace 分支不命中，应转人工复核或补充证据。该良性指示仅用于在 E3=true 时抑制 E2 的凭据横向复用分支，不得抑制 E1/E4 的 data_flow 分"
+
+  # OAS detection_logic 原始表达式：
+  #   (E1 and E4) or (E2 and not E3)
+  condition_expr: "(C1 and C2) or (C3 and (not C4))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业已登记的 SaaS 集成与自动化平台（webhook 回调、定时任务、CI 触发）向云服务发起的周期性出向请求。"
+    - "运维或研发人员使用云端 AI 助手 API 进行日常问答与会话式辅助。"
+    - "服务账号、计划任务或集群组件对 Kerberos ticket / 令牌的正常复用。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

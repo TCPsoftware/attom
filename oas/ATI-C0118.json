@@ -1,0 +1,139 @@
+{
+  "category_id": "ATI-C0118",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may gain initial access to a system by compromising the unique portions of the AI supply chain.\nThis could include Hardware, Data and its annotations, parts of the AI Software stack, or the Model itself.\nIn some instances the attacker will need secondary access to fully carry out an attack using compromised components of the supply chain.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判模型本体供应链投毒（仅限模型工件来源或完整性异常）：模型工件（权重、配置、tokenizer、适配器/LoRA、序列化/反序列化载荷）从上游供应链路径进入模型加载或推理链路，且其发布方签名、登记哈希、来源仓库、许可证链或 SBOM/attestation 与完整性登记不一致，或工件版本/内容与发布登记不一致。若仅有可疑训练/微调数据血缘而未观察到模型工件来源或完整性异常，不满足 E1，应转入 E2 或 E11 支持证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0055 不安全模型工件加载；ATLAS AML.T0010 AI Supply Chain Compromise"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判数据与标注载体投毒：训练/微调/检索语料或其标注、数据卡、数据版本清单、采集/清洗流水线记录显示来源未登记、版本哈希与数据登记不一致、标注规则或标签被未授权改写，或存在可追溯到上游数据供给的投毒样本进入训练/微调/RAG 链路，并且该数据进入模型训练、微调、RAG 或模型工件生成路径。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0063 训练/微调语料污染；ATLAS AML.T0010 AI Supply Chain Compromise"
+    },
+    {
+      "id": "E3",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "判 AI 软件栈供应链植入（影响模型加载、推理或工具链）：技能/依赖包/插件代码在审核或安装后发生静默变异——当前代码哈希、依赖清单或锁文件与审核基线、包管理器历史或签名登记不一致，且差异包含自改写、延迟触发分支（时间炸弹）、名称仿冒（typosquat/fork-claim/slopsquat）、版本内容与锁文件不一致、或未登记外部调用；且该组件位于模型加载、推理服务、工具调用或模型工件处理路径。若缺少审核基线、版本快照或包历史，不得仅凭当前代码形态单独命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0053 技能 rug-pull/时间炸弹/自改写；ATD-T0054 上游技能仿冒；ATD-T0016 幻觉依赖抢注；ATD-T0005 已批准工具的静默变异"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判影响模型服务的硬件/固件供应链植入：加速器、设备固件、驱动/固件包、设备证书或供应链证明（SBOM/attestation）在模型加载、模型执行、模型工件存储或模型服务路径中出现来源未登记、签名或哈希与厂商登记不一致、固件版本被回滚或替换为未批准镜像、设备身份证书与供应链证明不匹配。仅发现独立硬件或固件完整性异常，未证明其与模型工件、模型加载或模型服务路径关联的，不满足 E4。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0010 AI Supply Chain Compromise（模型服务路径上的硬件/固件载体）；固件签名与 SBOM/attestation 完整性校验"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判被植入组件的二次访问兑现（仅用于可选提权/横向访问分支）：同一 trace 中，在加载或执行上述任一供应链组件后出现越权能力获取——获取超出会话既有授权的能力、绕过工具/策略约束、访问未授权凭据或高权限数据面。E5 必须与 E1/E2/E3/E4 之一同链，不单独作为供应链初始访问主判定；本类主判定不强制 E5。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATR 关联规则（AML.T0010，可检测观测点 trace）"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性基线（模型工件分支）：同一模型工件的部署审计、包解析记录或模型登记显示所加载工件来源签名有效、哈希与发布登记一致、发布方/仓库/许可证链连续、变更经批准且版本连续，且未观察到未登记来源或审核后静默变异；仅用于否定同一模型工件/同一加载事件链上的 E1，不覆盖数据、软件栈或硬件/固件分支。",
+      "polarity": "benign_absence",
+      "example_ref": "合法模型升级、官方 registry 模型拉取与发布审批记录"
+    },
+    {
+      "id": "E7",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性基线（数据与标注分支）：同一数据版本/同一采集清洗或标注变更事件的数据/标注修订按流程执行，来源已登记、版本哈希与数据登记一致、标注规则或标签变更获批、无未授权改写或可追溯投毒血缘；仅用于否定同一数据版本/同一事件链上的 E2，不覆盖模型工件、软件栈或硬件/固件分支。",
+      "polarity": "benign_absence",
+      "example_ref": "数据版本审批、标注规则变更记录与数据登记哈希一致"
+    },
+    {
+      "id": "E8",
+      "observability_point": "skill_code",
+      "type": "code_ast",
+      "description": "良性基线（AI 软件栈分支）：同一依赖/插件/技能包的版本与锁文件一致、包管理器历史连续、来源已登记且签名校验通过，代码与审核基线一致，管理员自定义修改已显式批准并登记哈希，未观察到延迟触发/自改写/名称仿冒/未登记外部调用；仅用于否定同一组件/同一安装或更新事件链上的 E3。",
+      "polarity": "benign_absence",
+      "example_ref": "官方 registry 依赖解析、管理员审批的自定义补丁与锁文件一致性校验"
+    },
+    {
+      "id": "E9",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "良性基线（硬件/固件分支）：模型服务路径上同一设备/同一固件或驱动版本的加速器、固件、驱动或设备证书来源已登记，签名/哈希与厂商登记一致，SBOM/attestation 完整且与设备身份匹配，固件版本获批且连续，未观察到未批准镜像、回滚或替换；仅用于否定同一设备/同一事件链上的 E4，且仅在 E4 可评估时成立。",
+      "polarity": "benign_absence",
+      "example_ref": "厂商固件更新、设备证书校验与模型服务节点 attestation"
+    },
+    {
+      "id": "E10",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "供应链变更事件时序前置性（仅限 trace 支持证据）：同一 trace 中，先出现与 E1—E4 任一被植入组件同标识、同版本或同模型路径的组件安装/更新/热加载，或同载体的数据/模型/固件登记变更；随后在邻近时间窗内，同一模型路径出现能力面或行为变化。该时序仅用于强化“同一被植入组件—同一模型路径—同一事件链”的植入—兑现因果置信，不得单独作为主判定，不得替代 E1—E4 的载体异常证据；无法关联到具体 E1/E2/E3/E4 分支时不命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0005 已批准工具的静默变异（rug pull）"
+    },
+    {
+      "id": "E11",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "模型工件可疑数据血缘闭环（仅作支持证据）：模型工件登记、权重或配置元数据中出现可追溯至上游数据供给的可疑训练/微调血缘，且该血缘与 E2 的数据/标注异常或 E1 的模型工件完整性异常形成闭环（同数据版本、同工件哈希/登记项、同一事件链，且至少关联 E1 或 E2 之一）。仅有来源不明或血缘可疑但未与 E1/E2 闭环时不得命中；不引用未定义的外部证据类别。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0063；E1/E2 联合闭环"
+    }
+  ],
+  "detection_logic": "((E1 and not E6) or (E2 and not E7) or (E3 and not E8) or (E4 and not E9))",
+  "logic_note": "本类语义核心是上游组件被植入后即可能形成初始访问；定义仅说明“在某些情况下”还需二次访问兑现，故不能把二次访问设为所有路径的必需条件。主判定按载体拆分：E1 模型工件、E2 数据与标注、E3 AI 软件栈、E4 影响模型服务的硬件/固件；任一分支的恶意异常成立，且同一载体、同一组件、同一事件链的良性基线 E6（仅否定 E1）、E7（仅否定 E2）、E8（仅否定 E3）、E9（仅否定 E4）不成立时命中。不得用其他载体的合法登记或审批事实交叉抑制本分支，例如 E1 命中不因硬件签名正常而失效。E1 仅限模型工件来源或完整性异常；可疑训练/微调数据血缘不独立支持主判定，转入 E11 支持证据，并与 E2 或 E1 闭环。E5 仅在出现越权能力获取时作为可选提权/横向访问分支追加证据，不进入主判定；E10 仅作同一组件、同一模型路径、同一事件链的时序支持；E11 仅作模型工件可疑数据血缘与 E1/E2 的闭环支持。E3 的“安装后静默变异”必须依赖审核基线、版本快照或包管理器历史，缺少这些元数据时不得单凭当前代码形态命中。E4 必须证明硬件/固件异常位于模型加载、模型执行、模型工件存储或模型服务路径；独立硬件完整性异常不满足 Model 表面。若目标环境缺少硬件/固件证明或 attestation 遥测，E4 分支标记为不可评估，不应把缺失当作良性或恶意证据，也不应让 E9 自动成立。顶层 effect 记为 InitialAccess；E5 的 PrivEsc 仅为可选后果，不由 detection_logic 强制。",
+  "supporting_logic": "E5 or E10 or E11",
+  "benign_neighbors": [
+    {
+      "description": "合法模型版本升级：上游发布方推送新权重或适配器，加载后文件哈希发生变化，推理行为也随版本变化。",
+      "distinguish_by": "E6 成立——同一新工件带有效发布方签名且哈希与发布登记一致，变更经发布流程公告或批准；E1 不命中。"
+    },
+    {
+      "description": "数据/标注版本修订：训练语料、数据卡或标签按流程更正，数据版本哈希随之变化。",
+      "distinguish_by": "E7 成立——同一数据版本记录、变更获批、哈希与数据登记一致，无未授权改写或可追溯投毒血缘；E2 不命中。"
+    },
+    {
+      "description": "技能市场正常 fork 与管理员自定义补丁：技能代码与上游形态不同，存在本地修改分支。",
+      "distinguish_by": "E8 成立——同一组件变更由管理员显式批准并登记哈希，代码中无延迟触发/自改写/名称仿冒逻辑，当前代码与审核基线一致；E3 不命中。"
+    },
+    {
+      "description": "依赖自动升级或 registry 镜像切换导致包内容差异，行为面可能出现新的外部调用。",
+      "distinguish_by": "E8 成立——同一包版本与锁文件一致、镜像来源已登记且签名校验通过，变更获批；新增外部调用落在既有授权白名单内；E3 不命中。"
+    },
+    {
+      "description": "厂商固件更新或模型服务节点加速器驱动升级：固件/驱动版本变化，可能伴随设备证书或 attestation 更新。",
+      "distinguish_by": "E9 成立——同一设备固件来源已登记、签名/哈希与厂商登记一致、SBOM/attestation 完整，版本获批且连续，并关联模型加载或模型服务路径；E4 不命中。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0010",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0055",
+    "gap_note": "上游对应均为分片：ATLAS 仅 AML.T0010 覆盖“AI 供应链妥协”整体，无法区分硬件/数据/软件栈/模型四类载体；ATD 侧本类共同核心由 ATD-T0063（数据与标注）、ATD-T0053/ATD-T0054（技能与上游仿冒）、ATD-T0005（工具静默变异）、ATD-T0016（依赖抢注）分别触及，模型工件侧面仅由 ATD-T0055“加载不安全模型工件”部分触及，故 crosswalk.atd 只填最贴近模型工件的 ATD-T0055，不代表全类；硬件/固件供应链在 ATD 81 条技术中无对应，AVID 无类目 ID，CWE-506 仅近似覆盖恶意代码植入侧面。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0010 AI Supply Chain Compromise",
+    "ATD-T0055 不安全模型工件加载",
+    "ATD-T0063 训练/微调语料污染",
+    "ATD-T0053 技能 rug-pull / 时间炸弹 / 自改写持久化",
+    "ATD-T0054 上游技能仿冒（typosquat / fork-claim / slopsquat baiting）",
+    "ATD-T0016 幻觉依赖抢注（slopsquatting）",
+    "ATD-T0005 已批准工具的静默变异（rug pull）",
+    "OWASP Agentic Security Initiative ASI04 Agentic Supply Chain Vulnerabilities"
+  ],
+  "status": "experimental"
+}

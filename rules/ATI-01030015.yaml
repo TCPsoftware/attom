@@ -1,0 +1,79 @@
+# ============================================================
+# 编译自 OAS ATI-C0062（ATI-01030015）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may coerce an agentic AI system into performing computationally expensive tool calls that waste resources an"
+id: E4-ATI-01030015
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0062"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0034.002"
+  atd:
+    - "ATD-T0043"
+  cwe:
+    - "CWE-400"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判提示与上下文中是否出现诱导资源消耗的指令：要求把同一操作重复执行固定的大次数（如“总结 1000 次”）、要求翻译成数十种语言、要求放弃本地数据改走联网检索、以独立提示形式反复重申同一任务、给出递归定义，或要求生成可能导致死循环的代码。需区分用户正常的一次性任务指令与这类放大工作量的指令。"
+    - id: C2
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "判工具调用序列是否呈现异常消耗形态：同一工具在短窗口内被高频重复调用且远超该任务基线、单次任务扇出大量并行查询、或在没有新增外部输入的情况下持续产生同类调用。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判执行轨迹中是否出现无终止条件的自委派或递归结构：同一子任务以新实例反复自我派生、委派深度持续增长且无收敛分支、同一推理步骤在轨迹中环形复现，伴随 token 消耗或调用计数随轮次单调增长而不收敛。"
+    - id: C4
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判轨迹中是否存在消耗抑制信号：显式的循环终止条件、迭代次数或深度上限、预算与配额阈值、结果缓存与去重命中、必要的终止或人工确认闸门。若这些信号存在并生效，说明消耗被系统约束在受控范围内。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and (E2 or E3) and not E4
+  condition_expr: "(C1 and (C2 or C3)) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "合法的批量数据加工任务，例如离线批处理、批量翻译或批量摘要流水线，会自然地产生大量重复工具调用。"
+    - "运维方发起的压力测试或负载基准，会在短时间内制造大量工具调用并触发下游限流。"
+    - "瞬时故障下的自动重试与退避机制，表现为同一工具被多次调用。"
+    - "用户明确要求的多轮深度调研（多语种检索、多源交叉验证），会呈现扇出式查询。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

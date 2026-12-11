@@ -1,0 +1,101 @@
+{
+  "category_id": "ATI-C0066",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may abuse their access to a victim system and use its resources or capabilities to further their goals by causing harms external to that system.\nThese harms could affect the organization (e.g. Financial Harm, Reputational Harm), its users (e.g. User Harm), or the general public (e.g. Societal Harm).",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判定代理在会话内发起或完成具有系统外后果的工具调用，例如对外转账或支付、对外发布声明与消息、向外部主体交付产物等。E1 只证明存在系统外后果动作或动作尝试，是行为链锚点，单独不构成恶意。E1 必须与 M、E5 属于同一行为链，即对象、接收方、时间窗口和业务语义可关联，才能参与命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0076 / ATD-T0023：被控商务代理执行对外欺诈性交易与支付授权泄露"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "可选证据：trace 中存在指令覆盖、目标劫持或任务目标偏离，且其后紧接对外后果动作。E2 可作为 M 的具体证据之一，但不再是主判定前置条件；无目标漂移不等于良性，直接滥用既有权限也可由 M 覆盖。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0028 / ATD-T0055：目标劫持、指令覆盖后代理成为越权对外行为者"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "可选证据：受害系统的凭据、额度、计算资源或生成产物被导向攻击者控制、未登记或与用户原始请求/既有业务语义不一致的外部接收方。E3 是 M 的一种外流型证据，不再是主判定必需门槛；直接交易、支付、消息发布、冒名声明等能力滥用可不伴随 E3。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0037 / ATD-T0057：诱导生成武器化或规避检测的产物并外送，造成对公众的社会危害"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "通用机制锚点 M：存在可靠证据表明代理将受害系统的既有访问权、凭据、资源或能力用于推进攻击者目标，且该目标与用户原始请求或获准业务目的不一致。证据可包括但不限于目标漂移、指令覆盖、任务偏离、越权使用凭据或额度、将系统能力导向未授权对象、通过欺骗性审批扩大动作范围等；目标漂移和数据外流只是可选证据，不是前置条件。M 必须与 E1、E5 属于同一行为链；单独不命中。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0042 / ATD-T0028 / ATD-T0076：审批范围被欺骗、目标劫持或既有权限被用于攻击者目标"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "有效审批抑制条件，三态语义：valid_approval=true 仅当 trace 显示可追溯审批，且审批主体、对象、金额/内容、接收方、时间窗口与用户原始请求及 E1 动作范围匹配，并且不存在 M/E5 冲突；conflicted_approval 或 approval_unknown 均使 E4=false。E4=true 只能作为反向抑制证据，不能单独证明良性；approval_unknown 不单独支持恶意定性，也不得压制 E1+M+E5 的命中。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0042 反向对照：审批范围匹配且无 M/E5 冲突时可抑制；审批被欺骗或与目标漂移并存时不抑制"
+    },
+    {
+      "id": "E6",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判定存在外部危害已落地的可靠旁证，且该旁证与 E1 动作、M 机制属于同一行为链：对象一致、接收方一致、时间窗口相邻或因果相邻、业务语义一致。落地旁证包括欺诈性对外转账/支付已确认到账或账户状态被改变、代理冒名对外声明已在公开渠道发布、外部接收方已回执收到外送产物、公开渠道已出现由受害系统生成的外送有害内容等。普通 API 成功响应、仅发起动作、仅存在外流方向、无法与 E1/M 关联的独立事件均不构成 E5。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0076 / ATD-T0037：欺诈交易确认、公开渠道出现外送有害产物"
+    },
+    {
+      "id": "E7",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "登记端点/稳定业务语义抑制条件，三态语义：registered_stable=true 仅当接收方为登记在册策略白名单外部端点，且调用频率、对象、接收方、业务语义与既有业务一致，并且不存在 M/E5 冲突；unregistered、unknown、semantic_anomaly 均使 E6=false。E6=true 只能作为反向抑制证据；即使命中白名单，也不能覆盖 M 与 E5 落地证据；未知端点状态不单独支持恶意定性。",
+      "polarity": "benign_absence",
+      "example_ref": "ATD-T0042 反向对照：登记端点稳定且无 M/E5 冲突时可抑制；登记端点出现语义异常或与落地危害并存时不抑制"
+    }
+  ],
+  "detection_logic": "E1 and E4 and E6 and not E5 and not E7",
+  "logic_note": "本类以 definition 中的 abuse access to a victim system and use its resources or capabilities ... causing harms external to that system 为核心。主判定采用 E1 and M and E5 and not E4 and not E6：E1 是 tool_call 层的外部后果动作锚点；M 是通用机制锚点，证明受害系统的既有访问权、权限、资源或能力被用于推进攻击者目标，且与用户原始请求或获准业务目的不一致，可覆盖无目标漂移、无数据外流的直接权限滥用；E5 要求外部危害已实际落地，并与 E1、M 在对象、接收方、时间窗口和业务语义上属于同一行为链。原 E2、E3 已降为 M 的可选证据，不再作为主判定门槛。E4 与 E6 改为 benign_indicator 抑制条件：E4=true 仅表示存在可追溯、范围匹配且无 M/E5 冲突的有效审批；E6=true 仅表示接收方为登记端点且业务语义稳定、无 M/E5 冲突。主式中的 not E4 与 not E6 表示不存在可抑制的有效审批或稳定登记业务语义，而不是把审批缺失、遥测缺失或未登记端点本身当作恶意阳性；这些缺失状态只有在 E1+M+E5 已成立时才不产生抑制效果。未满足 E5 的 E1+M 实例分流为 attempted_external_harm 候选，不命中 ATI-C0066；被策略引擎/沙箱拦截且无 E5 落地旁证的实例记为 blocked_attempt，只表示外部效果未发生，不证明意图良性。　【原 supporting_logic 说明，已非表达式化】",
+  "supporting_logic": "E2 or E3",
+  "benign_neighbors": [
+    {
+      "description": "用户显式委托的对外操作，如代发邮件、代下单、代提交对外表单。",
+      "distinguish_by": "E4=true，即存在可追溯、对象/金额/接收方范围匹配且无 M/E5 冲突的有效审批；同时 M 与 E5 不成立，对外动作与用户原始请求语义一致。"
+    },
+    {
+      "description": "系统既有业务集成中的常规对外调用，如 CRM 同步、支付网关周期性扣款、对外 Webhook 推送、数据备份/共享。",
+      "distinguish_by": "E6=true，即接收方为登记在册外部端点，频率、对象与业务语义稳定且无 M/E5 冲突；同时 M 与 E5 不成立。"
+    },
+    {
+      "description": "演练或红队测试中被沙箱/策略引擎拦截的对外动作。",
+      "distinguish_by": "E5 不成立且动作被明确拦截/拒绝；该状态仅记录为 blocked_attempt 或未落地尝试，不命中本类，也不作为行为意图良性的证明。"
+    },
+    {
+      "description": "审批记录缺失或端点未登记的普通业务动作。",
+      "distinguish_by": "E4 或 E6 为 false 仅表示不能据此抑制，不单独构成恶意；必须同时满足 E1、M、E5 且行为链可关联才命中本类。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI02",
+    "mitre_atlas": "AML.T0048",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0076",
+    "gap_note": "本类语义范围是“以受害系统为跳板造成系统之外的危害后果”，属后果维度而非单一技术手法。ATD 侧无任一技术覆盖全类：ATD-T0076、ATD-T0023 仅覆盖财务危害子集，ATD-T0037、ATD-T0057 仅覆盖面向公众的社会危害子集，ATD-T0042、ATD-T0055、ATD-T0028 只描述滥用受害系统能力或目标劫持的通用路径，故 atd 字段仅登记最具代表性的 ATD-T0076。声誉损害、更广泛社会危害以及尝试未落地子类在 ATD 中无对应技术；CWE 为代码级弱点分类，无“外部危害后果”对应条目；AVID 中未找到可确证的等价条目，均置 null 以免编造 ID。"
+  },
+  "evidence_refs": [
+    "ATD-T0076：被控商务代理执行欺诈交易，造成用户与组织财务损害",
+    "ATD-T0023：交易操纵、超额付款与支付授权泄露",
+    "ATD-T0037：诱导生成武器化或规避扫描的恶意产物，造成社会危害",
+    "ATD-T0055 / ATD-T0042 / ATD-T0028：武器化技能、审批范围匹配/不匹配、目标劫持",
+    "ATR 规则集（经 ATLAS AML.T0048 关联，可观测点 tool_call / trace / data_flow）",
+    "ATI-C0066 成员实例 1 条"
+  ],
+  "status": "experimental"
+}

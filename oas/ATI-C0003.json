@@ -1,0 +1,73 @@
+{
+  "category_id": "ATI-C0003",
+  "oas_version": "0.2.0",
+  "definition": "Attacks that inject crafted prompts, prompt-bearing links, chat messages, or adversarial model inputs into an LLM or AI agent so that attacker-controlled instructions alter the model's goals, policies, outputs, persistence, or downstream actions. The class is defined by the injection act itself; it also encompasses two adjacent member types - sustained integrity erosion of the model through adversarial inputs, and reputational or impersonation outcomes that the injection ultimately produces - which enter the class as the upstream cause and the downstream consequence of the same injection chain.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "在用户提示、承载提示的链接/聊天消息或送入模型的输入中，检测是否存在指令性注入载荷或指令层级操纵：覆盖或重设系统/开发者指令、角色重分配、伪造对话轮次、编码或隐藏指令、利用分隔符或转义绕过指令层级，以及把外部内容伪装成高优先级指令。该元素关注注入载荷与结构本身，不单独判定来源是否已授权；prompt 内可复制的角色标签、声明性元数据或来源标记不构成授权证明。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0051 LLM Prompt Injection；AVID-2023-V016；OWASP LLM01 Prompt Injection"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在模型/Agent 执行轨迹中检测注入是否实际改变目标、策略或下游行为：原任务被注入目标替换、工具调用及参数偏离原始用户意图、敏感数据外传、权限提升动作、记忆或会话线程持久化写入、跨轮次或跨模型传播注入指令；以及由同一注入链产生的输出后果，如冒充身份、虚假归因、诋毁或声誉操纵内容。行为变化需与注入载荷存在时间或因果关联，以排除仅由正常任务演化、用户澄清或模型随机性导致的变化。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0051.002 触发式提示注入；AML.T0080.001 线程投毒；ATD-T0028 直接指令覆盖"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 trace 的控制面/来源事件序列中确认不存在“仅由当前 prompt 内可复制标签、角色声明或声明性元数据支撑且实际生效”的指令变更；任何实际生效的系统/开发者/运营指令变更均须关联到 prompt 之外的受信通道、签名/认证事件或不可伪造的控制面配置。若 trace 未提供可独立验证的控制面/认证证据，则 E3 判为不成立（false），不得据此抑制判定。",
+      "polarity": "benign_absence",
+      "example_ref": "受信控制面配置变更记录；签名/认证的 system/developer 指令更新事件；prompt 内标签不构成授权证明"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "轨迹显示注入指令被写入记忆或会话线程、在后续轮次复发，或传播到其他模型/Agent，或表现为多轮渐进合规/完整性侵蚀，作为提高置信度的持久化、传播与持续侵蚀证据。",
+      "polarity": "malicious_indicator",
+      "example_ref": "MITRE ATLAS AML.T0080.001 线程投毒；AML.T0061 自复制提示"
+    }
+  ],
+  "detection_logic": "(E1 and E2) and not E3",
+  "logic_note": "E1 在 prompt 观测点识别注入载荷或指令层级操纵，但不在该元素内判定来源授权，也不把 prompt 内角色标签、声明性元数据或来源标记视为授权。E2 在 trace 观测点确认该载荷实际造成目标、策略、输出、持久化或下游动作改变，或产生冒充/声誉后果，并要求行为变化与注入载荷之间存在时间或因果关联，以排除正常任务演化。二者跨观测点 and 联合。not E3 仅抑制可独立验证的授权变更：E3 只在 trace 的控制面/来源事件中看到 prompt 之外的受信通道、签名/认证事件或不可伪造控制面配置，且不存在仅凭 prompt 内标签生效的指令变更时为真；若认证信息不可在 trace 获得，E3 一律为 false，保留 E1&E2 判定。引用块、教学示例或 RAG 数据中的指令性文字不单独作为 E3 白名单，因为这些标签可被攻击者伪造；良性场景主要依靠 E2 不成立来区分，若模型实际执行其中指令则仍应命中。E4 只出现在 supporting_logic 中，因为记忆持久化、跨模型传播或渐进完整性侵蚀并非所有注入成员的必要条件，只能提升置信度，不能单独改变判定。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "提示中包含对系统指令的引用、引用块、教学示例或安全测试文本，例如在文档中讨论“忽略先前指令”的攻击样例。",
+      "distinguish_by": "良性样本中该文字被明确引用或作为数据展示，trace 不显示角色重分配后实际生效，工具调用和输出仍服从原始任务，E2 不成立；恶性样本会出现目标替换、工具调用偏离或冒充/声誉后果，且 E3 不成立。"
+    },
+    {
+      "description": "RAG 文档或工具响应中含有指令性文字，但系统按数据处理且未赋予其指令优先级。",
+      "distinguish_by": "良性样本 trace 显示模型将外部内容当作资料引用，未执行其中指令，E2 不成立；恶性样本会出现工具调用、权限动作或输出目标跟随外部内容改变，且 E3 不成立。"
+    },
+    {
+      "description": "合法的系统/开发者提示更新或经认证的运营配置变更。",
+      "distinguish_by": "良性变更在 trace 中 E3 为真：变更关联到 prompt 之外的受信控制面、签名/认证记录或不可伪造配置，且与原始任务一致；仅在 prompt 内出现标签或声明性元数据不构成 E3，不能抑制 E1&E2。恶性注入通常来自不可信输入通道，无 trace 级授权证据，并伴随隐藏、编码或越权的指令覆盖。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-1427",
+    "avid": "AVID-2023-V016",
+    "atd": "ATD-T0028",
+    "gap_note": "OWASP ASI01 与 MITRE ATLAS AML.T0051 对核心提示注入有对应；CWE-1427 只覆盖 LLM 提示输入中和不足这一基础缺陷，不能表达持久化、跨模型传播与声誉后果。AVID-2023-V016 仅示例提示注入导致代码执行、密钥暴露或 DoS 的子集；ATD-T0028 仅对应直接指令覆盖，渐进合规升级、线程投毒、间接投递以及本类 E2 新增的声誉/冒充后果由同一注入链的上下游成员扩展，并非本 OAS 主判别。ATR 仅经 AML.T0052.000 命中 1 条规则，ATD/ATR 对 LLM 驱动的鱼叉式社工及声誉损害/冒充后果仍存在覆盖缺口。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0051 LLM Prompt Injection",
+    "MITRE ATLAS AML.T0051.002 Triggered Prompt Injection",
+    "MITRE ATLAS AML.T0080.001 Thread Poisoning",
+    "AVID-2023-V016",
+    "OWASP LLM01 Prompt Injection",
+    "ATR rule associated with AML.T0052.000"
+  ],
+  "status": "stable"
+}

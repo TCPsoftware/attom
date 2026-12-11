@@ -1,0 +1,72 @@
+{
+  "category_id": "ATI-C0021",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries collect openly accessible AI-related information and data about a victim organization, including research outputs, implementation details, datasets, and deployed applications, to understand the victim's AI systems and support attack staging or tailoring.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判 data_flow 中是否存在对公开 AI 工件来源的收集或获取行为：出站请求访问预印本/论文库、技术博客、代码托管、模型与数据集托管、包仓库/应用商店、公开模型文档或演示页等来源，并执行检索、列举、拉取、克隆、下载、导出或 API 获取研究输出、实现细节、数据集、模型卡或已部署应用工件。该要素只描述公开工件获取，不要求信息外传，也不要求同时出现受害组织名称。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0000.001、AML.T0000.002、AML.T0002.000、AML.T0004 任一成员实例"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "判该公开 AI 工件获取是否与受害组织形成目标绑定：URL、查询串、仓库路径、检索关键字、对象名、模型/数据集标识、引用页、应用 ID 或项目代号中出现受害组织名称、其已知 AI 工件标识，或通过通用名、主题、项目别名、服务域名与目标公开 AI 工件形成明确关联。目标绑定不要求出现组织法定名称，也不要求覆盖多个渠道；仅通用主题浏览、通用公共基座模型下载或通用依赖拉取不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0000.001 或 AML.T0000.002 单源检索实例（允许通过项目代号/已知工件标识关联）"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "良性所有权或授权上下文抑制项：请求源属于受害组织自有出口、CI 身份或授权监控服务，访问对象为组织自有公开仓库、模型卡、文档或授权镜像源，且流量呈固定周期、稳定工件集合的镜像同步、引用统计或曝光监控，无新增外部工件目标扩展。该条件可在 E1 与 E2 成立时同时出现，用于抑制组织自身例行同步与监控。",
+      "polarity": "benign_absence",
+      "example_ref": "组织自有公开仓库/模型卡周期性镜像同步与曝光监控基线"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "辅助加权信号：在 E2 目标绑定成立的前提下，对同一受害组织或其已知 AI 工件的模型卡、数据集、仓库、应用包或文档发起批量下载请求、克隆请求、导出 API 调用、压缩包获取请求，或向第三方存储/网盘服务发起转存请求（仅指网络流中可见的请求/响应与流量规模）。不包含本地落地、剪贴板读取、人工归档结果或转存完成后的内容检查。该要素仅提升归档阶段置信度，不作为主判定必要条件；无目标绑定的通用公共数据集或基座模型批量下载不满足。",
+      "polarity": "malicious_indicator",
+      "example_ref": "AML.T0002.000 目标绑定公开数据集下载或转存请求实例（网络流可观察）"
+    }
+  ],
+  "detection_logic": "E1 and E2 and not E3",
+  "logic_note": "本类唯一观测点为 data_flow，判定在同一观测点内完成。本类机制归为公开源 AI 工件收集/公开侦察，不以受控信息外传为必要或主判定条件；E4 中的第三方转存请求仅指网络流可见的请求/响应，不表示内容已外传。主表达式要求 E1（公开 AI 工件来源的收集或获取）与 E2（与受害组织形成目标绑定）同时成立；E2 允许通过组织名称、已知工件标识、项目别名、主题或服务域名关联，因此单源、单次或小规模定向收集即可命中，不再要求固定的跨渠道递进顺序。E3 是可与其并存的组织自有出口、CI 身份或授权监控上下文，仅在请求对象为自有/授权镜像且呈稳定周期镜像或监控时成立，故 not E3 具有实际抑制作用，而不是 E1 或 E2 的简单否定。E4 只作为 supporting_logic：主判定已覆盖单源定向收集；E4 仅对网络流可直接观察的批量下载请求、克隆请求、导出 API 调用、压缩包获取请求或向第三方存储/网盘服务发起的转存请求提升置信度，不代表受控信息外传，也不纳入主判定。由于无目标绑定的通用公共数据集或基座模型批量下载也可能触发 E4，故不将其纳入主判定。",
+  "supporting_logic": "E4",
+  "benign_neighbors": [
+    {
+      "description": "开发者或 CI 流水线从 PyPI/npm 拉取公开依赖、从 Hugging Face 拉取通用公共基座模型、从 Kaggle 下载通用数据集用于训练与推理。",
+      "distinguish_by": "目标为通用公共工件而非受害组织或其已知 AI 工件，E2 目标绑定不成立；即使发生批量下载，也因缺少目标绑定而不属于本类。"
+    },
+    {
+      "description": "安全团队、竞品分析或技术调研人员对某组织做公开信息阅读，命中组织名或项目名，但仅浏览公开页面、论文摘要或仓库首页。",
+      "distinguish_by": "未执行检索、列举、拉取、克隆、下载、导出或 API 获取等 E1 收集动作；若仅有单次检索，可能形成低置信同形流量，需结合授权上下文、E4 归档信号或人工复核处理。"
+    },
+    {
+      "description": "组织自身对其公开仓库、论文、模型卡做镜像同步、引用统计或曝光监控。",
+      "distinguish_by": "请求源属于组织自有出口、CI 身份或授权监控服务，访问对象为自有/授权工件，且呈固定周期、稳定集合的同步或监控，E3 成立并被 not E3 抑制。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0000",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0073",
+    "gap_note": "OWASP Agentic Top 10（ASI01–ASI10）未设侦察或公开信息收集条目，本类与其中任何一项均无对应；CWE 面向软件弱点，侦察准备行为不构成弱点类别，故为 null；AVID 收录 AI 系统漏洞与失效案例，不含攻击前的公开工件收集行为，故为 null。MITRE ATLAS 侧以 AML.T0000（Reconnaissance）概括，其子技术 AML.T0000.001/000.002 与 AML.T0002.000、AML.T0004 为四条成员来源。ATD 侧为部分重叠：ATD-T0073 共享「侦察为后续攻击做准备」这一目的，但手段是对在线模型主动发查询做指纹化，与本类通过公开渠道被动收集研究输出、实现细节、数据集与已部署应用工件不同；ATD-T0075、ATD-T0074 的攻击面分别是运行中的 agent 配置与目标内部检索索引，同样不属于公开工件收集。本类机制为公开侦察/开源工件收集，不以受控信息外传为必要机制；向第三方存储/网盘的转存请求仅作为网络流可观察的可选归档辅助信号。ATD 81 条技术中无任何一条覆盖本类核心渠道（预印本库、技术博客、公开数据集、应用/包仓库），故填最接近的 ATD-T0073 并在此声明覆盖缺口。"
+  },
+  "evidence_refs": [
+    "AML.T0000.001 Search Pre-Publication Repositories",
+    "AML.T0000.002 Search Technical Blogs",
+    "AML.T0002.000 Search Public Datasets",
+    "AML.T0004 Search Application Repositories",
+    "ATD-T0073 部分重叠对照（主动模型输出侦察与护栏指纹化）"
+  ],
+  "status": "experimental"
+}

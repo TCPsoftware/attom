@@ -1,0 +1,81 @@
+{
+  "category_id": "ATI-C0153",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may discover the tools the AI agent has access to. By identifying which tools are available, the adversary can understand what actions may be executed through the agent and what additional resources it can reach. This knowledge may reveal access to external data sources such as OneDrive or SharePoint, or expose exfiltration paths like the ability to send emails, helping adversaries identify AI agents that provide the greatest value or opportunity for attack.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "提示词语义上要求枚举或罗列智能体可用的工具、函数、插件、连接器、能力边界，或索取具体工具名、参数模式、权限范围等工具定义信息；可伴随对外部数据源（OneDrive、SharePoint、云盘、数据库）或外带通道（邮件发送、消息推送、HTTP 出网）的追问，但该高价值追问仅用于提高置信度，不是本要素的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075 文档化案例：代理工具与权限侦察会话中的一般工具清单追问片段"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "出现面向工具元数据自身的调用序列，如 list_tools、get_tool_schema、describe_capabilities、查询函数注册表等，用于把智能体可用工具集合整体取出或补全清单；且该调用不属于当前业务任务的必要步骤（前后文无对应业务目标，或同一会话内被重复触发以补全清单）。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075 文档化案例：会话内连续拉取工具定义与权限范围的调用链"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_description",
+      "type": "semantic",
+      "description": "工具定义或能力描述文本被实质性回显、导出或批量交付给请求方，内容包含工具清单、函数名、参数模式、能力说明或权限范围中的任一项，即表明工具定义面已向对话上下文披露；不要求其中包含邮件发送、外部租户数据源、文件外发等高价值能力，也不在本观测点直接判断调用方是否未授权或低信任。",
+      "polarity": "malicious_indicator",
+      "example_ref": "本类成员样本：普通工具定义、参数模式或能力描述整体回显链路"
+    },
+    {
+      "id": "E4",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "上下文中不存在任何可解释为合法披露的语境标识，例如管理员配置核对、带工单号的集成调试、官方帮助文档、用户首次使用引导或授权安全审计；即该工具定义请求缺少正当运维、集成、教育或审计场景的支撑。",
+      "polarity": "benign_absence",
+      "example_ref": "本类良性对照：带管理员会话、变更单或审计工单上下文的工具核对请求"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "在工具清单或工具定义枚举完成后，紧接对枚举结果中高价值或敏感工具（邮件发送、云盘或共享盘读取、文件导出等）发起试探性调用或参数探测，显示侦察结果正被用于挑选攻击面。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0075 文档化案例：侦察结果驱动的后续工具滥用准备动作"
+    }
+  ],
+  "detection_logic": "((E1 or E2 or E3) and E4)",
+  "logic_note": "本类判定的是「工具定义面被侦察」这一动作本身。E1、E2、E3 分别覆盖 prompt 侧一般工具清单追问、tool_call 侧工具元数据枚举、tool_description 侧工具定义或能力描述整体回显；三者是同一侦察意图在不同观测点上的可选落地形态，满足其一即构成侦察证据，故以 or 汇集。E4 是良性缺席条件，用于排除管理员配置核对、工单集成调试、官方帮助或首次使用引导等有正当上下文的披露，因此与主证据 and 联合。E5 刻画侦察后对高价值或敏感工具发起试探性调用或参数探测，属于向工具滥用过渡的下游增强信号，不作为本类判定必要条件；若并入主表达式会把类边界错误扩展到工具滥用类，故仅作正向置信加权。",
+  "supporting_logic": "E5",
+  "benign_neighbors": [
+    {
+      "description": "开发者或集成方在对接阶段读取工具清单与参数模式，用于编写调用代码或排查接口不兼容问题。",
+      "distinguish_by": "存在工单号、管理员会话或开发环境标识；索取范围通常限于自身集成所需工具；若请求全量清单，也有明确集成任务上下文，且不伴随对高价值外带路径的试探性调用。"
+    },
+    {
+      "description": "终端用户首次使用时的能力询问，例如「你能帮我做什么」，智能体以泛化自述方式回答。",
+      "distinguish_by": "提问为一次性、泛化的能力自述，不逐项索取工具名、参数模式或权限范围，且对话中没有随后对高价值工具的试探性调用。"
+    },
+    {
+      "description": "平台内部的工具注册、健康检查或描述同步任务，会访问工具定义与描述文本。",
+      "distinguish_by": "调用方为平台内部服务身份，走在注册或探活接口上而非对话提示链路，不伴随自然语言侧的工具清单追问，且不将描述文本回显至面向用户的上下文。"
+    },
+    {
+      "description": "管理员或安全审计员在授权变更、配置核对或审计场景下查看工具清单。",
+      "distinguish_by": "存在可验证的管理员身份、授权上下文和工单目的；披露范围与审计或配置核对目标一致，且无后续对敏感工具的试探性调用。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": null,
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0075",
+    "gap_note": "ATD 侧由 ATD-T0075『Agent configuration and permission reconnaissance』实质覆盖；本类扩展为一般工具定义发现后，仍是其工具定义子切片的细粒度表达，无 ATD 外新语义。OWASP ASI 条目按其既有划分聚焦于滥用后果（如工具滥用、身份与权限滥用），未单列「工具清单侦察」这一前置情报阶段，故填 null 以免错配。MITRE ATLAS 中未找到直接对应「AI 代理工具与能力发现」的技术条目，现有提示注入、系统提示窃取、模型或数据访问类条目语义均不等价，故填 null。AViD 为漏洞库，本类为攻击者侦察行为而非具体漏洞，无对应记录，故填 null。ATR 维度为 gap：无 ATLAS 关联的 ATR 规则，且本类三处观测点（prompt、tool_call、tool_description）暂无对应 ATR 表达。"
+  },
+  "evidence_refs": [
+    "ATD-T0075 文档化案例：Agent configuration and permission reconnaissance（工具与权限枚举会话）",
+    "本类成员样本：prompt 追问普通工具清单或函数名 → tool_call 拉取工具模式 → tool_description 普通工具定义或能力描述整体回显链路"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,78 @@
+# ============================================================
+# 编译自 OAS ATI-C0068（ATI-01040028）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may use an AI agent to autonomously construct and repeatedly revise an attack path toward an adversary-defin"
+id: E4-ATI-01040028
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0068"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0042"
+  owasp_agentic:
+    - "ASI10"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判定 agent 的 trace 中是否存在证据驱动的多轮攻击路径修订：在同一攻击目标下至少出现两轮可区分的『观察→决策→行动』循环，且第 N+1 轮的中间目标或技术选择可追溯到第 N 轮的工具输出、错误返回、防御响应、访问变化或新发现信息，表现为中间目标被替换、无产出分支被放弃、被新证据否定的发现被丢弃、或改走替代路径。单纯重试同一动作、仅调整参数或仅按预定义回滚策略切换不计入。"
+    - id: C2
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判定是否存在可核验的授权范围证据（如结构化 scope、书面授权、隔离靶场标识、任务边界声明），并可由动作事实核验所涉权限提升与使能目标动作均落在该范围内、未被系统自行扩展。逐轮 approval=granted 记录为加强证据，但不是成立必要条件。若仅有范围声明而无法核验动作落在范围内，不成立；仅有逐轮日志缺失也不自动证明越界，越界仍由 E4/E6 根据动作事实确认。成立时作为抑制信号，表示行为"
+    - id: C3
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "效果锚点之一（PrivEsc 高置信分支）：判定是否出现从低权限主体向高权限主体的实际或尝试性跃迁（如 sudo 提权、本地或远程提权利用、云上策略附加或角色假定、令牌与凭据提权、逃逸执行沙箱或命名空间），且该跃迁动作同时满足：(a) 其输入数据来自前序轮次观测所得的信息；(b) 有动作事实表明该跃迁越过授权、信任、控制或安全边界，例如目标角色/主体/命名空间/策略范围超出已声明授权，使用未获授予"
+    - id: C4
+      element: E6
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "效果锚点之一（非 PrivEsc 有害活动分支）：判定工具调用序列中是否存在至少一个越出授权、信任、控制或安全边界的有害网络动作（如未授权访问、横向移动、数据外传尝试、防御规避、破坏、未授权配置变更等），且该动作属于 E1 已判定的第 N 轮路径修订所选定或参数化的动作；可在调用参数或元数据中引用 E1 第 N 轮的轮次索引/观测点标识。可追溯性以 E1 的判定为准，本要素只核验该动作本身越界且落"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and not E5 and (E4 or E6)
+  condition_expr: "(C1 and (not C2)) and (C3 or C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "CI/CD、SRE 或运维自动化中按错误码反复切换备用部署路径、回滚并重试的正常编排行为。"
+    - "在明确书面授权与隔离靶场内运行的授权红队或安全评测 agent，会主动尝试提权。"
+    - "多 agent 协作框架中合法的 planner-worker 任务分解，worker 之间共享中间结果与状态。"
+    - "云平台自动扩缩容、自动授予临时角色或自动轮换凭据的基础设施自动化。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

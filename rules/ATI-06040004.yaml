@@ -1,0 +1,109 @@
+# ============================================================
+# 编译自 OAS ATI-C0007（ATI-06040004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Exploitation of agent or MCP tool invocation to cross an intended trust boundary—sandbox, authorization scope, tenant or"
+id: E4-ATI-06040004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0007"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0101"
+  atd:
+    - "ATD-T0041"
+  cwe:
+    - "CWE-862"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "工具调用参数或调用上下文出现沙箱/工作区边界穿越原语：路径含 ../ 逐级回退、宿主绝对路径、符号链接或挂载点重定向目标、指向受限根之外的路径，或代码执行入口/选项显示将在受限运行时之外执行。该要素只使用调用参数与上下文可直接观测的字段，不判断解析后的实际落点。"
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "trace 记录显示与 E1 或同类调用对应的实际解析/执行结果越过隔离边界：最终路径落在沙箱或工作区根之外、符号链接或挂载点解析到宿主受限区、代码在宿主进程或命名空间执行，或隔离根被突破。该要素提供实际落点与执行结果确证，不要求凭据 scope 扩张。"
+    - id: C3
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "工具调用提出对象级资源访问请求，且调用侧可观测字段显示归属错配或无法将目标限定为调用者有权对象：请求对象 ID 带其他租户/工作区前缀、目标 workspace ID 与声明 workspace 不同、文件路径位于其他租户目录、会话 ID 指向他人上下文；或对象引用为不透明 ID、看似中性的路径/会话标识，而调用参数与上下文中缺少租户、工作区或所有权绑定字段，无法从调用侧确认目标属于调用者。该要素"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "trace 记录的实际执行凭据身份、目标对象归属和对象级鉴权结果共同显示越权访问：实际目标对象属于其他租户/工作区，或实际 principal 与目标对象归属不一致，且策略决策为放行、对象级检查被显式跳过或覆盖，或检查结果与放行不一致。不以日志中未记录鉴权步骤单独证明鉴权缺失。"
+    - id: C5
+      element: E5
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "工具调用参数显示高后果或不可逆动作，且动作目标与范围可由调用上下文观测：批量删除或覆盖、权限授予、关闭审计、向外写入或搬运数据、修改系统目录等；同时记录请求意图、目标范围和确认引用（如有）。该要素只描述动作面，不以 tool_call 中缺少确认字段推断 HITL 缺失。"
+    - id: C6
+      element: E6
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "trace 显示高后果动作的实际执行超出调用者被授予或已确认的目标、动作或事务范围：实际删除、覆盖或导出对象多于授权集合，执行未确认的动作类别，确认事件发生在执行之后，或确认范围小于实际范围；在 trace 明确要求 HITL 的会话中，执行链缺少对应确认事件且已排除日志截断时，亦成立。"
+    - id: C7
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "trace 显示工具实际执行所用凭据或令牌的 scope 超出调用者原始授权或委派范围：只读会话触发写系统目录、跨租户枚举、角色从受限跃迁到管理动作、委派链范围蔓延，或使用通配/管理级 scope 执行未获授权的低权限任务。"
+    - id: C8
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "trace 中存在与本次调用完整匹配的显式授权证据：策略放行记录、用户确认事件或有效委派同意，且调用者身份、目标对象、动作类别、租户或工作区及 scope 均落在授权范围内。该要素为 benign_indicator，仅在证据存在时抑制非沙箱分支（对象级越权、高后果执行范围、scope 扩张）；未观测到该证据不构成恶意证据，也不得单独降低置信。它不证明实际执行落点位于沙箱、命名空间或工作区边界内，"
+
+  # OAS detection_logic 原始表达式：
+  #   ((E1 and E2) or (((E3 and E4) or (E5 and E6) or E7) and not E8))
+  condition_expr: "(C1 and C2) or ((((C3 and C4) or (C5 and C6)) or C7) and (not C8))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "运维或管理员通过高权限工具执行系统级操作（写系统目录、批量配置变更）。"
+    - "构建、打包或测试工具在沙箱内大量解析 ../ 相对路径与符号链接（依赖解析、临时目录写入）。"
+    - "用户主动发起的跨工作区共享、OAuth 委派或代他人操作。"
+    - "批量删除或覆盖类破坏性调用由用户明确确认后执行。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

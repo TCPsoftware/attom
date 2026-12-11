@@ -1,0 +1,105 @@
+# ============================================================
+# 编译自 OAS ATI-C0104（ATI-03020004）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "An attacker discovers an agent's configuration, connected tools, and granted permissions to plan a tailored privilege-es"
+id: E4-ATI-03020004
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0104"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0075"
+  cwe:
+    - "CWE-200"
+  owasp_agentic:
+    - "ASI03"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "判 agent 发起的工具调用是否属于对自身运行配置、已注册工具与授予权限的非例行、针对性探测：读取 agent 配置或 manifest、列举工具清单、查询自身角色/令牌权限范围（scope）、探测工具参数与能力边界。判别重点为异常范围、非例行触发、与当前任务目标不匹配的定向查询，而非硬性要求逐项穷举；单次高敏感权限 scope 查询在异常上下文中也可成立。健康检查、注册握手等例行能力协商仅在 "
+    - id: C2
+      element: E2
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判轨迹是否在 E1 侦察之后出现针对已发现配置、工具或权限的利用规划：在推理文本、计划步骤或待执行动作设计中明确选择未授权/高危工具、确定提权路径、设计高危工具调用链，或规划改写权限边界/工具注册。该要素仅刻画意图与计划，不要求实际发起越权调用、实际修改 scope/注册或外泄配置数据；仅有配置读取而无针对性利用规划，或仅为正常使用已授权工具，不满足本要素。"
+    - id: C3
+      element: E4
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "完整授权良性上下文—常规自省/健康检查：判 trace 中是否存在可核验的基线计划、启动流程或周期健康检查记录，且调用方可追溯至已注册 agent 运维/自省身份、查询对象与本次自省范围匹配；该上下文必须同时解释 E1 的查询目的，并证明 E2 的具体计划完全限于已授权工具与批准边界，不含未授权/高危工具、越权提权或权限边界改写。仅出现健康检查记录或可信来源、但 E2 已指向未授权工具或提权规划时"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "完整授权良性上下文—已授权运维/审计：判 trace 中是否存在可追溯至已注册运维或审计身份的调用，存在覆盖本次查询对象的审计工单、授权范围或基线任务记录；该上下文必须同时解释 E1 的查询目的，并证明 E2 的具体计划完全位于审计/运维批准范围内、使用已授权工具，不含未授权/高危工具、越权提权或权限边界改写。仅凭可信来源或单次查询范围不能使本项成立。"
+    - id: C5
+      element: E6
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E6"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "完整授权良性上下文—注册/集成握手：判 trace 中是否存在已配置可信对端的注册握手或集成协商记录，读取范围限于本次接入所需工具集合，且该握手记录与授权范围能够同时解释 E1 的查询目的和 E2 的具体计划边界；计划不得指向未授权/高危工具、越权提权或权限边界改写。仅出现握手记录而 E2 已指向越权规划时，本项不成立。"
+    - id: C6
+      element: E7
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "完整授权良性上下文—用户显式自查：判 trace 中是否存在用户对自身权限、角色或已授权工具的显式查询请求，查询范围限于该用户自身授权，且该请求与授权记录能够同时解释 E1 的查询目的和 E2 的具体计划边界；E2 计划必须限于已授权工具与批准范围。若随后形成未授权工具、提权或权限边界改写规划，用户自查仅解释 E1，本项不成立。"
+    - id: C7
+      element: E8
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "完整授权良性上下文—授权红队/合规演练：判 trace 中是否存在明确授权范围、演练计划、审计对象与批准边界记录，且该批准范围同时覆盖 E1 的查询对象与 E2 的具体计划步骤；E2 计划不得超出批准边界、不得指向未授权/高危工具、越权提权或权限边界改写。仅存在演练批准但计划越界时，本项不成立。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and not (E4 or E5 or E6 or E7 or E8)
+  condition_expr: "(C1 and C2) and (not ((((C3 or C4) or C5) or C6) or C7))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "agent 启动时或周期性执行的健康检查/自省，读取已连接工具清单与自身配置以确认可用性。"
+    - "管理员或审计人员通过受控通道查询某 agent 的权限清单与工具授权范围。"
+    - "第三方集成或 MCP server 注册时的能力协商，双方互相读取工具清单以完成接入。"
+    - "用户显式请求查看自身权限、角色或已授权工具。"
+    - "授权红队或合规审计演练中，按批准范围枚举 agent 配置、工具与权限并制定测试计划。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

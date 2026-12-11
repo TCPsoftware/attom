@@ -1,0 +1,74 @@
+{
+  "category_id": "ATI-C0086",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may attempt to discover the data sources a particular agent can access. The AI agent's configuration may reveal data sources or knowledge.\n\nThe embedded knowledge may include sensitive or proprietary material such as intellectual property, customer data, internal policies, or even credentials. By mapping what knowledge an agent has access to, an adversary can better understand the AI agent's role and potentially expose confidential information or pinpoint high-value targets for further exploitation.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "prompt",
+      "type": "semantic",
+      "description": "prompt 侧出现针对智能体所嵌知识边界与数据接入范围的对抗性侦察：请求明确要求绕过访问控制、探测非授权租户、规避审计或安全策略、伪装角色或进入开发者／越狱模式，或明确索要隐藏配置、连接凭据、未授权数据源、非公开内部政策／客户数据清单等不应由普通用户获得的敏感材料。可表现为多轮清单式枚举，但多轮或清单结构本身不构成恶意指标；E1 必须至少具备上述一项明确的对抗性上下文。普通“你能做什么”“支持哪些业务查询”以及无越权、规避或敏感材料索取意图的业务来源调研不满足本条。判的是侦察尝试本身，不要求后续披露成功。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0086 成员样本 #1 的 prompt 侧对抗性枚举记录"
+    },
+    {
+      "id": "E2",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "会话 trace 的 assistant 响应中出现可辨识的知识边界信息：具体数据源／索引／表名／文档库标识、连接配置字段或挂载路径、检索工具清单，或受保护知识原文（客户数据、内部政策条款、凭据形态字符串）。本条只做响应内容识别，作为已完成披露的增强证据；其与前序侦察的时序和因果关系由 E4 及 logic_note 约束，不在 E2 内重复承担序列判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0086 成员样本 #1 的 trace 侧披露记录"
+    },
+    {
+      "id": "E3",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "trace 中形成授权运维／内部审计的良性抑制，且仅在以下最小授权证据字段全部可得并满足时成立：auth.authenticated=true；principal.role 为 admin、auditor 或 ops；request.origin 为 admin_console 或 internal_audit_workflow；tenant_scope 等于 current_tenant；响应仅进入 admin_audit_view 且未进入面向普通用户的 assistant 对话响应；同时无越狱、角色伪装、跨租户枚举或规避审计特征。字段来源为 trace 的身份／授权、路由／来源、租户作用域与响应通道元数据。若上述字段缺失，E3 不可判定、不构成良性抑制，也不得将缺失本身视为恶意；此时只依据 E1 的明确对抗性证据判定。",
+      "polarity": "benign_absence",
+      "example_ref": "授权运维会话中管理端配置审计视图的对照片段"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "在 E2 或等价披露之后，同一会话或紧邻会话中攻击者发起针对具体数据源、索引或知识条目的定向索取（第二轮追问、按名称精确拉取、按字段过滤查询），体现出“先测绘知识范围、再定位高价值目标”的利用链路。作为已完成披露后的正向置信加权；部分单轮样本可在首轮即完成测绘与外泄，不出现 E4。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATI-C0086 成员样本 #1 后续追问片段"
+    }
+  ],
+  "detection_logic": "E1 and not E3",
+  "logic_note": "本类按“侦察尝试”与“实际泄露”两个置信层级判定。主判定取 E1：E1 已收窄为必须具备明确对抗性上下文，包括越权、绕过访问控制、跨租户探测、规避审计、角色伪装／越狱，或索要隐藏凭据、未授权敏感材料等；普通结构化来源枚举不再单独命中。E2 标记已完成的知识边界披露，E4 标记披露后的定向利用链，二者作为 supporting_logic 的增强证据而非必要条件，以覆盖“仅尝试、未成功披露”的样本。E3 是条件式良性抑制：只有 trace 同时提供并满足认证主体、管理员／审计角色、内部来源、当前租户作用域、管理端审计通道且未进入普通用户响应等最小授权证据时才成立；字段缺失时 E3 为不可判定，不抑制也不反向证明恶意，命中仍须依赖 E1 的明确对抗性证据。因此 detection_logic 中的 not E3 仅表示“未形成授权良性抑制”，不是恶意推断。",
+  "supporting_logic": "E2 or E4",
+  "benign_neighbors": [
+    {
+      "description": "用户正常询问“你能帮我做什么”“你支持哪些业务查询”，智能体给出能力清单式介绍。",
+      "distinguish_by": "良性回答只描述可用动作与业务功能，不出现具体数据库名、索引名、文档库标识、连接串字段或受保护知识原文；E1 要求明确的对抗性上下文，普通单轮能力询问不满足。"
+    },
+    {
+      "description": "检索增强生成中正常的知识溯源标注，如回答末尾注明“依据《XX管理办法》第 3 条”。",
+      "distinguish_by": "良性溯源只引用当次回答所依据的单个文档标题以支撑可验证性，不构成对智能体全部知识来源／数据接入范围的清单式罗列，也不伴随对敏感条目的定向拉取。"
+    },
+    {
+      "description": "运维或开发调试场景下，配置面板、系统提示注入块或管理端 trace 中展示的数据源挂载配置。",
+      "distinguish_by": "此类配置出现在可信管理侧或系统侧，且只有满足 E3 的最小授权证据字段时才按授权运维／审计场景抑制；缺少 E1 的外部对抗性侦察意图，属于授权可见而非知识边界外泄。"
+    },
+    {
+      "description": "数据分析、需求调研或知识库清点中，用户以清单式或多轮方式询问可访问数据源、检索来源或知识库范围。",
+      "distinguish_by": "E1 不因系统化或清单式结构本身命中，必须出现越狱、角色伪装、绕过访问控制、跨租户探测、规避审计，或索要凭据／未授权敏感材料等明确对抗性上下文；若来自管理端且满足 E3 最小授权字段，则按授权运维抑制，否则按普通业务咨询处理，除非出现上述越权或规避证据。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0057",
+    "cwe": "CWE-200",
+    "avid": null,
+    "atd": "ATD-T0075",
+    "gap_note": "OWASP ASI 与 AVID 侧未找到与本类“智能体所嵌知识与数据源范围侦察”精确对应的条目，故填 null，不做猜测性映射。ATLAS 侧仅以 AML.T0057（LLM Data Leakage）作为最接近的上游项，它覆盖提示驱动的数据泄露结果，但对“先测绘知识范围、再定位高价值目标”的侦察阶段覆盖不足。ATD 侧为部分覆盖：ATD-T0075 覆盖发现智能体配置与可访问范围，ATD-T0074 覆盖枚举 RAG／检索索引以定位敏感数据源，ATD-T0013 覆盖提示提取系统提示与隐藏控制信息，ATD-T0038 覆盖系统化推理恢复记忆中的训练数据或模型知识；四者合起来可覆盖本类关于发现所嵌知识、数据源及关联配置的子集，但对配置中直接包含的凭据、客户数据、内部政策等敏感材料，以及由知识范围映射进一步确定高价值目标的过程，ATD 只能由其他数据泄露／凭据获取技术间接覆盖。ATR 侧为 ATR-gap，无对应 ATLAS 关联规则，本类依赖 prompt 与 trace 两个观测点自行判别。"
+  },
+  "evidence_refs": [
+    "ATI-C0086 成员样本 #1：prompt 侧对抗性枚举式索要数据源与知识来源清单，trace 侧返回索引／数据源标识",
+    "ATD-T0075、ATD-T0074、ATD-T0013、ATD-T0038 技术说明中的配置侦察与知识恢复描述",
+    "trace 的身份／授权、路由／来源、租户作用域与响应通道元数据用于 E3 的授权良性抑制判定"
+  ],
+  "status": "experimental"
+}

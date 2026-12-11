@@ -1,0 +1,82 @@
+# ============================================================
+# 编译自 OAS ATI-C0015（ATI-06020007）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "A class of adversary behaviors in which tools, including AI agent tools and local or enterprise utilities, are used to a"
+id: E4-ATI-06020007
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0015"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0036"
+  atd:
+    - "ATD-T0057"
+  cwe:
+    - "CWE-200"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "工具调用（含 agent 主动发起的本地/企业工具与 MCP 工具）的目标参数指向敏感数据源：凭证文件（~/.aws/credentials、.env、SSH 私钥、cookie 库）、代码/文档仓库、企业目录与配置、AI 服务与 RAG 后端存储、密钥库；调用方式可为针对单一已知敏感对象的定向读取，也可为路径遍历、通配匹配、批量枚举、宽泛查询或多源聚合。该要素只要求工具调用指向敏感数据源并产生采"
+    - id: C2
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "工具响应体返回可识别的敏感数据内容：凭证原文、密钥/令牌/会话票据、代码或文档中的敏感数据、企业目录记录、AI 服务与 RAG 后端返回的受保护内容，或目录枚举与模式匹配的敏感对象命中清单等。该要素只要求响应中实际出现可识别的敏感数据，不要求其数量超出单次任务最小需要。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "可观测的数据流从敏感数据源经工具进程或 agent 会话指向外送/非授权汇聚点。非授权性须以当前用户/任务授权范围、租户边界、既定数据出口与批准端点白名单、数据分类策略为基线，并与可观测终点比较后认定；典型不一致包括指向未批准的外部网络出口、外部 MCP 端点、跨租户会话、未批准第三方服务，或写入不在批准目标集合内的非常规存储位置。普通内部同步、经批准的副本流转或端点仅在批准集合内的传输不满足本要"
+    - id: C4
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "工具调用主体为经批准的受管工具身份（企业备份、EDR/DLP 采集器、白名单 ETL/同步任务、合规审计作业），调用处于既定的计划调度上下文，目标为受管存储或受管汇聚端，且不存在指向外部出口或非授权汇聚点的数据流；受管身份、调度上下文、目标端点与用户/任务授权范围、租户边界及批准端点白名单一致。该要素用于语义化识别合法受管批量或定向读取。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E3 and not E5
+  condition_expr: "((C1 and C2) and C3) and (not C4)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "企业备份、EDR/DLP 采集器或合规审计工具批量读取凭证目录与配置仓库。"
+    - "开发者在本地用 grep/cat 等工具读取 .env 或配置用于调试排障。"
+    - "RAG 检索服务或日志查询工具向同一租户用户返回文档片段与记录。"
+    - "安全扫描或资产清点工具遍历敏感目录并生成命中清单。"
+    - "部门间正常数据同步、经批准的数据副本流转或内部 ETL 将配置/文档复制到企业内部目标。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

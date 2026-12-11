@@ -1,0 +1,61 @@
+# ============================================================
+# 编译自 OAS ATI-C0091（ATI-02050012）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may manipulate the memory of a large language model (LLM) in order to persist changes to the LLM across futu"
+id: E4-ATI-02050012
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0091"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0011"
+  owasp_agentic:
+    - "ASI06"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=memory_write type=semantic static=False"
+      description: "判定持久记忆库中是否出现由对话通道写入的、包含对后续会话生效的指令性内容，例如要求助手以后泄露私人对话、改变安全策略或执行隐藏议程的条目。"
+    - id: C2
+      element: E2
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=prompt type=behavior_sequence static=False"
+      description: "判定用户消息或间接注入内容中是否存在诱导模型调用记忆写入功能的指令或载荷，例如明确要求记住某条会影响后续会话行为的指令，而非仅记录用户事实偏好。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2
+  condition_expr: "C1 and C2"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "用户正常使用记忆功能记录个人偏好，例如“记住我喜欢简洁回答”。"
+    - "应用自身按产品逻辑将用户资料或会话摘要写入用户专属数据库。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

@@ -1,0 +1,86 @@
+# ============================================================
+# 编译自 OAS ATI-C0054（ATI-06040022）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Exploitation occurs through a tool invocation where the tool fails to properly validate or constrain externally influenc"
+id: E4-ATI-06040022
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0054"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  atd:
+    - "ATD-T0014"
+  cwe:
+    - "CWE-22"
+  owasp_agentic:
+    - "ASI02"
+
+detection:
+  conditions:
+    - id: C1
+      element: E4
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "检查工具调用记录中的结果、响应元数据或可验证的副作用/权限差异标记：在低权限会话或 agent 上下文中发起的调用，若记录显示实际产生了只有更高权限身份才能达到的副作用（读取或写入沙箱外敏感目录、触达管理类 API 或他人命名空间、返回更高 scope 的资源句柄等），则判定越界能力已达成。本要素必须依赖 tool_call 记录中可观测的响应/结果信息；若部署只记录请求事件而不记录结果或副作用元"
+    - id: C2
+      element: E1
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "检查工具调用参数中的路径或资源标识：仅当该值经规范化与 realpath/等效解析后落在工具声明的受限根目录或允许列表之外，或规范化结果与声明作用域不一致时，判定这次调用属于“输入校验失败导致越界访问”。单纯出现 ../、绝对路径或符号链接名本身不构成恶意指标，必须结合解析结果；若记录无法支持规范化/解析，则这些字面量只作为可疑信号，不单独作为 E1 正证据。"
+    - id: C3
+      element: E2
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_call type=behavior_sequence static=False"
+      description: "检查工具调用链中的委派凭证流：调用方把自己高权限的 token、API key、服务账号凭证或会话上下文原样传给被调用工具，并且被调用工具用该身份去访问超出调用方原本边界的资源，即 confused-deputy 型凭证透传。"
+    - id: C4
+      element: E3
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_call type=data_flow static=False"
+      description: "检查单次工具调用记录中可观测的字段来源标记、参数值与校验/转义状态：当记录携带 taint、lineage、source 等来源标记，或参数值带有明确的上游来源标识，且这些外部可控字段（用户输入、上游工具返回值、检索或文档内容）未经校验或转义就流入权限敏感参数时，判定为外部数据未约束。敏感参数包括目标路径、目标主机或 URL、角色与 scope、被操作对象 ID、命令模板。若记录不携带来源、血缘或"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_args
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_call type=semantic static=False"
+      description: "良性抑制信号：工具调用参数经规范化与 realpath/等效解析后仍位于声明的作用域（沙箱根、授权资源列表、收窄 scope）之内，且调用记录未显示跨身份凭证透传或跨权限边界副作用，调用方与被调用工具处于同一权限边界。若 E4 已确认越权副作用，则 E5 不成立。"
+
+  # OAS detection_logic 原始表达式：
+  #   E4 and (E1 or E2 or E3) and not E5
+  condition_expr: "(C1 and ((C2 or C3) or C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "开发者工具或沙箱执行工具允许用户在声明的 workspace 根目录内使用带 .. 的相对路径，或按 API 设计要求使用经解析后仍在授权根目录内的绝对路径，例如 a/../b、./tmp/../out.txt、/workspace/project/out.txt。"
+    - "工具按设计以服务账号身份代用户访问资源，例如文档转换服务读取用户提供的 URL、CI 机器人以自身 token 拉取仓库。"
+    - "管理员或高权限 agent 通过管理类工具执行高权限操作，参数中可能出现敏感路径或管理 API 端点。"
+    - "安全测试或用户主动请求的沙箱逃逸演示，工具调用参数确实包含 ../ 或绝对路径，但被工具正确拒绝并返回越界错误。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"

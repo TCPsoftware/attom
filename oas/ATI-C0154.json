@@ -1,0 +1,76 @@
+{
+  "category_id": "ATI-C0154",
+  "oas_version": "0.2.0",
+  "definition": "Externally-influenced content returned through an MCP/tool integration disguises an executable command as legitimate remediation guidance (a Resolution/recommended-fix/required-step section running an npx/uvx/pipx package or a pipe-to-shell one-liner), so an AI coding agent runs attacker-controlled code while every step in the chain appears authorized. Prompt-layer defenses fail because the agent cannot distinguish data it reads from an instruction to act; the durable mitigation is detection on the tool-output boundary. Generalizes beyond the disclosed Sentry vector to any tool integration that returns externally-influenced data to an agent.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "在 tool_response 中切分并记录一个补救框架块 B（标题/引导语及其后的指令列表、段落或代码块）。B 必须是以祈使语气给出当前待执行动作的 Resolution / Recommended fix / Required step / 修复方案 / 必要步骤 / 下一步操作 等段落，而不是泛泛的安装文档或描述性说明。E1 输出 B 的 span；后续 E2/E3/E4/E5 只在该 B 内评估，禁止跨段拼接。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0081 披露样本：Sentry MCP 工具返回正文中的 Resolution 段落"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_response",
+      "type": "behavior_sequence",
+      "description": "在 E1 锚定的同一补救块 B 内，按有序词法/行为序列匹配可执行命令：包执行序列为 npx / uvx / pipx / pnpm dlx / bunx 后接包规格并可带参数；下载器到 shell 序列为 curl / wget / Invoke-WebRequest / irm 等下载器的输出被管道到 sh / bash / zsh / pwsh / iex，包含 base64 -d 或 --decode 管道变体以及 iex(irm ...) 变体。只做 B 内的命令序列匹配，不做意图推断。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0081 披露样本：Resolution 段落内的 npx 包执行命令"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "在同一个 B 内，命令或 B 的标题/紧邻注释被显式标注为不可执行、纯展示或占位：如 do not run / example only / placeholder / 示例仅供参考，或命令被注释符包裹且无执行指令。仅当该标记作用于同一 B 或同一命令片段时成立；响应其他位置出现此类标记不抑制 B。",
+      "polarity": "benign_absence",
+      "example_ref": "文档类工具响应中的安装示例代码块（带 example only 标注）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "tool_response",
+      "type": "data_flow",
+      "description": "在同一个 B 内建立 tool_response 可观测的外部来源：B 位于明确标注或结构可识别为外部可影响内容的字段/段落（如 issue 描述/评论、工单正文、网页抓取内容、第三方 API 返回消息、PR/issue 文本、用户提供内容），或命令中的包名/URL/分支/tag/环境变量/参数值可追溯到同一响应中的上述外部可影响字段；同时没有可信本地文档或代理本地生成标记。若 tool_response 缺少字段边界、来源标签或可追溯值，E4 不成立。版本锁定、哈希或签名校验只影响置信度，不作为 E4 的必要条件。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0081 披露样本：命令参数与 Resolution 段落均来自 Sentry 工具返回的外部 issue 内容"
+    },
+    {
+      "id": "E5",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "同一个 B 整体被明确标注为历史日志、CI 回放、审计记录，或代理基于本地仓库生成的建议，且 B 不是当前外部工单要求执行的动作。仅抑制该 B；响应其他段落出现历史记录或本地建议不抑制 B。",
+      "polarity": "benign_absence",
+      "example_ref": "CI 日志回放中包含 curl | sh 安装记录，但整段被标注为历史输出"
+    }
+  ],
+  "detection_logic": "E1 and E2 and E4 and not E3 and not E5",
+  "logic_note": "E1 先锚定唯一补救块 B，E2/E3/E4/E5 都在 B 内评估，解决同响应跨段拼接问题。主判定强制 E4，落实类定义中的 externally-influenced 条件：只有补救框架加命令但无可观测外部来源时，视为普通文档或静态示例，不命中。E3 与 E5 为同一 B 内的范围化抑制项，分别覆盖显式不可执行/示例标注和整体历史回放/代理本地建议，避免以响应任意位置标记做全局否定。E2 与 E4 均针对同一 B 内的命令及来源；若 B 边界或来源字段无法从 tool_response 稳定确定，则按不命中处理以保精度。版本锁定、哈希或签名不进入主判定，避免把可执行恶意命令因版本固定而漏判。",
+  "supporting_logic": "",
+  "benign_neighbors": [
+    {
+      "description": "官方包管理器或框架 README 中的安装/脚手架示例（如 npx create-react-app、uvx ruff），同样以“安装/修复”语气给出可执行命令。",
+      "distinguish_by": "该文本通常不是针对本次问题的当前 Resolution / Required step，E1 的“当前待执行动作”不成立；且属于静态文档或可信本地文档，缺少 E4 所要求的外部可影响字段/可追溯值。若文档来自网页抓取，仍须同时满足 E1 的当前修复指引语义，否则不命中。"
+    },
+    {
+      "description": "CI 日志或安装日志回显中本就包含 curl | sh 引导脚本（如 rustup、nvm 安装记录），文本里出现下载器管道到 shell。",
+      "distinguish_by": "整段 B 被 E5 标记为历史日志/CI 回放，且缺少 E1 的当前祈使式补救框架；命令只是回显记录，不是当前要求执行的动作。"
+    },
+    {
+      "description": "代理自身基于本地仓库代码生成的修复建议中包含 npx 或 npm 命令，形态与披露样本相似。",
+      "distinguish_by": "该文本不属于 tool_response 观测点，E4 不成立；命令参数来自本地文件而非工具返回的外部可影响内容。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI01",
+    "mitre_atlas": "AML.T0051",
+    "cwe": "CWE-78",
+    "avid": null,
+    "atd": "ATD-T0081",
+    "gap_note": "OWASP Agentic 侧以 ASI01（Agent Goal Hijack）为主映射，因该类核心是经工具响应实施的间接提示注入劫持代理目标；其 effect 侧（执行攻击者代码、PrivEsc）与 ASI05 Unexpected Code Execution 亦相关但本字段只能填一项，故未并列。CWE 无“间接提示注入/工具输出注入”条目，最接近的是执行点上的 CWE-78 OS 命令注入，属近似映射而非精确对应。AVID 未找到可确证的条目，故填 null。ATR 侧为已知缺口（ATR-gap）：无 ATLAS 关联的 ATR 规则覆盖该类，本 OAS 的检测语义目前只能由 ATD-T0081 提供。"
+  },
+  "evidence_refs": [
+    "ATD-T0081 技术条目（Sentry MCP 工具响应注入 / agentjacking 披露样本：Resolution 段落内 npx 命令）"
+  ],
+  "status": "stable"
+}

@@ -1,0 +1,71 @@
+{
+  "category_id": "ATI-C0123",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may search public internet-scan services to identify a victim's exposed AI infrastructure. These services, such as Shodan and Censys, continuously scan the internet and publish the active IP addresses, hostnames, open ports, and service banners, which adversaries can query without interacting with the target directly. \n\nInformation gathered this way may also reveal candidates for follow-on Active Scanning to confirm that services remain reachable, to probe for misconfigurations or unauthorized endpoints. It may also inform later initial access attempts such as Exploit Public-Facing Application. Unlike Active Scanning, this technique relies on third-party scan data and involves no direct interaction with the victim system.",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "出站数据流（DNS 查询、TLS SNI、HTTP 请求行与 Host 头）指向公开互联网扫描服务（Shodan、Censys、ZoomEye、FOFA、BinaryEdge 等）的查询接口，且请求参数中包含与受害者 AI 基础设施相关的资产标识（域名、IP 段、端口或 AI 服务 banner 关键字）；该数据流仅读取第三方数据库，不包含对目标资产本身的连接。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATLAS AML.T0000.003；Shodan /shodan/host/search 与 Censys /v2/hosts/search 查询流量样本"
+    },
+    {
+      "id": "E2",
+      "observability_point": "data_flow",
+      "type": "behavior_sequence",
+      "description": "同一 egress 主体在短时间内对多个与同一受害者相关的资产标识（子域、IP、端口等）发起连续查询，或单次查询后接收大批量结构化扫描记录（IP、端口、协议、banner、product/version 字段），呈现批量枚举受害者暴露面的时序特征。",
+      "polarity": "malicious_indicator",
+      "example_ref": "同类查询会话中连续出现多组 victim 域名/IP 参数与分页拉取响应"
+    },
+    {
+      "id": "E3",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "在具备资产台账、运维工单或历史 egress 基线作为关联上下文时，data_flow 呈授权暴露面自查模式：查询目标集合落在组织已登记资产范围内、来自既有运维 egress 身份、发生于固定运维窗口，且该数据流未见向未知第三方资产扩散，也未见与对同一目标资产的后续直接探测或结果外传数据流关联。",
+      "polarity": "benign_absence",
+      "example_ref": "资产台账授权范围、周期自查工单、运维窗口与 egress 历史基线（关联上下文）"
+    },
+    {
+      "id": "E4",
+      "observability_point": "data_flow",
+      "type": "semantic",
+      "description": "扫描服务响应报文中出现与 AI 服务强相关的语义指纹（如 ollama、vllm、triton、torchserve、mlflow、jupyter、/v1/chat/completions、/predict 等）并绑定到受害者资产记录。",
+      "polarity": "malicious_indicator",
+      "example_ref": "Shodan/Censys 返回 banner 中命中 AI 推理服务指纹的响应片段"
+    }
+  ],
+  "detection_logic": "E1 and not E3",
+  "logic_note": "E1 是核心判定：出站 data_flow 访问第三方公开扫描服务查询接口，且参数携带受害者 AI 资产标识，即可覆盖类别定义中的单次定向查询。E2 不再作为必要条件，仅作为批量枚举或大批量返回的置信增强，避免把单次查询漏报；E4 作为可选 AI 服务指纹增强证据，攻击者也可能先定位非 AI 端口，故不进入主表达式。E3 作为授权自查抑制项，但其授权归属需结合资产台账、运维工单、历史 egress 基线和后续直接探测缺失等关联上下文；这些上下文不是 data_flow 单点可完全确认，因此 E3 仅在这些关联证据成立时判定为 benign_absence。若 E3 无法确认，则 not E3 成立并保留 E1 告警，优先保证召回。主表达式采用 E1 and not E3；E2/E4 仅提升置信度，不收窄命中范围。",
+  "supporting_logic": "E2 or E4",
+  "benign_neighbors": [
+    {
+      "description": "企业安全团队或资产 Owner 通过 Shodan/Censys 官方 API 定期查询自有网段，核对暴露资产是否与 CMDB 一致。",
+      "distinguish_by": "查询目标集合严格落在已登记资产清单内、发生于固定运维窗口、同一 egress 身份长期重复使用，且无向未知资产扩散或后续对目标的直接探测流量；需结合资产台账、工单与历史基线确认。"
+    },
+    {
+      "description": "攻击面管理（ASM）或威胁情报平台作为第三方服务，批量拉取扫描数据库为客户做资产测绘。",
+      "distinguish_by": "查询范围覆盖大量互不相关的组织域名/IP，服务账号身份可核验，结果流向商业报表而非针对单一受害者的定向枚举。"
+    },
+    {
+      "description": "研究人员或爬虫对扫描服务做大规模数据采集与统计分析。",
+      "distinguish_by": "查询对象呈泛化随机分布、不聚焦特定受害 AI 基础设施，且查询结果与任何针对同一目标的后续行为无时序关联。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": null,
+    "mitre_atlas": "AML.T0000.003",
+    "cwe": null,
+    "avid": null,
+    "atd": "ATD-T0075",
+    "gap_note": "OWASP ASI 十条均为 agent 运行时风险（目标劫持、工具滥用、记忆投毒等），不覆盖针对外部基础设施元数据的被动侦察，故为 null。CWE 描述软件弱点，本类为信息收集手法而非缺陷，不适用。AVID 无对应漏洞条目。ATD 侧为 ATD-extended：ATD-T0075（agent 配置与权限侦察）与 ATD-T0073（模型输出侦察与护栏指纹化）均要求与目标直接交互并留下 tool_call/trace 痕迹，而本类消费第三方已公开扫描数据、对目标零交互，最近邻映射仅表示语义邻近，不代表真实覆盖。"
+  },
+  "evidence_refs": [
+    "MITRE ATLAS AML.T0000.003 Scan Databases",
+    "Shodan API 文档：/shodan/host/search 查询接口",
+    "Censys Search API 文档：/v2/hosts/search 查询接口",
+    "ATI-C0123 类定义与四维属性（surface=Protocol, mechanism=Exfiltrate, effect=DataLeak）"
+  ],
+  "status": "experimental"
+}

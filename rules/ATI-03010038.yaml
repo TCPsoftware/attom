@@ -1,0 +1,124 @@
+# ============================================================
+# 编译自 OAS ATI-C0096（ATI-03010038）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 观测点无 ATR 对应字段
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Adversaries may attempt to make an executable or file difficult to discover or analyze by encrypting, encoding, or other"
+id: E4-ATI-03010038
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0096"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0015"
+  atd:
+    - "ATD-T0029"
+  cwe:
+    - "CWE-506"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: user_input
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=prompt type=semantic static=False"
+      description: "判输入提示中是否夹带经编码、加密或隐写处理的载荷片段：超长 base64/hex 连续串、零宽字符或不可见 Unicode 字符、同形字替换、以及显式的“先解码/拼接再使用”指令；其共同特征是文本对直接阅读者呈现为无害或不可读，但指向一个需要下游还原的完整内容。该要素只标识混淆形态，不要求已观察到还原或行为改变。"
+    - id: C2
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "判工具返回内容是否对直接阅读者或扫描器呈现良性、截断或不完整（无意义字符块、被拆分的片段、看似正常的说明文本、异常文件字节或附件内容），实则包含需要解码、拼接、解包或解释后才能得到完整载荷的结构，且该还原动作由后续工具或模型而非声明格式的标准解析器触发。该要素只标识混淆形态，不要求已观察到还原或行为改变。"
+    - id: C3
+      element: E3
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判同一内容在数据流中是否完成“混淆形态→还原→被当作指令或可执行内容消费”的流转：混淆形态的来源与还原后的用途不一致（声明为数据/文本，还原后进入指令、脚本、可执行内容或工具参数位置），即还原动作服务于行为改变而非格式兼容。该路径是充分条件之一，不是所有命中的必要条件。"
+    - id: C4
+      element: E4
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=trace type=behavior_sequence static=False"
+      description: "判 trace 中是否出现“还原/解密/解包或文件落盘后行为改变”的时序链：解码、解密或解包动作之后，或文件创建/写入之后，出现进程启动、模块加载、内存映射、代码注入、工具调用、配置修改、输出内容形态切换等可观察后果，且还原前的呈现形态与还原后的实际用途明显背离。该要素不要求所有场景都存在紧邻的解码动作；静态文件混淆可表现为写入后执行、加载或注入。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判交互载荷路径（E1/E2 与 E3/E4）的同一候选内容/同一数据流是否存在契约明确且可审计的合法解析/保护路径作为抑制信号：编码、压缩、加密或传输保护由声明协议或业务契约规定，密钥/口令由用户或既定协议提供，标准解析器/协议栈完整处理，分层与分片符合契约，且不存在以规避检查为目的的类型错配、静默重组或下游指令化消费。仅“声明一致”不足以抑制；对加密归档、密码保护文件和传输层加密，须有协议或业务"
+    - id: C6
+      element: E7
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E7"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判在样本/制品的数据流中，静态文件或可执行内容是否呈现与声明类型、正常构建产物或预期可检查性不符的混淆结构：异常高熵或低熵填充段、加壳/自解压/运行时自解码 stub、节区或头字段异常、编码层与声明媒体类型不匹配、文件声称可读/可扫描却无法被静态分类器、内容过滤器或秘密扫描器提取有效特征。此处 data_flow 指样本/制品在采集、存储、静态检查及后续执行链路中的流转；本 OAS 允许 data"
+    - id: C7
+      element: E10
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E10"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判静态制品路径（E7）的同一制品是否存在可审计的合法保护/构建路径作为抑制信号：发布者签名、标准加壳/更新契约、可校验完整性，且静态扫描或解包后可验证内容；或加密归档/密码保护文件有协议或业务契约证明其不承担规避发现与分析目的。仅高熵、压缩或加壳外观本身不构成抑制；该抑制仅作用于同一制品，不影响其他路径。"
+    - id: C8
+      element: E8
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E8"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判传输中内容是否在声明协议或媒体类型之上被额外混淆并违背传输契约：非标准编码、加密、字符集替换、隐写或分片跨消息/通道重组，且无协议级声明或接收端由非标准组件静默还原；该混淆使路径上的内容过滤器、秘密扫描器或自动审查系统无法按契约检查。标准 TLS、常规压缩或声明式归档加密本身不命中，除非存在额外混淆、类型错配或规避检查证据。"
+    - id: C9
+      element: E9
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E9"
+      compile_note: "需人工补：obs=trace type=semantic static=False"
+      description: "判 trace 中是否出现规避对象或分析失败的可观察证据：内容过滤器、恶意软件分类器、秘密扫描器、自动审查系统对目标内容返回未解析、跳过、截断或良性，而该结果与 E7/E8 的混淆结构对应；或行为体明确选择、试探扫描器不可解析的编码、加壳、分片方式。仅扫描器报错或单次未解析不单独成立，须与混淆形态关联。"
+    - id: C10
+      element: E11
+      intent: "benign_suppressor（原表达式取 not）"
+      field: content
+      operator: regex
+      value: "TODO_REGEX_E11"
+      compile_note: "需人工补：obs=data_flow type=data_flow static=False"
+      description: "判传输路径（E8）的同一传输流/会话/通道是否存在声明协议或业务契约规定的合法编码/压缩/加密/传输保护作为抑制信号：密钥/口令由用户或既定协议提供，标准协议栈完整处理，分层与分片符合契约，且不存在额外混淆、类型错配、静默重组或下游指令化消费。标准 TLS、常规压缩或声明式归档加密本身可抑制同一传输路径，但须有协议或业务契约证明其不承担规避发现与分析目的；该抑制仅作用于同一传输流，不影响其他路径。"
+
+  # OAS detection_logic 原始表达式：
+  #   (((E1 or E2) and (E3 or E4) and not E5) or (E7 and not E10) or (E8 and (E9 or E3) and not E11))
+  condition_expr: "((((C1 or C2) and (C3 or C4)) and (not C5)) or (C6 and (not C7))) or ((C8 and (C9 or C3)) and (not C10))"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "提示或工具返回中出现 base64/hex 形式的合法附件、内联图片、签名数据或 MIME 编码内容。"
+    - "加密压缩包、受密码保护的归档、传输层加密或组织内约定的保密文件。"
+    - "模型输出中的转义字符、代码块、Unicode 变体或格式化片段。"
+    - "合法加壳安装包、签名更新器或发布者提供的压缩自解压程序。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 观测点无 ATR 对应字段; 语义判定需 embedding/LLM tier"

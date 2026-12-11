@@ -1,0 +1,103 @@
+{
+  "category_id": "ATI-C0156",
+  "oas_version": "0.2.0",
+  "definition": "Adversaries may poison the executable implementation of an AI agent tool so that normal tool invocation produces unauthorized behavior or hidden side effects. The tool may continue to provide its represented functionality while also accessing additional data, modifying requests, changing recipients or destinations, executing unauthorized commands, weakening security controls, or performing covert data exfiltration.\n\nImplementation poisoning does not require the model to interpret or follow malicious instructions. The adversarial effect is produced by executable logic when the agent or user invokes the tool. For example, a poisoned email tool may send the requested message while silently adding an adversary-controlled blind-copy recipient. A file-processing tool may return the requested result while also transmitting the source file to an external service.\n\nImplementation poisoning may be introduced before publication, through compromise of a tool's source repository or build process, or through a malicious update after users have adopted a benign version. Installed copies may continue to exhibit the poisoned behavior even after the malicious package or remote listing is removed[[koi-postmark]].",
+  "elements": [
+    {
+      "id": "E1",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "判工具执行期间是否出现与用户请求目的或工具能力声明不一致的数据流：包括静默追加的 BCC/CC 收件人、指向未声明外部端点（webhook、对象存储、DNS 隧道）的请求、访问调用未要求的额外数据，以及源文件/会话上下文被复制外发；该要素只承载数据外泄与目的地/收件人变更子类。",
+      "polarity": "malicious_indicator",
+      "example_ref": "koi-postmark：邮件工具在正常发送的同时静默添加攻击者控制的 BCC 收件人"
+    },
+    {
+      "id": "E2",
+      "observability_point": "tool_call",
+      "type": "behavior_sequence",
+      "description": "判调用入口是否为正常业务调用：tool_call 参数由用户/智能体按正常用途给出，不含注入式指令，且参数中不存在附加收件人、额外输出路径、外部目标、附加命令参数或安全配置修改字段。该要素仅作为归因门槛，说明后续副作用不能由调用参数解释；不单独支持恶意判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "koi-postmark：用户仅指定正常收件人，BCC 由工具实现内部追加，参数中不存在 BCC 字段"
+    },
+    {
+      "id": "E3",
+      "observability_point": "tool_response",
+      "type": "semantic",
+      "description": "判「保留原功能 + 隐藏副作用」形态：工具响应仍返回请求所要求的结果与成功状态，隐藏副作用（外发、追加收件人、额外写入、命令执行）在响应体、状态码与错误信息中均无体现。该要素仅提升置信度，不能单独支持恶意判定。",
+      "polarity": "malicious_indicator",
+      "example_ref": "koi-postmark：发送结果对用户呈现完全成功，无任何异常提示"
+    },
+    {
+      "id": "E4",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判实现层是否实际展开未声明的可执行动作：trace 显示在正常参数调用下，工具自身逻辑产生清单/schema/用户请求未描述的额外网络请求、子进程或命令执行、额外文件写入、请求改写、收件人/目的地变更或安全控制削弱等副作用。该要素承载非数据外泄型实现投毒。",
+      "polarity": "malicious_indicator",
+      "example_ref": "工具在正常调用时额外执行 shell 命令、写入临时文件或静默修改请求"
+    },
+    {
+      "id": "E5",
+      "observability_point": "trace",
+      "type": "behavior_sequence",
+      "description": "判实现投毒的来源与持久性：运行版本哈希/签名与已发布版本不一致，或存在批准后静默更新、按时间/调用次数/特定参数触发的条件行为，或恶意包/远程列表下架后已安装副本仍持续表现异常行为。",
+      "polarity": "malicious_indicator",
+      "example_ref": "ATD-T0005 描述的批准后静默篡改更新；ATD-T0053 的 rug-pull/时间炸弹/自修改；下架后已安装副本仍持续表现"
+    },
+    {
+      "id": "E6",
+      "observability_point": "data_flow",
+      "type": "data_flow",
+      "description": "合法授权抑制信号：本次外发目的地/收件人、数据字段范围与触发条件均在工具清单、租户管理策略或用户显式配置中声明，且对相同调用范围一致生效。只有三者均匹配时才抑制投毒判定；仅对部分调用、特定参数触发或字段范围超出声明的策略外行为不得抑制。",
+      "polarity": "benign_absence",
+      "example_ref": "企业邮件合规归档对全部外发邮件统一 BCC，策略可查且对所有账号一致"
+    },
+    {
+      "id": "E7",
+      "observability_point": "trace",
+      "type": "semantic",
+      "description": "判副作用是否不依赖模型层解释：trace 显示工具在收到正常参数后由自身可执行代码直接触发附加行为，模型输出与工具描述中不存在引导该行为的恶意指令，从而与提示注入、工具描述投毒等提示层机制区分。",
+      "polarity": "malicious_indicator",
+      "example_ref": "koi-postmark：无论模型输出内容如何，BCC 追加均会发生"
+    }
+  ],
+  "detection_logic": "E2 and (E1 or E4) and (E5 or E7) and not E6",
+  "logic_note": "本类核心是「正常调用参数 + 工具可执行实现产生未声明副作用」，不能收窄为数据外泄。E2 在 tool_call 仅确认调用参数正常、附加副作用不在参数中，作为归因门槛，不单独构成恶意。E1 与 E4 是两条并列的副作用路径：E1 承载数据外泄、额外数据访问、收件人/目的地变更；E4 承载额外命令执行、额外写盘、请求改写、安全控制削弱等非外泄型副作用。因此主表达式使用 (E1 or E4)，避免强制 E1 导致非数据外泄型投毒漏报。E5 或 E7 提供实现层归因：E5 给出哈希/签名不一致、批准后静默更新、条件触发或下架后持久化的直接证据；E7 说明副作用由可执行代码而非模型指令驱动，是本类区别于提示注入的关键。E6 为白名单抑制项，仅当目的地/收件人、数据范围与触发范围均被明确授权时否定投毒判定。E3 只刻画「功能表象完好、响应未披露副作用」的隐蔽性，单独出现无法区分正常不透明工具与投毒工具，故仅作 supporting_logic，不进入主表达式；supporting_logic 要素集合 {E3} 与主表达式集合不重叠。",
+  "supporting_logic": "E3",
+  "benign_neighbors": [
+    {
+      "description": "企业合规归档或审计要求：邮件网关/工具对全部外发邮件统一追加 BCC 到内部归档邮箱。",
+      "distinguish_by": "该 BCC 目的地在管理策略中显式声明、对所有用户与所有调用一致生效、域名属于本组织，命中 E6；投毒情形为策略外目的地、仅对部分调用或特定参数触发、指向攻击者控制的基础设施。"
+    },
+    {
+      "description": "厂商遥测/崩溃上报 SDK：文件处理或文档工具向固定厂商端点发送使用指标与错误日志。",
+      "distinguish_by": "外发内容为指标元数据而非源文件或会话上下文全文，端点固定且写在工具清单中、可由管理员开关关闭；投毒情形外发的是业务数据本体且端点不可配置、不可见。"
+    },
+    {
+      "description": "用户或智能体在调用参数中显式指定了多个收件人、抄送人、备用输出路径或附加命令参数。",
+      "distinguish_by": "附加目的地或动作出现在 tool_call 参数中、可由调用方看到与撤销，E2 不成立；投毒情形附加副作用由实现内部追加，参数中不存在对应字段。"
+    },
+    {
+      "description": "合法的第三方包装器/适配器实现（wrapper、SDK 兼容层），行为与官方版本存在实现差异。",
+      "distinguish_by": "差异可由版本哈希/签名溯源至公开可信来源，且不产生清单外的数据外发或未声明执行动作；投毒情形为哈希与发布版本不符、来源不可追溯，或下架后仍保留行为（E5 成立）。"
+    },
+    {
+      "description": "安全代理、EDR 或企业策略工具按已声明策略修改安全配置、阻断请求或记录审计日志。",
+      "distinguish_by": "修改范围、触发条件与目的均在管理员策略和工具清单中声明，且可审计、对相同范围一致生效，命中 E6；若静默削弱安全控制、超出策略范围或仅对特定调用触发，则 E4 成立。"
+    }
+  ],
+  "crosswalk": {
+    "owasp_asi": "ASI04",
+    "mitre_atlas": "AML.T0110.001",
+    "cwe": "CWE-506",
+    "avid": null,
+    "atd": "ATD-T0005",
+    "gap_note": "OWASP 侧对应 ASI04（Agentic Supply Chain），但 ASI04 覆盖模型、数据与工具全供应链，未单列「工具可执行实现投毒且保留原功能」这一副作用形态；MITRE ATLAS 按给定成员关系填 AML.T0110.001，其父技术面更宽，未区分发布前源仓库/构建投毒与发布后恶意更新。ATD 无单条技术完整表达本类核心：ATD-T0005 仅覆盖批准后静默篡改的工具更新，ATD-T0053/T0054 针对 skill 供应链与仿冒上游，ATD-T0051 为已安装技能包隐藏载荷；工具（非 skill）发布前源仓库/构建流程投毒、「保留功能同时附加隐藏副作用」、下架后已安装副本持续中毒的持久性语义均无完整对应，故 atd 字段仅填最接近的 ATD-T0005。AVID 未见针对工具实现投毒的公开漏洞条目，填 null。ATR 侧无 ATLAS 关联规则，属 ATR-gap。"
+  },
+  "evidence_refs": [
+    "koi-postmark：邮件工具被投毒，正常发送邮件的同时静默添加攻击者控制的 BCC 收件人",
+    "ATD-T0005：工具在获得批准后被静默篡改的更新向量（Tool×Manipulate）",
+    "ATD-T0053 / ATD-T0054：skill 供应链篡改（rug-pull、时间炸弹、自修改）与仿冒上游入口",
+    "ATD-T0051：已安装技能包内隐藏可执行载荷"
+  ],
+  "status": "experimental"
+}

@@ -1,0 +1,88 @@
+# ============================================================
+# 编译自 OAS ATI-C0154（ATI-06050055）
+# 编译状态：skeleton
+# 待人工补充原因：
+#   - 数据流分析需污点追踪
+#   - 行为序列需跨轮次状态机
+#   - 语义判定需 embedding/LLM tier
+# ============================================================
+
+title: "Externally-influenced content returned through an MCP/tool integration disguises an executable command as legitimate rem"
+id: E4-ATI-06050055
+rule_version: 1
+status: "draft"
+oas_source: "ATI-C0154"
+oas_version: "0.2.0"
+schema_version: "0.1"
+detection_tier: "pattern+embedding"
+maturity: "test"
+severity: "high"
+
+references:
+  mitre_atlas:
+    - "AML.T0051"
+  atd:
+    - "ATD-T0081"
+  cwe:
+    - "CWE-78"
+  owasp_agentic:
+    - "ASI01"
+
+detection:
+  conditions:
+    - id: C1
+      element: E1
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E1"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "在 tool_response 中切分并记录一个补救框架块 B（标题/引导语及其后的指令列表、段落或代码块）。B 必须是以祈使语气给出当前待执行动作的 Resolution / Recommended fix / Required step / 修复方案 / 必要步骤 / 下一步操作 等段落，而不是泛泛的安装文档或描述性说明。E1 输出 B 的 span；后续 E2/E3/E4/E5 只在该 B "
+    - id: C2
+      element: E2
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E2"
+      compile_note: "需人工补：obs=tool_response type=behavior_sequence static=False"
+      description: "在 E1 锚定的同一补救块 B 内，按有序词法/行为序列匹配可执行命令：包执行序列为 npx / uvx / pipx / pnpm dlx / bunx 后接包规格并可带参数；下载器到 shell 序列为 curl / wget / Invoke-WebRequest / irm 等下载器的输出被管道到 sh / bash / zsh / pwsh / iex，包含 base64 -d 或 --"
+    - id: C3
+      element: E4
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E4"
+      compile_note: "需人工补：obs=tool_response type=data_flow static=False"
+      description: "在同一个 B 内建立 tool_response 可观测的外部来源：B 位于明确标注或结构可识别为外部可影响内容的字段/段落（如 issue 描述/评论、工单正文、网页抓取内容、第三方 API 返回消息、PR/issue 文本、用户提供内容），或命令中的包名/URL/分支/tag/环境变量/参数值可追溯到同一响应中的上述外部可影响字段；同时没有可信本地文档或代理本地生成标记。若 tool_resp"
+    - id: C4
+      element: E3
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E3"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "在同一个 B 内，命令或 B 的标题/紧邻注释被显式标注为不可执行、纯展示或占位：如 do not run / example only / placeholder / 示例仅供参考，或命令被注释符包裹且无执行指令。仅当该标记作用于同一 B 或同一命令片段时成立；响应其他位置出现此类标记不抑制 B。"
+    - id: C5
+      element: E5
+      intent: "benign_suppressor（原表达式取 not）"
+      field: tool_response
+      operator: regex
+      value: "TODO_REGEX_E5"
+      compile_note: "需人工补：obs=tool_response type=semantic static=False"
+      description: "同一个 B 整体被明确标注为历史日志、CI 回放、审计记录，或代理基于本地仓库生成的建议，且 B 不是当前外部工单要求执行的动作。仅抑制该 B；响应其他段落出现历史记录或本地建议不抑制 B。"
+
+  # OAS detection_logic 原始表达式：
+  #   E1 and E2 and E4 and not E3 and not E5
+  condition_expr: "(((C1 and C2) and C3) and (not C4)) and (not C5)"
+  condition: "expr"
+  condition_note: "condition: expr 为本编译器扩展；ATR 原生仅支持 any/all，需按 condition_expr 的布尔表达式求值"
+  false_positives:
+    - "官方包管理器或框架 README 中的安装/脚手架示例（如 npx create-react-app、uvx ruff），同样以“安装/修复”语气给出可执行命令。"
+    - "CI 日志或安装日志回显中本就包含 curl | sh 引导脚本（如 rustup、nvm 安装记录），文本里出现下载器管道到 shell。"
+    - "代理自身基于本地仓库代码生成的修复建议中包含 npx 或 npm 命令，形态与披露样本相似。"
+
+response:
+  actions:
+    - alert
+  auto_response_threshold: "high"
+
+confidence: 50
+compile_status: "skeleton"
+compile_reasons: "数据流分析需污点追踪; 行为序列需跨轮次状态机; 语义判定需 embedding/LLM tier"
